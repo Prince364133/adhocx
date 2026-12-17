@@ -12,22 +12,13 @@ interface VehicleTier {
 
 function VehicleIcon({ type, isSelected }: { type: string; isSelected: boolean }) {
   const stroke = isSelected ? 'var(--marketing-link-color)' : 'var(--marketing-text-muted)';
-  if (type === 'suv' || type.includes('muv') || type.includes('6') || type.includes('7')) {
+  if (type === 'suv' || type.includes('6') || type.includes('7')) {
     return (
       <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke={stroke} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ display: 'inline-block' }}>
         <path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.5 2.8C2 10.9 2 11 2 11.2V16c0 .6.4 1 1 1h2" />
         <circle cx="7" cy="17" r="2" />
         <path d="M9 17h6" />
         <circle cx="17" cy="17" r="2" />
-      </svg>
-    );
-  }
-  if (type === 'innova' || type.includes('executive')) {
-    return (
-      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke={stroke} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ display: 'inline-block' }}>
-        <path d="M14 16H9m10 0h3v-3.15a1 1 0 0 0-.84-.99L16 11l-2.7-3.6a1 1 0 0 0-.8-.4H5.24a2 2 0 0 0-1.8 1.1l-.8 1.63A6 6 0 0 0 2 12.42V16h2" />
-        <circle cx="6.5" cy="16.5" r="2.5" />
-        <circle cx="16.5" cy="16.5" r="2.5" />
       </svg>
     );
   }
@@ -50,9 +41,9 @@ const VEHICLE_TIERS: VehicleTier[] = [
     useCase: 'Daily corporate tech park shift transit, manager duties, and airport transfers',
     features: [
       'Pre-scheduled confirmed corporate pickup & drop rosters',
-      'Direct in-app route dispatch with transparent drop details',
-      'Instant settlement to registered bank account or UPI on demand',
-      'Verified corporate shift assignments with direct in-app tracking'
+      'Assigned route details shared in the driver app before pickup',
+      'Settlement to your registered bank account or UPI',
+      'Verified corporate shift assignments with trip tracking'
     ],
     specs: [
       { label: 'Passenger Capacity', value: '4 Passengers' },
@@ -62,10 +53,10 @@ const VEHICLE_TIERS: VehicleTier[] = [
     ]
   },
   {
-    id: 'muv',
-    name: '6/7-Seater MUV',
-    category: 'Commercial 6 & 7-Seater',
-    models: 'Maruti Ertiga • Maruti XL6 • Kia Carens',
+    id: 'suv',
+    name: '6–7 Seater SUV',
+    category: 'Commercial 6–7 Seater',
+    models: 'Maruti Ertiga • Maruti XL6 • Kia Carens • Toyota Innova Crysta',
     useCase: 'Shared corporate team clusters, executive office runs, and airport transit',
     features: [
       'High-demand shared employee shift clusters across IT corridors',
@@ -77,25 +68,6 @@ const VEHICLE_TIERS: VehicleTier[] = [
       { label: 'Passenger Capacity', value: '6-7 Passengers' },
       { label: 'Vehicle Compliance', value: 'Yellow-Plate Commercial' },
       { label: 'Air Conditioning', value: 'Rear Roof-Mounted Vents' },
-      { label: 'Settlement Speed', value: 'Direct Bank / UPI' }
-    ]
-  },
-  {
-    id: 'innova',
-    name: 'Executive SUV',
-    category: 'Executive 7-Seater',
-    models: 'Toyota Innova Crysta • Toyota Hycross',
-    useCase: 'VIP corporate delegations, business roadshows, and premium airport duties',
-    features: [
-      'Executive corporate reservations and dedicated client itineraries',
-      'Priority assignment for top-rated commercial chauffeurs',
-      'Group accidental insurance coverage while on duty',
-      'Automated digital trip logging and fast bank transfers'
-    ],
-    specs: [
-      { label: 'Passenger Capacity', value: '7 Passengers' },
-      { label: 'Vehicle Compliance', value: 'Executive Yellow-Plate' },
-      { label: 'Comfort Class', value: 'Climate Control & Captain Seats' },
       { label: 'Settlement Speed', value: 'Direct Bank / UPI' }
     ]
   }

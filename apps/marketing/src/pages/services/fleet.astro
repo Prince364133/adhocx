@@ -1,0 +1,2028 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+
+const pageTitle = "Fleet Management Service for Multi-Car Owners | AdhocX";
+const pageDescription = "Run multi-car fleets with full visibility and control. Manage vehicles and drivers from one platform with live earnings, trips, and ride history.";
+const canonicalUrl = "https://www.adhocx.com/services/fleet";
+
+const breadcrumbList = [
+  { name: "Home", url: "https://www.adhocx.com/" },
+  { name: "Services", url: "https://www.adhocx.com/services" },
+  { name: "Fleet Management", url: canonicalUrl }
+];
+
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@type": "Service",
+  "@id": "https://www.adhocx.com/services/fleet#service",
+  "name": "AdhocX Fleet Management Service",
+  "serviceType": "Multi-Car Fleet Operations & Management",
+  "provider": {
+    "@type": "Organization",
+    "@id": "https://www.adhocx.com/#organization",
+    "name": "AdhocX (Estemporaneo Technologies Private Limited)",
+    "url": "https://www.adhocx.com",
+    "logo": "https://www.adhocx.com/adhocx-logo.png",
+    "telephone": "+91-7893545818",
+    "email": "support@adhocx.com"
+  },
+  "areaServed": [
+    {
+      "@type": "City",
+      "name": "Hyderabad"
+    },
+    {
+      "@type": "AdministrativeArea",
+      "name": "Telangana"
+    }
+  ],
+  "description": pageDescription,
+  "hasOfferCatalog": {
+    "@type": "OfferCatalog",
+    "name": "Fleet Management Capabilities",
+    "itemListElement": [
+      {
+        "@type": "Offer",
+        "itemOffered": {
+          "@type": "Service",
+          "name": "Multi-Car & Driver Management",
+          "description": "Onboard multiple vehicles and assign hired drivers under one centralized software workflow—eliminating manual logs and fragmented coordination."
+        }
+      },
+      {
+        "@type": "Offer",
+        "itemOffered": {
+          "@type": "Service",
+          "name": "Real-Time Fleet Visibility",
+          "description": "Track active trips across every vehicle in your fleet and review complete previous ride logs for faster audits and accountability."
+        }
+      },
+      {
+        "@type": "Offer",
+        "itemOffered": {
+          "@type": "Service",
+          "name": "Fleet Earnings Visibility",
+          "description": "Fleet owners can view fleet and driver-wise earnings information while drivers see only their assigned trip information."
+        }
+      }
+    ]
+  }
+};
+---
+
+<BaseLayout
+  title={pageTitle}
+  description={pageDescription}
+  canonical={canonicalUrl}
+  ogTitle={pageTitle}
+  ogDescription={pageDescription}
+  ogType="website"
+  ogImage="https://www.adhocx.com/images/hero-fleet.jpg"
+  ogImageAlt="AdhocX Fleet Management Dashboard for Multi-Car Owners"
+  activeNav="services"
+  breadcrumbs={breadcrumbList}
+  jsonLd={jsonLd}
+>
+  <!-- =========================================================================
+       1. HERO SECTION
+       ========================================================================= -->
+  <section class="fleet-hero-section" id="overview">
+    <div class="container fleet-hero-container">
+      <div class="fleet-hero-grid">
+        <!-- Hero Content Column -->
+        <div class="fleet-hero-content">
+          <!-- Eyebrow Badge -->
+          <div class="fleet-eyebrow-badge">
+            <span class="fleet-pulse-dot" aria-hidden="true"></span>
+            <span>End-to-End Fleet Operations</span>
+          </div>
+
+          <!-- Main H1 Headline -->
+          <h1 class="fleet-hero-h1">
+            <span class="fleet-h1-line">Run Multi-Car Fleets With Full</span>
+            <span class="fleet-h1-line fleet-h1-gradient">Visibility and Control</span>
+          </h1>
+
+          <!-- Descriptive Subheadline -->
+          <p class="fleet-hero-desc">
+            Manage multiple vehicles and hired drivers from a single platform—giving fleet owners live access to earnings, active trips, and ride history while keeping driver screens focused strictly on trip execution.
+          </p>
+
+          <!-- Primary CTAs -->
+          <div class="fleet-hero-ctas">
+            <a href="/contact" class="btn-cta-primary" id="btn-hero-fleet-demo">
+              <span>Discuss Fleet Partnership</span>
+              <span class="btn-arrow" aria-hidden="true">&rarr;</span>
+            </a>
+            <a href="#core-value" class="btn-cta-secondary" id="btn-hero-get-started">
+              <span>See Fleet Capabilities</span>
+            </a>
+          </div>
+
+          <!-- Micro Trust Indicators -->
+          <div class="fleet-hero-trust">
+            <span class="fleet-trust-item">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#16A34A" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="20 6 9 17 4 12"></polyline>
+              </svg>
+              <span>Unified Fleet Dashboard</span>
+            </span>
+            <span class="fleet-trust-dot" aria-hidden="true">&bull;</span>
+            <span class="fleet-trust-item">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#16A34A" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="20 6 9 17 4 12"></polyline>
+              </svg>
+              <span>Owner &amp; Driver Views</span>
+            </span>
+            <span class="fleet-trust-dot" aria-hidden="true">&bull;</span>
+            <span class="fleet-trust-item">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#16A34A" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="20 6 9 17 4 12"></polyline>
+              </svg>
+              <span>Clear Earnings Visibility</span>
+            </span>
+          </div>
+        </div>
+
+        <!-- Hero Visual Column -->
+        <div class="fleet-hero-visual">
+          <div class="fleet-hero-image-card">
+            <div class="fleet-hero-image-wrapper">
+              <img
+                src="/images/fleet/fleet-ertiga.jpg"
+                alt="AdhocX commercial SUV fleet vehicles for fleet partnerships in Hyderabad"
+                width="1200"
+                height="720"
+                class="fleet-hero-main-photo"
+                loading="eager"
+                decoding="async"
+                fetchpriority="high"
+              />
+              <div class="fleet-hero-image-gradient-overlay" aria-hidden="true"></div>
+            </div>
+
+            <!-- Fleet Operations HUD -->
+            <div class="fleet-hero-hud" role="region" aria-label="Fleet Operations Dashboard Preview">
+              <div class="fleet-hud-top-bar">
+                <div class="fleet-hud-status-indicator">
+                  <span class="fleet-hud-live-ping" aria-hidden="true"></span>
+                  <span class="fleet-hud-status-text">FLEET PORTAL</span>
+                </div>
+                <span class="fleet-hud-fleet-tag">
+                  <span class="fleet-hud-fleet-ping" aria-hidden="true"></span>
+                  <span>FLEET PORTAL PREVIEW</span>
+                </span>
+              </div>
+
+              <div class="fleet-hud-details-grid">
+                <div class="fleet-hud-stat-cell">
+                  <span class="fleet-hud-stat-label">Trip Statuses</span>
+                  <strong class="fleet-hud-stat-value">Assigned &rarr; Completed</strong>
+                  <span class="fleet-hud-stat-sub">Live &amp; Historical</span>
+                </div>
+                <div class="fleet-hud-stat-cell">
+                  <span class="fleet-hud-stat-label">Earnings</span>
+                  <strong class="fleet-hud-stat-value">Fleet &amp; Driver-Wise</strong>
+                  <span class="fleet-hud-stat-sub text-success-sm">Owner View Only</span>
+                </div>
+                <div class="fleet-hud-stat-cell">
+                  <span class="fleet-hud-stat-label">Driver Activity</span>
+                  <strong class="fleet-hud-stat-value">Trips &amp; Rejections</strong>
+                  <span class="fleet-hud-stat-sub">Per-Driver Records</span>
+                </div>
+                <div class="fleet-hud-stat-cell">
+                  <span class="fleet-hud-stat-label">Visibility</span>
+                  <strong class="fleet-hud-stat-value">Owner &amp; Driver Views</strong>
+                  <span class="fleet-hud-stat-sub text-purple-sm">Separated Screens</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- =========================================================================
+       2. HOW IT WORKS / CORE VALUE PROPOSITION (3-COLUMN GRID)
+       ========================================================================= -->
+  <section class="section-padding fleet-value-section" id="core-value">
+    <div class="container">
+      <!-- Section Header -->
+      <div class="section-intro">
+        <span class="section-eyebrow">CORE CAPABILITIES</span>
+        <h2 class="section-title">
+          Built for Fleet Owners Who Need <span class="title-accent">Complete Operational Control.</span>
+        </h2>
+        <p class="section-subtitle">
+          Three areas that help fleet owners keep drivers, vehicles, trips and earnings information organised.
+        </p>
+      </div>
+
+      <!-- 3-Column Value Grid -->
+      <div class="fleet-value-grid">
+        <!-- Value 1: Multi-Car & Driver Management -->
+        <article class="fleet-value-card" data-animate>
+          <div class="fleet-value-icon-box fleet-icon-purple">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="2" y="4" width="20" height="16" rx="2"></rect>
+              <path d="M6 8h12M6 12h12M6 16h8"></path>
+              <path d="M12 4v4M12 20v-4"></path>
+            </svg>
+          </div>
+          <div class="fleet-value-badge">01</div>
+          <h3 class="fleet-value-title">Fleet Onboarding &amp; Management</h3>
+          <p class="fleet-value-desc">
+            Partner with AdhocX to supply vehicles and drivers for corporate transportation. Fleet owners manage their drivers and associated vehicles in one place.
+          </p>
+          <ul class="fleet-value-features">
+            <li>
+              <span class="fleet-feature-check" aria-hidden="true">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="20 6 9 17 4 12"></polyline>
+                </svg>
+              </span>
+              <span>Add vehicles and drivers with their documents and details</span>
+            </li>
+            <li>
+              <span class="fleet-feature-check" aria-hidden="true">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="20 6 9 17 4 12"></polyline>
+                </svg>
+              </span>
+              <span>Reassign a vehicle when its driver leaves or is removed</span>
+            </li>
+            <li>
+              <span class="fleet-feature-check" aria-hidden="true">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="20 6 9 17 4 12"></polyline>
+                </svg>
+              </span>
+              <span>Review relevant driver and vehicle activity</span>
+            </li>
+          </ul>
+        </article>
+
+        <!-- Value 2: Real-Time Fleet Visibility -->
+        <article class="fleet-value-card" data-animate>
+          <div class="fleet-value-icon-box fleet-icon-blue">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="10"></circle>
+              <path d="M12 6v6l4 2"></path>
+              <path d="M18 12a6 6 0 0 1-12 0"></path>
+            </svg>
+          </div>
+          <div class="fleet-value-badge">02</div>
+          <h3 class="fleet-value-title">Trip Visibility</h3>
+          <p class="fleet-value-desc">
+            See what is happening across your fleet — from assigned trips to completed and cancelled ones — without calling drivers for updates.
+          </p>
+          <ul class="fleet-value-features">
+            <li>
+              <span class="fleet-feature-check" aria-hidden="true">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="20 6 9 17 4 12"></polyline>
+                </svg>
+              </span>
+              <span>Assigned, ongoing, completed and cancelled trip statuses</span>
+            </li>
+            <li>
+              <span class="fleet-feature-check" aria-hidden="true">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="20 6 9 17 4 12"></polyline>
+                </svg>
+              </span>
+              <span>Driver activity and trip rejection records</span>
+            </li>
+            <li>
+              <span class="fleet-feature-check" aria-hidden="true">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="20 6 9 17 4 12"></polyline>
+                </svg>
+              </span>
+              <span>Driver-wise trip information for each vehicle</span>
+            </li>
+            <li>
+              <span class="fleet-feature-check" aria-hidden="true">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="20 6 9 17 4 12"></polyline>
+                </svg>
+              </span>
+              <span>Trip records you can review for your fleet</span>
+            </li>
+          </ul>
+        </article>
+
+        <!-- Value 3: Protected Earnings Control -->
+        <article class="fleet-value-card" data-animate>
+          <div class="fleet-value-icon-box fleet-icon-amber">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+              <polyline points="9 12 11 14 15 10"></polyline>
+            </svg>
+          </div>
+          <div class="fleet-value-badge">03</div>
+          <h3 class="fleet-value-title">Earnings &amp; Financial Visibility</h3>
+          <p class="fleet-value-desc">
+            Fleet owners can view fleet earnings and driver-wise earnings information, while drivers using the app see only their assigned trip information.
+          </p>
+          <ul class="fleet-value-features">
+            <li>
+              <span class="fleet-feature-check" aria-hidden="true">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="20 6 9 17 4 12"></polyline>
+                </svg>
+              </span>
+              <span>Fleet earnings and driver-wise trip information for owners</span>
+            </li>
+            <li>
+              <span class="fleet-feature-check" aria-hidden="true">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="20 6 9 17 4 12"></polyline>
+                </svg>
+              </span>
+              <span>Drivers cannot view the owner's payout or fleet earnings</span>
+            </li>
+            <li>
+              <span class="fleet-feature-check" aria-hidden="true">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="20 6 9 17 4 12"></polyline>
+                </svg>
+              </span>
+              <span>Trip-related financial records for review and reconciliation</span>
+            </li>
+            <li>
+              <span class="fleet-feature-check" aria-hidden="true">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="20 6 9 17 4 12"></polyline>
+                </svg>
+              </span>
+              <span>Clear separation between owner and driver views</span>
+            </li>
+          </ul>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- =========================================================================
+       3b. DRIVER & VEHICLE RELATIONSHIP
+       ========================================================================= -->
+  <section class="section-padding fleet-rel-section" id="driver-vehicle">
+    <div class="container">
+      <div class="section-intro" data-animate>
+        <span class="section-eyebrow">DRIVER &amp; VEHICLE MANAGEMENT</span>
+        <h2 class="section-title">
+          Drivers and Vehicles, <span class="title-accent">Clearly Managed.</span>
+        </h2>
+        <p class="section-subtitle">
+          Fleet owners manage which driver is assigned to which vehicle for trips, keeping assignments clear and accountable.
+        </p>
+      </div>
+
+      <div class="fleet-rel-diagram" data-animate>
+        <div class="fleet-rel-node">
+          <span class="fleet-rel-node-icon" aria-hidden="true">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+              <circle cx="12" cy="7" r="4"></circle>
+            </svg>
+          </span>
+          <h3 class="fleet-rel-node-title">Driver</h3>
+          <p class="fleet-rel-node-desc">Managed by the fleet owner with documents and activity records.</p>
+        </div>
+
+        <div class="fleet-rel-link" aria-hidden="true">
+          <span class="fleet-rel-link-line"></span>
+          <span class="fleet-rel-link-label">assigned together</span>
+          <span class="fleet-rel-link-line"></span>
+        </div>
+
+        <div class="fleet-rel-node">
+          <span class="fleet-rel-node-icon" aria-hidden="true">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="2" y="4" width="20" height="16" rx="2"></rect>
+              <path d="M6 8h12M6 12h12M6 16h8"></path>
+            </svg>
+          </span>
+          <h3 class="fleet-rel-node-title">Vehicle</h3>
+          <p class="fleet-rel-node-desc">Assigned to a driver for trips; can be reassigned when the driver leaves or is removed.</p>
+        </div>
+      </div>
+
+      <p class="fleet-rel-note" data-animate>
+        When a driver leaves your fleet or is removed, the vehicle can be reassigned to another driver — keeping your fleet records up to date.
+      </p>
+    </div>
+  </section>
+
+  <!-- =========================================================================
+       3c. TRIP LIFECYCLE VISIBILITY
+       ========================================================================= -->
+  <section class="section-padding fleet-lifecycle-section" id="trip-lifecycle">
+    <div class="container">
+      <div class="section-intro" data-animate>
+        <span class="section-eyebrow">TRIP VISIBILITY</span>
+        <h2 class="section-title">
+          Every Trip Has a <span class="title-accent">Clear Status.</span>
+        </h2>
+        <p class="section-subtitle">
+          Fleet owners can follow each trip through its lifecycle instead of chasing drivers for updates.
+        </p>
+      </div>
+
+      <div class="fleet-lifecycle-grid">
+        <div class="fleet-lifecycle-card fleet-lifecycle--purple" data-animate>
+          <span class="fleet-lifecycle-dot" aria-hidden="true"></span>
+          <h3 class="fleet-lifecycle-title">Assigned</h3>
+          <p class="fleet-lifecycle-desc">A trip has been allocated to your driver and vehicle, with pickup and schedule details visible.</p>
+        </div>
+        <div class="fleet-lifecycle-card fleet-lifecycle--blue" data-animate>
+          <span class="fleet-lifecycle-dot" aria-hidden="true"></span>
+          <h3 class="fleet-lifecycle-title">Ongoing</h3>
+          <p class="fleet-lifecycle-desc">The trip is in progress — you can see it as active rather than completed.</p>
+        </div>
+        <div class="fleet-lifecycle-card fleet-lifecycle--green" data-animate>
+          <span class="fleet-lifecycle-dot" aria-hidden="true"></span>
+          <h3 class="fleet-lifecycle-title">Completed</h3>
+          <p class="fleet-lifecycle-desc">The trip finished and is recorded in your trip history with driver and vehicle details.</p>
+        </div>
+        <div class="fleet-lifecycle-card fleet-lifecycle--slate" data-animate>
+          <span class="fleet-lifecycle-dot" aria-hidden="true"></span>
+          <h3 class="fleet-lifecycle-title">Cancelled</h3>
+          <p class="fleet-lifecycle-desc">Cancelled trips are also tracked, along with driver trip rejections where applicable.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- =========================================================================
+       4. OPERATIONAL BENEFITS / WHY FLEET OPERATORS SWITCH
+       ========================================================================= -->
+  <section class="section-padding fleet-benefits-section" id="benefits">
+    <div class="container">
+      <!-- Section Header -->
+      <div class="section-intro">
+        <span class="section-eyebrow">WHY FLEET OWNERS PARTNER WITH ADHOCX</span>
+        <h2 class="section-title">
+          Practical Reasons to <span class="title-accent">Run Your Fleet With Us.</span>
+        </h2>
+        <p class="section-subtitle">
+          AdhocX partners with fleet owners to coordinate corporate transportation trips and give you clearer visibility into your drivers, vehicles and trip activity.
+        </p>
+      </div>
+
+      <!-- Benefits Grid -->
+      <div class="fleet-benefits-grid">
+        <!-- Benefit 1: Zero Revenue Confusion -->
+        <article class="fleet-benefit-card" data-animate>
+          <div class="fleet-benefit-icon fleet-benefit-purple">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+              <polyline points="9 12 11 14 15 10"></polyline>
+            </svg>
+          </div>
+          <div class="fleet-benefit-number">01</div>
+          <h3 class="fleet-benefit-title">Clear Earnings Visibility</h3>
+          <p class="fleet-benefit-desc">
+            Fleet owners can review fleet and driver-wise earnings information, while drivers focus on their assigned trips through the driver app.
+          </p>
+        </article>
+
+        <!-- Benefit 2: Complete Trip Audit Trail -->
+        <article class="fleet-benefit-card" data-animate>
+          <div class="fleet-benefit-icon fleet-benefit-blue">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+              <polyline points="14 2 14 8 20 8"></path>
+              <line x1="16" y1="13" x2="8" y2="13"></line>
+              <line x1="16" y1="17" x2="8" y2="17"></line>
+              <polyline points="10 9 9 9 8 9"></polyline>
+            </svg>
+          </div>
+          <div class="fleet-benefit-number">02</div>
+          <h3 class="fleet-benefit-title">Trip Records You Can Review</h3>
+          <p class="fleet-benefit-desc">
+            Assigned, ongoing, completed and cancelled trips are tracked with driver and vehicle details, giving you records to review for your fleet.
+          </p>
+        </article>
+
+        <!-- Benefit 3: Built to Scale -->
+        <article class="fleet-benefit-card" data-animate>
+          <div class="fleet-benefit-icon fleet-benefit-green">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+              <circle cx="9" cy="7" r="4"></circle>
+              <path d="M23 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+              <circle cx="15" cy="7" r="4"></circle>
+            </svg>
+          </div>
+          <div class="fleet-benefit-number">03</div>
+          <h3 class="fleet-benefit-title">Organised Driver &amp; Vehicle Records</h3>
+          <p class="fleet-benefit-desc">
+            Keep driver and vehicle information organised in one place, with clear records of assignments and trip activity.
+          </p>
+        </article>
+
+        <!-- Benefit 4: Direct Contract & Payouts -->
+        <article class="fleet-benefit-card" data-animate>
+          <div class="fleet-benefit-icon fleet-benefit-amber">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="12" y1="1" x2="12" y2="23"></line>
+              <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path>
+            </svg>
+          </div>
+          <div class="fleet-benefit-number">04</div>
+          <h3 class="fleet-benefit-title">Direct Partnership With AdhocX</h3>
+          <p class="fleet-benefit-desc">
+            Work directly with the AdhocX team on fleet partnership terms, trip coordination and settlement arrangements for your operation.
+          </p>
+        </article>
+
+        <!-- Benefit 5: 24/7 Dispatch Support -->
+        <article class="fleet-benefit-card" data-animate>
+          <div class="fleet-benefit-icon fleet-benefit-orange">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 18v-6a9 9 0 0 1 18 0v6"></path>
+              <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"></path>
+            </svg>
+          </div>
+          <div class="fleet-benefit-number">05</div>
+          <h3 class="fleet-benefit-title">Operational Support</h3>
+          <p class="fleet-benefit-desc">
+            The AdhocX operations team supports fleet partners and drivers with trip coordination, breakdowns and day-to-day operational questions.
+          </p>
+        </article>
+
+        <!-- Benefit 6: Compliance Automation -->
+        <article class="fleet-benefit-card" data-animate>
+          <div class="fleet-benefit-icon fleet-benefit-indigo">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+              <polyline points="9 12 11 14 15 10"></polyline>
+            </svg>
+          </div>
+          <div class="fleet-benefit-number">06</div>
+          <h3 class="fleet-benefit-title">Commercial Vehicle Compliance</h3>
+          <p class="fleet-benefit-desc">
+            AdhocX works with commercial vehicles for corporate trips, with document and vehicle checks as part of the partnership onboarding process.
+          </p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- =========================================================================
+       4b. FLEET OWNER VISIBILITY
+       ========================================================================= -->
+  <section class="section-padding fleet-visibility-section" id="owner-visibility">
+    <div class="container">
+      <div class="section-intro" data-animate>
+        <span class="section-eyebrow">WHAT YOU CAN SEE</span>
+        <h2 class="section-title">
+          Visibility Built for <span class="title-accent">Fleet Owners.</span>
+        </h2>
+        <p class="section-subtitle">
+          The fleet portal gives owners a clear view of operations, while drivers see only what they need to complete their trips.
+        </p>
+      </div>
+
+      <div class="fleet-benefits-grid">
+        <article class="fleet-benefit-card" data-animate>
+          <div class="fleet-benefit-icon fleet-benefit-purple">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="10"></circle>
+              <path d="M12 6v6l4 2"></path>
+            </svg>
+          </div>
+          <div class="fleet-benefit-number">01</div>
+          <h3 class="fleet-benefit-title">Driver Activity</h3>
+          <p class="fleet-benefit-desc">
+            Review driver-wise trip information, assignments and trip rejections across your fleet.
+          </p>
+        </article>
+
+        <article class="fleet-benefit-card" data-animate>
+          <div class="fleet-benefit-icon fleet-benefit-blue">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+              <polyline points="14 2 14 8 20 8"></polyline>
+              <line x1="16" y1="13" x2="8" y2="13"></line>
+              <line x1="16" y1="17" x2="8" y2="17"></line>
+            </svg>
+          </div>
+          <div class="fleet-benefit-number">02</div>
+          <h3 class="fleet-benefit-title">Trip History</h3>
+          <p class="fleet-benefit-desc">
+            Assigned, ongoing, completed and cancelled trips are recorded so you can review what happened.
+          </p>
+        </article>
+
+        <article class="fleet-benefit-card" data-animate>
+          <div class="fleet-benefit-icon fleet-benefit-green">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="12" y1="1" x2="12" y2="23"></line>
+              <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path>
+            </svg>
+          </div>
+          <div class="fleet-benefit-number">03</div>
+          <h3 class="fleet-benefit-title">Earnings Information</h3>
+          <p class="fleet-benefit-desc">
+            Fleet owners can view fleet earnings and driver-wise earnings information, separate from what drivers see.
+          </p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- Contextual Navigation Strip -->
+  <section class="fleet-nav-section" aria-label="Connected fleet and driver resources">
+    <div class="container">
+      <div class="fleet-nav-inner">
+        <p class="fleet-nav-label">
+          Explore connected fleet and driver resources
+        </p>
+        <div class="fleet-nav-pills">
+          <a href="/driver-app" class="fleet-nav-pill">
+            <span>Driver Partner App</span>
+            <span class="fleet-nav-arrow" aria-hidden="true">&rarr;</span>
+          </a>
+          <a href="/drivers" class="fleet-nav-pill">
+            <span>Driver Partner Network</span>
+            <span class="fleet-nav-arrow" aria-hidden="true">&rarr;</span>
+          </a>
+          <a href="/services" class="fleet-nav-pill">
+            <span>All Services Overview</span>
+            <span class="fleet-nav-arrow" aria-hidden="true">&rarr;</span>
+          </a>
+          <a href="/faq" class="fleet-nav-pill">
+            <span>Fleet FAQ</span>
+            <span class="fleet-nav-arrow" aria-hidden="true">&rarr;</span>
+          </a>
+        </div>
+      </div>
+    </div>
+  </section>
+</BaseLayout>
+
+<style>
+  /* ==========================================================================
+     FLEET MANAGEMENT SERVICE PAGE STYLES
+     Matching AdhocX Marketing Design System (global.css tokens)
+     ========================================================================== */
+
+  /* ---- HERO SECTION ---- */
+  .fleet-hero-section {
+    position: relative;
+    padding: clamp(2.5rem, 4.5vw, 4rem) 0 clamp(2.5rem, 4vw, 3.5rem);
+    background: linear-gradient(180deg, var(--marketing-bg-f8f5ff, #F8F5FF) 0%, var(--marketing-bg-ffffff, #FFFFFF) 100%);
+    border-bottom: 1px solid var(--color-border, #C2C9CC);
+    overflow: hidden;
+  }
+
+  .fleet-hero-container {
+    position: relative;
+    z-index: 2;
+    max-width: 1400px;
+  }
+
+  .fleet-hero-grid {
+    display: grid;
+    grid-template-columns: minmax(320px, 1.15fr) minmax(300px, 0.85fr);
+    gap: clamp(2rem, 3.5vw, 3.5rem);
+    align-items: center;
+  }
+
+  @media (max-width: 960px) {
+    .fleet-hero-grid {
+      grid-template-columns: 1fr;
+      gap: clamp(1.5rem, 3vw, 2.5rem);
+    }
+    .fleet-hero-visual {
+      order: -1;
+      max-width: 600px;
+      margin: 0 auto;
+    }
+  }
+
+  .fleet-eyebrow-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.375rem 0.875rem;
+    border-radius: 9999px;
+    background: rgba(87, 40, 178, 0.08);
+    border: 1px solid rgba(87, 40, 178, 0.2);
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--color-primary-600, #5728B2);
+    letter-spacing: 0.025em;
+    margin-bottom: 1.125rem;
+    width: fit-content;
+  }
+
+  .fleet-pulse-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--color-primary-600, #5728B2);
+    display: inline-block;
+    box-shadow: 0 0 0 3px rgba(87, 40, 178, 0.18);
+    animation: fleetPulse 2s infinite ease-in-out;
+  }
+
+  @keyframes fleetPulse {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.3); opacity: 0.7; }
+  }
+
+  .fleet-hero-h1 {
+    font-size: clamp(1.875rem, 3.2vw, 2.75rem);
+    font-weight: 850;
+    line-height: 1.15;
+    letter-spacing: -0.028em;
+    color: var(--marketing-text-0f172a, #0F172A);
+    margin-bottom: 0.75rem;
+  }
+
+  .fleet-h1-line {
+    display: block;
+  }
+
+  .fleet-h1-gradient {
+    background: linear-gradient(135deg, var(--color-primary-600, #5728B2) 0%, var(--color-primary-700, #431E8E) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .fleet-hero-desc {
+    font-size: clamp(0.95rem, 1.2vw, 1.05rem);
+    color: var(--marketing-text-475569, #475569);
+    line-height: 1.65;
+    margin-bottom: 1.5rem;
+    max-width: 38rem;
+    text-wrap: pretty;
+  }
+
+  .fleet-hero-ctas {
+    display: flex;
+    gap: 0.75rem;
+    align-items: center;
+    flex-wrap: wrap;
+    margin-bottom: 1.5rem;
+  }
+
+  .btn-cta-primary,
+  .btn-cta-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 50px;
+    padding: 0.8125rem 1.5rem;
+    border-radius: 9999px;
+    font-size: clamp(0.875rem, 1vw, 0.9375rem);
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 0.2s ease, background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+  }
+
+  .btn-arrow,
+  .btn-arrow-down {
+    display: inline-block;
+    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .btn-cta-primary {
+    background: var(--color-primary-gradient, linear-gradient(135deg, #5728B2 0%, #431E8E 100%));
+    color: var(--color-text-inverse, #FFFFFF);
+    border: 1.5px solid var(--color-primary-600, #5728B2);
+    box-shadow: 0 4px 14px rgba(87, 40, 178, 0.28);
+  }
+
+  .btn-cta-primary:hover {
+    background: var(--color-primary-gradient-hover, linear-gradient(135deg, #431E8E 0%, #2D145E 100%));
+    border-color: var(--color-primary-700, #431E8E);
+    transform: translateY(-2px);
+    box-shadow: 0 8px 22px rgba(87, 40, 178, 0.4);
+  }
+
+  .btn-cta-primary:hover .btn-arrow {
+    transform: translateX(3px);
+  }
+
+  .btn-cta-secondary {
+    background: var(--color-surface, #FFFFFF);
+    color: var(--color-text-primary, #191B1C);
+    border: 1.5px solid var(--color-border, #C2C9CC);
+    box-shadow: var(--shadow-sm, 0 1px 3px 0 rgba(25, 27, 28, 0.05));
+  }
+
+  .btn-cta-secondary:hover {
+    background: var(--color-surface-muted, #F8F9FA);
+    border-color: var(--color-primary-300, #9F7AEA);
+    color: var(--marketing-link-color, #5728B2);
+    transform: translateY(-2px);
+    box-shadow: 0 6px 18px rgba(87, 40, 178, 0.14);
+  }
+
+  .btn-cta-secondary:hover .btn-arrow-down {
+    transform: translateY(2px);
+  }
+
+  .fleet-hero-trust {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1.25rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--marketing-text-334155, #334155);
+    line-height: 1.4;
+  }
+
+  .fleet-trust-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .fleet-trust-dot {
+    color: var(--color-border, #C2C9CC);
+  }
+
+  .fleet-trust-item svg {
+    flex-shrink: 0;
+  }
+
+  /* ---- HERO VISUAL ---- */
+  .fleet-hero-image-card {
+    position: relative;
+    padding: 8px;
+    border-radius: 22px;
+    overflow: hidden;
+    box-shadow:
+      0 24px 48px -12px rgba(15, 23, 42, 0.14),
+      0 4px 16px -4px rgba(87, 40, 178, 0.08);
+    border: 1.5px solid var(--marketing-border-e2e8f0, #E2E8F0);
+    background: var(--marketing-bg-ffffff, #FFFFFF);
+  }
+
+  .fleet-hero-image-wrapper {
+    border-radius: 15px;
+    overflow: hidden;
+    aspect-ratio: 16 / 9.5;
+    position: relative;
+  }
+
+  .fleet-hero-main-photo {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  .fleet-hero-image-gradient-overlay {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, rgba(15, 23, 42, 0.05) 0%, rgba(15, 23, 42, 0.35) 100%);
+    pointer-events: none;
+  }
+
+  /* Fleet HUD */
+  .fleet-hero-hud {
+    position: absolute;
+    bottom: 0;
+    left: 8px;
+    right: 8px;
+    padding: 1.125rem 1.25rem 1rem;
+    background: var(--marketing-bg-rgba-ffffff-96, rgba(255, 255, 255, 0.96));
+    backdrop-filter: blur(12px);
+    border: 1px solid rgba(226, 232, 240, 0.95);
+    border-radius: 14px;
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.1);
+    z-index: 10;
+  }
+
+  @media (max-width: 960px) {
+    .fleet-hero-hud {
+      position: relative;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      margin-top: 1rem;
+      border-radius: 14px;
+    }
+  }
+
+  .fleet-hud-top-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 0.875rem;
+    padding-bottom: 0.75rem;
+    border-bottom: 1px solid var(--color-border, #C2C9CC);
+  }
+
+  .fleet-hud-status-indicator {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--color-success, #16A34A);
+  }
+
+  .fleet-hud-live-ping {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--color-success, #16A34A);
+    box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.18);
+    animation: fleetPulse 2s infinite ease-in-out;
+  }
+
+  .fleet-hud-fleet-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: var(--marketing-text-5728b2, #5728B2);
+    background: var(--marketing-bg-faf5ff, #FAF5FF);
+    border: 1px solid var(--marketing-border-e9d5ff, #E9D5FF);
+    padding: 0.25rem 0.625rem;
+    border-radius: 9999px;
+  }
+
+  .fleet-hud-fleet-ping {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--color-primary-600, #5728B2);
+  }
+
+  .fleet-hud-details-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0.75rem;
+  }
+
+  @media (max-width: 768px) {
+    .fleet-hud-details-grid {
+      grid-template-columns: repeat(2, 1fr);
+    }
+  }
+
+  @media (max-width: 480px) {
+    .fleet-hud-details-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .fleet-hud-stat-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    padding: 0.5rem 0.625rem;
+    background: var(--color-surface-muted, #F8F9FA);
+    border: 1px solid var(--color-border, #C2C9CC);
+    border-radius: 10px;
+  }
+
+  .fleet-hud-stat-label {
+    font-size: 0.65rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--color-text-muted, #9BA3A8);
+  }
+
+  .fleet-hud-stat-value {
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: var(--marketing-text-0f172a, #0F172A);
+    letter-spacing: -0.01em;
+  }
+
+  .fleet-hud-stat-sub {
+    font-size: 0.6875rem;
+    font-weight: 500;
+    color: var(--color-text-muted, #9BA3A8);
+  }
+
+  .fleet-hud-stat-sub.text-success-sm {
+    color: var(--color-success, #16A34A);
+  }
+
+  .fleet-hud-stat-sub.text-purple-sm {
+    color: var(--marketing-text-5728b2, #5728B2);
+  }
+
+  /* =========================================================================
+     2. VALUE PROPOSITION SECTION
+     ========================================================================= */
+  .fleet-value-section {
+    padding: clamp(3rem, 5.5vw, 4.75rem) 0;
+    background: var(--color-bg, #EDEFF0);
+  }
+
+  .fleet-value-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1.5rem;
+    margin-top: clamp(2rem, 4vw, 3rem);
+  }
+
+  @media (max-width: 1024px) {
+    .fleet-value-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .fleet-value-card {
+    position: relative;
+    background: var(--color-surface, #FFFFFF);
+    border: 1.5px solid var(--marketing-border-e2e8f0, #E2E8F0);
+    border-radius: 20px;
+    padding: 2rem 1.75rem 1.75rem;
+    box-shadow: 0 10px 26px -10px rgba(15, 23, 42, 0.06);
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 0.24s ease;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .fleet-value-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 18px 36px -14px rgba(87, 40, 178, 0.12);
+    border-color: var(--color-primary-300, #9F7AEA);
+  }
+
+  .fleet-value-icon-box {
+    width: 56px;
+    height: 56px;
+    border-radius: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 0.875rem;
+    flex-shrink: 0;
+  }
+
+  .fleet-icon-purple {
+    background: var(--color-primary-100, #E9D8FD);
+    color: var(--marketing-link-hover, #431E8E);
+    border: 1px solid var(--color-primary-300, #9F7AEA);
+  }
+
+  .fleet-icon-blue {
+    background: var(--marketing-bg-eff6ff, #EFF6FF);
+    color: var(--marketing-text-1d4ed8, #1D4ED8);
+    border: 1px solid var(--marketing-border-bfdbfe, #BFDBFE);
+  }
+
+  .fleet-icon-amber {
+    background: var(--color-amber-50, #FFFBF7);
+    color: var(--color-amber-700, #B45309);
+    border: 1px solid var(--color-amber-200, #FEC98E);
+  }
+
+  .fleet-value-badge {
+    position: absolute;
+    top: 1.25rem;
+    right: 1.25rem;
+    font-size: 2.5rem;
+    font-weight: 800;
+    color: rgba(87, 40, 178, 0.06);
+    line-height: 1;
+  }
+
+  .fleet-value-title {
+    font-size: 1.1875rem;
+    font-weight: 750;
+    color: var(--marketing-text-0f172a, #0F172A);
+    margin-bottom: 0.625rem;
+    letter-spacing: -0.015em;
+    line-height: 1.3;
+  }
+
+  .fleet-value-desc {
+    font-size: 0.9rem;
+    color: var(--marketing-text-475569, #475569);
+    line-height: 1.6;
+    margin-bottom: 1rem;
+    flex-grow: 1;
+  }
+
+  .fleet-value-features {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.625rem;
+  }
+
+  .fleet-value-features li {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.625rem;
+    font-size: 0.85rem;
+    color: var(--marketing-text-475569, #475569);
+    line-height: 1.5;
+  }
+
+  .fleet-feature-check {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: var(--color-success-bg, #DCFCE7);
+    color: var(--color-success, #16A34A);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+
+  /* =========================================================================
+     3. ROLE-BASED COMPARISON SECTION (Modern B2B SaaS Matrix)
+     ========================================================================= */
+  .fleet-comparison-section {
+    padding: clamp(3rem, 5.5vw, 4.75rem) 0;
+    background: var(--color-surface, #FFFFFF);
+    border-top: 1px solid var(--color-border, #C2C9CC);
+    border-bottom: 1px solid var(--color-border, #C2C9CC);
+  }
+
+  .fleet-comparison-matrix {
+    background: var(--color-surface, #FFFFFF);
+    border: 1px solid var(--color-border, #C2C9CC);
+    border-radius: 20px;
+    overflow: hidden;
+    box-shadow: 0 10px 26px -10px rgba(15, 23, 42, 0.06);
+  }
+
+  /* Header Row */
+  .comparison-header-row {
+    display: grid;
+    grid-template-columns: minmax(220px, 0.85fr) 1fr 1fr;
+    gap: 0;
+    background: var(--color-surface-muted, #F8F9FA);
+    border-bottom: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+
+  .comparison-header-cell {
+    padding: 1.25rem 1.5rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  .comparison-feature-header {
+    border-right: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
+    background: var(--color-surface, #FFFFFF);
+  }
+
+  .comparison-owner-header {
+    background: linear-gradient(180deg, var(--color-primary-50, #FAF5FF) 0%, var(--color-surface, #FFFFFF) 100%);
+    border-right: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
+  }
+
+  .comparison-driver-header {
+    background: linear-gradient(180deg, var(--marketing-bg-eff6ff, #EFF6FF) 0%, var(--color-surface, #FFFFFF) 100%);
+  }
+
+  .comparison-header-label {
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--color-text-muted, #9BA3A8);
+  }
+
+  .comparison-role-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 0.875rem;
+    border-radius: 9999px;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .comparison-role-owner {
+    background: var(--color-primary-100, #E9D8FD);
+    color: var(--marketing-link-hover, #431E8E);
+    border: 1px solid var(--color-primary-300, #9F7AEA);
+  }
+
+  .comparison-role-driver {
+    background: var(--marketing-bg-eff6ff, #EFF6FF);
+    color: var(--marketing-text-1d4ed8, #1D4ED8);
+    border: 1px solid var(--marketing-border-bfdbfe, #BFDBFE);
+  }
+
+  .comparison-header-sub {
+    font-size: 0.7rem;
+    font-weight: 500;
+    color: var(--color-text-muted, #9BA3A8);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+
+  /* Rows Container */
+  .comparison-rows {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .comparison-row {
+    display: grid;
+    grid-template-columns: minmax(220px, 0.85fr) 1fr 1fr;
+    gap: 0;
+    border-bottom: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
+    transition: background 0.18s ease;
+  }
+
+  .comparison-row:last-child {
+    border-bottom: none;
+  }
+
+  .comparison-row:hover {
+    background: var(--color-primary-50, #FAF5FF);
+  }
+
+  /* Feature Cell (Column 1) */
+  .comparison-feature-cell {
+    border-right: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
+    background: var(--color-surface, #FFFFFF);
+  }
+
+  .comparison-feature-content {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 1.25rem 1.5rem;
+    height: 100%;
+    min-height: 80px;
+  }
+
+  .comparison-feature-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    background: var(--color-primary-100, #E9D8FD);
+    color: var(--marketing-link-hover, #431E8E);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .comparison-feature-label {
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--marketing-text-0f172a, #0F172A);
+    line-height: 1.4;
+  }
+
+  /* Data Cells (Columns 2 & 3) */
+  .comparison-owner-cell {
+    background: var(--color-surface, #FFFFFF);
+    border-right: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
+  }
+
+  .comparison-driver-cell {
+    background: var(--color-surface, #FFFFFF);
+  }
+
+  .comparison-cell-content {
+    padding: 1.25rem 1.5rem;
+    height: 100%;
+    min-height: 80px;
+    display: flex;
+    align-items: center;
+  }
+
+  /* Status Indicators */
+  .comparison-status {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    width: 100%;
+  }
+
+  .comparison-status-icon {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .comparison-status-full .comparison-status-icon {
+    background: var(--color-success-bg, #DCFCE7);
+    color: var(--color-success, #16A34A);
+  }
+
+  .comparison-status-hidden .comparison-status-icon {
+    background: var(--color-error-bg, #FEE2E2);
+    color: var(--color-error, #DC2626);
+  }
+
+  .comparison-status-limited .comparison-status-icon {
+    background: var(--color-amber-50, #FFFBF7);
+    color: var(--color-amber-700, #B45309);
+  }
+
+  .comparison-status-none .comparison-status-icon {
+    background: var(--color-error-bg, #FEE2E2);
+    color: var(--color-error, #DC2626);
+  }
+
+  .comparison-status-text {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .comparison-status-primary {
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--marketing-text-0f172a, #0F172A);
+    line-height: 1.3;
+  }
+
+  .comparison-status-sub {
+    font-size: 0.8125rem;
+    font-weight: 400;
+    color: var(--color-text-secondary, #595F61);
+    line-height: 1.4;
+  }
+
+  /* Responsive: Mobile Stacked Cards */
+  @media (max-width: 960px) {
+    .comparison-header-row,
+    .comparison-row {
+      grid-template-columns: 1fr;
+    }
+
+    .comparison-header-cell {
+      border-right: none;
+      border-bottom: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
+    }
+
+    .comparison-header-cell:last-child {
+      border-bottom: none;
+    }
+
+    .comparison-feature-cell {
+      border-right: none;
+      border-bottom: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
+    }
+
+    .comparison-owner-cell {
+      border-right: none;
+      border-bottom: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
+    }
+
+    .comparison-row {
+      border-bottom: 2px solid var(--marketing-border-e2e8f0, #E2E8F0);
+    }
+
+    .comparison-row:last-child {
+      border-bottom: none;
+    }
+
+    .comparison-cell-content {
+      padding: 1rem 1.25rem;
+    }
+
+    .comparison-feature-content {
+      padding: 1rem 1.25rem;
+    }
+  }
+
+  @media (max-width: 640px) {
+    .fleet-comparison-matrix {
+      border-radius: 16px;
+    }
+
+    .comparison-header-cell,
+    .comparison-feature-content,
+    .comparison-cell-content {
+      padding: 1rem;
+    }
+
+    .comparison-status {
+      gap: 0.625rem;
+    }
+
+    .comparison-status-icon {
+      width: 28px;
+      height: 28px;
+    }
+
+    .comparison-status-primary {
+      font-size: 0.8125rem;
+    }
+
+    .comparison-status-sub {
+      font-size: 0.75rem;
+    }
+  }
+
+  /* =========================================================================
+     4. BENEFITS SECTION
+     ========================================================================= */
+  .fleet-benefits-section {
+    padding: clamp(3rem, 5.5vw, 4.75rem) 0;
+    background: var(--color-bg, #EDEFF0);
+  }
+
+  .fleet-benefits-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1.5rem;
+    margin-top: clamp(2rem, 4vw, 3rem);
+  }
+
+  @media (max-width: 1024px) {
+    .fleet-benefits-grid {
+      grid-template-columns: repeat(2, 1fr);
+    }
+  }
+
+  @media (max-width: 640px) {
+    .fleet-benefits-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .fleet-benefit-card {
+    position: relative;
+    background: var(--color-surface, #FFFFFF);
+    border: 1.5px solid var(--marketing-border-e2e8f0, #E2E8F0);
+    border-radius: 20px;
+    padding: 2rem 1.75rem 1.75rem;
+    box-shadow: 0 10px 26px -10px rgba(15, 23, 42, 0.06);
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 0.24s ease;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .fleet-benefit-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 18px 36px -14px rgba(87, 40, 178, 0.1);
+    border-color: var(--color-primary-300, #9F7AEA);
+  }
+
+  .fleet-benefit-icon {
+    width: 52px;
+    height: 52px;
+    border-radius: 13px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 0.875rem;
+    flex-shrink: 0;
+  }
+
+  .fleet-benefit-purple { background: var(--color-primary-100, #E9D8FD); color: var(--marketing-link-hover, #431E8E); border: 1px solid var(--color-primary-300, #9F7AEA); }
+  .fleet-benefit-blue { background: var(--marketing-bg-eff6ff, #EFF6FF); color: var(--marketing-text-1d4ed8, #1D4ED8); border: 1px solid var(--marketing-border-bfdbfe, #BFDBFE); }
+  .fleet-benefit-green { background: var(--color-success-bg, #DCFCE7); color: var(--color-success, #16A34A); border: 1px solid var(--color-success-border, #BBF7D0); }
+  .fleet-benefit-amber { background: var(--color-amber-50, #FFFBF7); color: var(--color-amber-700, #B45309); border: 1px solid var(--color-amber-200, #FEC98E); }
+  .fleet-benefit-orange { background: var(--marketing-bg-fff7ed, #FFF7ED); color: var(--marketing-text-ea580c, #EA580C); border: 1px solid var(--marketing-border-fdba74, #FDBA74); }
+  .fleet-benefit-indigo { background: var(--marketing-bg-ede9fe, #EDE9FE); color: var(--marketing-text-5728b2, #5728B2); border: 1px solid var(--marketing-border-d8b4fe, #D8B4FE); }
+
+  .fleet-benefit-number {
+    position: absolute;
+    top: 1.125rem;
+    right: 1.125rem;
+    font-size: 2.25rem;
+    font-weight: 800;
+    color: rgba(87, 40, 178, 0.05);
+    line-height: 1;
+  }
+
+  .fleet-benefit-title {
+    font-size: 1.125rem;
+    font-weight: 750;
+    color: var(--marketing-text-0f172a, #0F172A);
+    margin-bottom: 0.5rem;
+    letter-spacing: -0.015em;
+    line-height: 1.35;
+  }
+
+  .fleet-benefit-desc {
+    font-size: 0.875rem;
+    color: var(--marketing-text-475569, #475569);
+    line-height: 1.6;
+    flex-grow: 1;
+  }
+
+  /* =========================================================================
+     5. BOTTOM CTA SECTION
+     ========================================================================= */
+  .fleet-cta-section {
+    position: relative;
+    overflow: hidden;
+    padding: clamp(2.5rem, 4.5vw, 3.75rem) 0;
+    background: linear-gradient(180deg, var(--marketing-bg-f5f1ff, #F5F1FF) 0%, var(--marketing-bg-ffffff, #FFFFFF) 100%);
+    border-top: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
+    color: var(--marketing-text-0f172a, #0F172A);
+  }
+
+  .fleet-cta-inner {
+    position: relative;
+    z-index: 1;
+    max-width: 840px;
+    margin: 0 auto;
+    text-align: center;
+    background: var(--marketing-bg-rgba-ffffff-92, rgba(255, 255, 255, 0.92));
+    backdrop-filter: blur(8px);
+    border: 1.5px solid var(--marketing-border-e9d5ff, #E9D5FF);
+    border-radius: 24px;
+    padding: clamp(1.85rem, 4vw, 2.9rem) clamp(1.25rem, 3.2vw, 2.6rem);
+    box-shadow: 0 24px 50px -22px rgba(87, 40, 178, 0.18), 0 4px 12px -4px rgba(15, 23, 42, 0.05);
+    overflow: hidden;
+  }
+
+  .fleet-cta-inner::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3.5px;
+    background: linear-gradient(90deg, #5728B2 0%, #7C3AED 55%, #EA580C 100%);
+  }
+
+  .fleet-cta-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    font-size: clamp(0.64rem, 1.9vw, 0.74rem);
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.055em;
+    color: var(--marketing-text-5b21b6, #5B21B6);
+    background: var(--marketing-bg-ffffff, #FFFFFF);
+    border: 1px solid var(--marketing-border-ddd6fe, #DDD6FE);
+    box-shadow: 0 4px 12px -4px rgba(87, 40, 178, 0.14);
+    padding: 0.42rem 0.98rem;
+    border-radius: 9999px;
+    margin-bottom: 1.05rem;
+    white-space: nowrap;
+    max-width: 100%;
+  }
+
+  .fleet-cta-pill-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 9999px;
+    background: #5728B2;
+    box-shadow: 0 0 0 3px rgba(87, 40, 178, 0.16);
+    flex-shrink: 0;
+  }
+
+  .fleet-cta-title {
+    font-size: clamp(1.65rem, 3vw, 2.35rem);
+    font-weight: 850;
+    line-height: 1.18;
+    letter-spacing: -0.025em;
+    color: var(--marketing-text-0f172a, #0F172A);
+    margin: 0 auto 0.85rem;
+  }
+
+  .fleet-cta-accent {
+    color: var(--marketing-text-5728b2, #5728B2);
+  }
+
+  .fleet-cta-desc {
+    font-size: clamp(0.95rem, 1.25vw, 1.06rem);
+    color: var(--marketing-text-475569, #475569);
+    margin: 0 auto 1.75rem;
+    max-width: 620px;
+    line-height: 1.62;
+    text-wrap: pretty;
+  }
+
+  .fleet-cta-actions {
+    display: flex;
+    gap: 0.75rem;
+    justify-content: center;
+    align-items: center;
+    flex-wrap: wrap;
+    margin-bottom: 1.5rem;
+  }
+
+  .fleet-cta-btn-primary,
+  .fleet-cta-btn-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 50px;
+    padding: 0.8125rem 1.5rem;
+    border-radius: 9999px;
+    font-size: clamp(0.875rem, 1vw, 0.9375rem);
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 0.2s ease, background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+  }
+
+  .fleet-cta-btn-primary {
+    background: var(--color-primary-gradient, linear-gradient(135deg, #5728B2 0%, #431E8E 100%));
+    color: var(--color-text-inverse, #FFFFFF);
+    border: 1.5px solid var(--color-primary-600, #5728B2);
+    box-shadow: 0 4px 14px rgba(87, 40, 178, 0.28);
+  }
+
+  .fleet-cta-btn-primary:hover {
+    background: var(--color-primary-gradient-hover, linear-gradient(135deg, #431E8E 0%, #2D145E 100%));
+    border-color: var(--color-primary-700, #431E8E);
+    transform: translateY(-2px);
+    box-shadow: 0 8px 22px rgba(87, 40, 178, 0.4);
+  }
+
+  .fleet-cta-btn-primary:hover svg {
+    transform: translateX(3px);
+  }
+
+  .fleet-cta-btn-secondary {
+    background: var(--color-surface, #FFFFFF);
+    color: var(--color-text-primary, #191B1C);
+    border: 1.5px solid var(--color-border, #C2C9CC);
+    box-shadow: var(--shadow-sm, 0 1px 3px 0 rgba(25, 27, 28, 0.05));
+  }
+
+  .fleet-cta-btn-secondary:hover {
+    background: var(--color-surface-muted, #F8F9FA);
+    border-color: var(--color-primary-300, #9F7AEA);
+    color: var(--marketing-link-color, #5728B2);
+    transform: translateY(-2px);
+    box-shadow: 0 6px 18px rgba(87, 40, 178, 0.14);
+  }
+
+  .fleet-cta-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem 1.5rem;
+    justify-content: center;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--marketing-text-334155, #334155);
+  }
+
+  /* =========================================================================
+     CONTEXTUAL NAVIGATION STRIP
+     ========================================================================= */
+  .fleet-nav-section {
+    padding: clamp(2rem, 3.5vw, 2.75rem) 0;
+    background: var(--color-surface, #FFFFFF);
+    border-top: 1px solid var(--color-border, #C2C9CC);
+  }
+
+  .fleet-nav-inner {
+    max-width: 1000px;
+    margin: 0 auto;
+    text-align: center;
+  }
+
+  .fleet-nav-label {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--color-text-muted, #9BA3A8);
+    margin-bottom: 1rem;
+  }
+
+  .fleet-nav-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.625rem;
+    justify-content: center;
+  }
+
+  .fleet-nav-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 1rem;
+    border-radius: 9999px;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--color-text-secondary, #595F61);
+    background: var(--color-surface-muted, #F8F9FA);
+    border: 1.5px solid var(--color-border, #C2C9CC);
+    text-decoration: none;
+    transition: all 0.2s ease;
+  }
+
+  .fleet-nav-pill:hover {
+    background: var(--color-primary-50, #FAF5FF);
+    border-color: var(--color-primary-300, #9F7AEA);
+    color: var(--marketing-link-color, #5728B2);
+    transform: translateY(-1px);
+  }
+
+  .fleet-nav-arrow {
+    transition: transform 0.2s ease;
+  }
+
+  .fleet-nav-pill:hover .fleet-nav-arrow {
+    transform: translateX(3px);
+  }
+
+  /* =========================================================================
+     SHARED SECTION HEADER STYLES (match services overview page)
+     ========================================================================= */
+  .section-intro {
+    text-align: center;
+    max-width: 44rem;
+    margin: 0 auto 2.5rem;
+  }
+
+  .section-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--marketing-bg-ece6fe, #ECE6FE);
+    color: var(--marketing-text-5728b2, #5728B2);
+    padding: 6px 16px;
+    border-radius: 9999px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    margin-bottom: 1.25rem;
+    border: 1px solid rgba(87, 40, 178, 0.2);
+    max-width: 100%;
+    white-space: normal;
+    line-height: 1.4;
+    word-break: break-word;
+  }
+
+  .section-title {
+    font-size: clamp(2rem, 3.8vw, 2.75rem);
+    font-weight: 800;
+    letter-spacing: -0.025em;
+    color: var(--color-text-primary, #0F172A);
+    line-height: 1.2;
+    margin-bottom: 1rem;
+  }
+
+  .title-accent {
+    color: var(--marketing-text-5728b2, #5728B2);
+  }
+
+  .section-subtitle {
+    font-size: 1rem;
+    color: var(--color-text-secondary, #475569);
+    line-height: 1.6;
+    max-width: 44rem;
+    margin: 0 auto;
+  }
+
+  /* =========================================================================
+     DRIVER & VEHICLE RELATIONSHIP DIAGRAM
+     ========================================================================= */
+  .fleet-rel-section {
+    background: var(--marketing-bg-f8fafc, #F8FAFC);
+  }
+
+  .fleet-rel-diagram {
+    display: flex;
+    align-items: stretch;
+    justify-content: center;
+    gap: 1.5rem;
+    max-width: 56rem;
+    margin: 0 auto 1.5rem;
+  }
+
+  .fleet-rel-node {
+    flex: 1;
+    min-width: 0;
+    background: var(--marketing-bg-ffffff, #FFFFFF);
+    border: 1px solid var(--color-border, #E2E8F0);
+    border-radius: 16px;
+    padding: 1.75rem 1.5rem;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .fleet-rel-node-icon {
+    width: 52px;
+    height: 52px;
+    border-radius: 14px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--marketing-bg-ece6fe, #ECE6FE);
+    color: var(--marketing-text-5728b2, #5728B2);
+  }
+
+  .fleet-rel-node-title {
+    font-size: 1.15rem;
+    font-weight: 800;
+    color: var(--color-text-primary, #0F172A);
+    margin: 0;
+  }
+
+  .fleet-rel-node-desc {
+    font-size: 0.875rem;
+    color: var(--color-text-secondary, #475569);
+    line-height: 1.55;
+    margin: 0;
+  }
+
+  .fleet-rel-link {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    min-width: 9rem;
+    flex-shrink: 0;
+  }
+
+  .fleet-rel-link-line {
+    width: 100%;
+    height: 2px;
+    background: var(--marketing-text-5728b2, #5728B2);
+    opacity: 0.4;
+    position: relative;
+  }
+
+  .fleet-rel-link-line::after {
+    content: "";
+    position: absolute;
+    right: -1px;
+    top: 50%;
+    transform: translateY(-50%);
+    border-left: 8px solid var(--marketing-text-5728b2, #5728B2);
+    border-top: 5px solid transparent;
+    border-bottom: 5px solid transparent;
+    opacity: 0.55;
+  }
+
+  .fleet-rel-link-label {
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--marketing-text-5728b2, #5728B2);
+    white-space: nowrap;
+  }
+
+  .fleet-rel-note {
+    text-align: center;
+    font-size: 0.9375rem;
+    color: var(--color-text-secondary, #475569);
+    max-width: 42rem;
+    margin: 0 auto;
+    line-height: 1.6;
+  }
+
+  /* =========================================================================
+     TRIP LIFECYCLE GRID
+     ========================================================================= */
+  .fleet-lifecycle-section {
+    background: var(--marketing-bg-ffffff, #FFFFFF);
+  }
+
+  .fleet-lifecycle-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1.25rem;
+    max-width: 72rem;
+    margin: 0 auto;
+  }
+
+  .fleet-lifecycle-card {
+    background: var(--marketing-bg-f8fafc, #F8FAFC);
+    border: 1px solid var(--color-border, #E2E8F0);
+    border-radius: 14px;
+    padding: 1.5rem 1.35rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+  }
+
+  .fleet-lifecycle-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--marketing-text-5728b2, #5728B2);
+  }
+
+  .fleet-lifecycle--purple .fleet-lifecycle-dot { background: #7C3AED; }
+  .fleet-lifecycle--blue .fleet-lifecycle-dot { background: #2563EB; }
+  .fleet-lifecycle--green .fleet-lifecycle-dot { background: #16A34A; }
+  .fleet-lifecycle--slate .fleet-lifecycle-dot { background: #64748B; }
+
+  .fleet-lifecycle-title {
+    font-size: 1.05rem;
+    font-weight: 800;
+    color: var(--color-text-primary, #0F172A);
+    margin: 0;
+  }
+
+  .fleet-lifecycle-desc {
+    font-size: 0.85rem;
+    color: var(--color-text-secondary, #475569);
+    line-height: 1.55;
+    margin: 0;
+  }
+
+  .fleet-visibility-section {
+    background: var(--marketing-bg-f8fafc, #F8FAFC);
+  }
+
+  @media (max-width: 960px) {
+    .fleet-rel-diagram {
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .fleet-rel-link {
+      min-width: 0;
+      width: 100%;
+      max-width: 16rem;
+      flex-direction: row;
+      gap: 0.6rem;
+    }
+
+    .fleet-rel-link-line {
+      height: 2px;
+      flex: 1;
+    }
+
+    .fleet-rel-link-line::after {
+      display: none;
+    }
+
+    .fleet-lifecycle-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 560px) {
+    .fleet-lifecycle-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  /* =========================================================================
+     SCROLL ANIMATIONS
+     ========================================================================= */
+  [data-animate] {
+    opacity: 0;
+    transform: translateY(20px);
+    transition: opacity 0.6s cubic-bezier(0.16, 1, 0.3, 1), transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  [data-animate].animate-in {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  /* Staggered animation delays */
+  .fleet-value-card:nth-child(1) { transition-delay: 0ms; }
+  .fleet-value-card:nth-child(2) { transition-delay: 100ms; }
+  .fleet-value-card:nth-child(3) { transition-delay: 200ms; }
+
+  .fleet-benefit-card:nth-child(1) { transition-delay: 0ms; }
+  .fleet-benefit-card:nth-child(2) { transition-delay: 80ms; }
+  .fleet-benefit-card:nth-child(3) { transition-delay: 160ms; }
+  .fleet-benefit-card:nth-child(4) { transition-delay: 240ms; }
+  .fleet-benefit-card:nth-child(5) { transition-delay: 320ms; }
+  .fleet-benefit-card:nth-child(6) { transition-delay: 400ms; }
+</style>

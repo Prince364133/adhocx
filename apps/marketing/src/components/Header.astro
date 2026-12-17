@@ -17,107 +17,80 @@ const { activeNav = '', logoTag = '' } = Astro.props;
 
     <!-- Primary Navigation Suite -->
     <ul class="nav-links" id="primary-nav-links">
-      <!-- 1. Services -->
-      <li>
-        <a href="/services" class:list={["nav-link", { active: activeNav === 'services' }]} id="nav-services">
-          Services
+      <!-- 1. Services (Dropdown + Link) -->
+      <li class="nav-item-dropdown" id="nav-dropdown-services">
+        <a href="/services" class="nav-link" id="nav-services-link">
+          <span>Services</span>
         </a>
-      </li>
-
-      <!-- 2. Mobile Apps (Dropdown) -->
-      <li class="nav-item-dropdown" id="nav-dropdown-apps">
-        <button type="button" class="nav-link" aria-expanded="false" aria-haspopup="true">
-          <span>Mobile Apps</span>
+        <button type="button" class="nav-link-caret" aria-expanded="false" aria-haspopup="true" aria-label="Toggle services dropdown">
           <svg class="caret-icon" viewBox="0 0 20 20" fill="currentColor">
             <path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 10.94l3.71-3.71a.75.75 0 111.06 1.06l-4.24 4.25a.75.75 0 01-1.06 0L5.21 8.27a.75.75 0 01.02-1.06z" clip-rule="evenodd" />
           </svg>
         </button>
 
-        <div class="mega-menu-panel" style="max-width: 580px; grid-template-columns: 1fr 1fr; gap: var(--space-6);">
-          <div>
-            <div class="mega-menu-col-title">Commuters</div>
-            <div class="mega-menu-list">
-              <a href="/employee-app" class="mega-menu-item">
-                <div class="mega-menu-item-title">Employee Mobile App</div>
-                <div class="mega-menu-item-desc">Rosters, live GPS vehicle tracking, OTP boarding, and 1-tap SOS</div>
-              </a>
-            </div>
-          </div>
-
-          <div>
-            <div class="mega-menu-col-title">Commercial Fleet</div>
-            <div class="mega-menu-list">
-              <a href="/driver-app" class="mega-menu-item">
-                <div class="mega-menu-item-title">Driver Mobile App</div>
-                <div class="mega-menu-item-desc">Direct onboarding, advance shift offers, navigation, and bank settlements</div>
-              </a>
-            </div>
+        <div class="mega-menu-panel services-menu-panel">
+          <div class="mega-menu-list">
+            <a href="/ets" class="mega-menu-item">
+              <div class="mega-menu-item-title">Employee Transport</div>
+            </a>
+            <a href="/services/fleet" class="mega-menu-item">
+              <div class="mega-menu-item-title">Fleet Management</div>
+            </a>
+            <a href="/drivers" class="mega-menu-item">
+              <div class="mega-menu-item-title">Driver Partner Network</div>
+            </a>
           </div>
         </div>
       </li>
 
-      <!-- 3. Industries -->
-      <li>
-        <a href="/industries" class:list={["nav-link", { active: activeNav === 'industries' }]} id="nav-industries">
-          Industries
+      <!-- 2. Mobile Apps (Dropdown + Link) -->
+      <li class="nav-item-dropdown" id="nav-dropdown-apps">
+        <a href="/employee-app" class="nav-link" id="nav-apps-link">
+          <span>Mobile Apps</span>
         </a>
+        <button type="button" class="nav-link-caret" aria-expanded="false" aria-haspopup="true" aria-label="Toggle mobile apps dropdown">
+          <svg class="caret-icon" viewBox="0 0 20 20" fill="currentColor">
+            <path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 10.94l3.71-3.71a.75.75 0 111.06 1.06l-4.24 4.25a.75.75 0 01-1.06 0L5.21 8.27a.75.75 0 01.02-1.06z" clip-rule="evenodd" />
+          </svg>
+        </button>
+
+        <div class="mega-menu-panel apps-menu-panel">
+          <div class="mega-menu-list">
+            <a href="/employee-app" class="mega-menu-item">
+              <div class="mega-menu-item-title">Employee App</div>
+            </a>
+            <a href="/driver-app" class="mega-menu-item">
+              <div class="mega-menu-item-title">Driver App</div>
+            </a>
+          </div>
+        </div>
       </li>
 
-      <!-- 4. Safety & Governance -->
+      <!-- 3. Safety & Governance -->
       <li>
         <a href="/safety" class:list={["nav-link", { active: activeNav === 'safety' }]} id="nav-safety">
           Safety & SLAs
         </a>
       </li>
 
-      <!-- 5. Commercial Framework & RFP -->
-      <li>
-        <a href="/pricing" class:list={["nav-link", { active: activeNav === 'pricing' }]} id="nav-pricing">
-          Proposals & RFP
-        </a>
-      </li>
-
-      <!-- 6. About Us -->
+      <!-- 4. About Us -->
       <li>
         <a href="/about" class:list={["nav-link", { active: activeNav === 'about' }]} id="nav-about">
           About Us
         </a>
       </li>
 
-      <!-- Mobile Only Action inside drawer -->
-      <li class="mobile-only-action">
-        <a href="/contact" class="btn btn-primary" style="width:100%;justify-content:center;">Request Proposal &rarr;</a>
+      <!-- 5. FAQ -->
+      <li>
+        <a href="/faq" class:list={["nav-link", { active: activeNav === 'faq' }]} id="nav-faq">
+          FAQ
+        </a>
       </li>
+
     </ul>
 
     <!-- Header Right Actions -->
     <div class="header-actions">
-      <button
-        type="button"
-        class="theme-toggle"
-        id="theme-toggle-btn"
-        aria-label="Toggle color theme"
-        aria-pressed="false"
-        title="Toggle dark / light mode"
-      >
-        <svg class="theme-icon theme-icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
-        </svg>
-        <svg class="theme-icon theme-icon-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <circle cx="12" cy="12" r="4" />
-          <path d="M12 2v2" />
-          <path d="M12 20v2" />
-          <path d="m4.93 4.93 1.41 1.41" />
-          <path d="m17.66 17.66 1.41 1.41" />
-          <path d="M2 12h2" />
-          <path d="M20 12h2" />
-          <path d="m6.34 17.66-1.41 1.41" />
-          <path d="m19.07 4.93-1.41 1.41" />
-        </svg>
-      </button>
-      <a href="/contact" class="btn btn-primary nav-action-btn" id="btn-header-demo">
-        Request Proposal &rarr;
-      </a>
       <!-- Mobile Menu Toggle Button -->
       <button class="menu-toggle" id="menu-toggle-btn" aria-label="Toggle Navigation Menu" aria-expanded="false">
         <svg class="hamburger-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -134,15 +107,64 @@ const { activeNav = '', logoTag = '' } = Astro.props;
   </div>
 </header>
 
-<script>
+<style>
+  .services-menu-panel,
+  .apps-menu-panel {
+    left: auto;
+    right: auto;
+    width: 16rem;
+    max-width: 16rem;
+    grid-template-columns: 1fr;
+    padding: 0.75rem;
+  }
+
+  .nav-link-caret {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.5rem;
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    color: var(--marketing-text-475569, #475569);
+    transition: color 0.2s ease, background 0.2s ease;
+    margin-left: -0.25rem;
+    border-radius: var(--radius-md);
+  }
+
+  .nav-link-caret:hover {
+    color: var(--marketing-text-5728b2, #5728B2);
+    background: var(--color-primary-50);
+  }
+
+  .nav-item-dropdown.is-open .nav-link-caret svg.caret-icon {
+    transform: rotate(180deg);
+  }
+
+  @media (max-width: 960px) {
+    .services-menu-panel,
+    .apps-menu-panel {
+      left: auto;
+      right: auto;
+      width: 100%;
+      max-width: 100%;
+    }
+
+    .nav-link-caret {
+      display: none;
+    }
+  }
+</style>
+
+<script define:vars={{ activeNav }}>
   const header = document.getElementById('site-header');
   const toggleBtn = document.getElementById('menu-toggle-btn');
   const navLinks = document.getElementById('primary-nav-links');
-  const hamburger = toggleBtn?.querySelector('.hamburger-icon') as HTMLElement | null;
-  const close = toggleBtn?.querySelector('.close-icon') as HTMLElement | null;
-  const dropdownItems = document.querySelectorAll<HTMLElement>('.nav-item-dropdown');
+  const hamburger = toggleBtn?.querySelector('.hamburger-icon');
+  const close = toggleBtn?.querySelector('.close-icon');
+  const dropdownItems = document.querySelectorAll('.nav-item-dropdown');
 
-  let activeCloseTimeout: ReturnType<typeof setTimeout> | null = null;
+  let activeCloseTimeout = null;
 
   function closeAllDropdowns() {
     if (activeCloseTimeout) {
@@ -151,21 +173,20 @@ const { activeNav = '', logoTag = '' } = Astro.props;
     }
     dropdownItems.forEach(item => {
       item.classList.remove('is-open');
-      const btn = item.querySelector<HTMLButtonElement>('button.nav-link');
+      const btn = item.querySelector('.nav-link-caret');
       if (btn) {
         btn.setAttribute('aria-expanded', 'false');
-        btn.blur();
       }
     });
   }
 
-  function openDropdown(targetItem: HTMLElement) {
+  function openDropdown(targetItem) {
     if (activeCloseTimeout) {
       clearTimeout(activeCloseTimeout);
       activeCloseTimeout = null;
     }
     dropdownItems.forEach(item => {
-      const btn = item.querySelector<HTMLButtonElement>('button.nav-link');
+      const btn = item.querySelector('.nav-link-caret');
       if (item === targetItem) {
         item.classList.add('is-open');
         if (btn) btn.setAttribute('aria-expanded', 'true');
@@ -178,7 +199,8 @@ const { activeNav = '', logoTag = '' } = Astro.props;
 
   // Setup dropdown interactions
   dropdownItems.forEach(item => {
-    const btn = item.querySelector<HTMLButtonElement>('button.nav-link');
+    const btn = item.querySelector('.nav-link-caret');
+    const link = item.querySelector('a.nav-link');
 
     // Desktop hover behavior
     item.addEventListener('mouseenter', () => {
@@ -196,27 +218,48 @@ const { activeNav = '', logoTag = '' } = Astro.props;
       }
     });
 
-    // Mobile / Click behavior
+    // Click behavior on caret button (desktop only)
     btn?.addEventListener('click', (e) => {
+      e.preventDefault();
       e.stopPropagation();
-      const isOpen = item.classList.contains('is-open');
-      if (isOpen) {
-        closeAllDropdowns();
-      } else {
-        openDropdown(item);
+      if (window.innerWidth > 960) {
+        const isOpen = item.classList.contains('is-open');
+        if (isOpen) {
+          closeAllDropdowns();
+        } else {
+          openDropdown(item);
+        }
+      }
+    });
+
+    // Mobile accordion behavior - clicking the link toggles dropdown
+    link?.addEventListener('click', (e) => {
+      if (window.innerWidth <= 960) {
+        // Only prevent default for dropdown parent links (Services, Mobile Apps)
+        // Allow navigation for direct links inside the mega-menu
+        const isMegaMenuLink = link.closest('.mega-menu-panel');
+        if (!isMegaMenuLink) {
+          e.preventDefault();
+          const isOpen = item.classList.contains('is-open');
+          if (isOpen) {
+            closeAllDropdowns();
+          } else {
+            openDropdown(item);
+          }
+        }
       }
     });
   });
 
   // Close dropdown on outside click or ESC key
   document.addEventListener('click', (e) => {
-    const target = e.target as HTMLElement;
-    if (!target.closest('.nav-item-dropdown')) {
+    const target = e.target;
+    if (!(target instanceof HTMLElement) || !target.closest('.nav-item-dropdown')) {
       closeAllDropdowns();
     }
   });
 
-  function setMobileMenuState(open: boolean) {
+  function setMobileMenuState(open) {
     if (!toggleBtn || !navLinks) return;
     toggleBtn.setAttribute('aria-expanded', String(open));
     navLinks.classList.toggle('is-open', open);
@@ -245,8 +288,13 @@ const { activeNav = '', logoTag = '' } = Astro.props;
   });
 
   // Close drawer when clicking any link inside mobile navigation
+  // (dropdown parent links only expand the submenu, they do not navigate)
+  // Links inside mega-menu panels should navigate and close drawer
   navLinks?.querySelectorAll('a').forEach((link) => {
     link.addEventListener('click', () => {
+      const isDropdownTrigger = link.classList.contains('nav-link') && link.closest('.nav-item-dropdown');
+      const isMegaMenuLink = link.closest('.mega-menu-panel');
+      if (isDropdownTrigger && !isMegaMenuLink) return;
       if (window.innerWidth <= 960 && navLinks.classList.contains('is-open')) {
         setMobileMenuState(false);
       }
@@ -268,58 +316,4 @@ const { activeNav = '', logoTag = '' } = Astro.props;
       header?.classList.remove('is-scrolled');
     }
   }, { passive: true });
-
-  // Theme toggle (dark / light mode)
-  const themeToggleBtn = document.getElementById('theme-toggle-btn');
-  const THEME_STORAGE_KEY = 'adhocx-marketing-theme';
-
-  function getCurrentTheme(): 'light' | 'dark' {
-    return document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
-  }
-
-  function applyTheme(theme: 'light' | 'dark', persist = true) {
-    const isDark = theme === 'dark';
-    document.documentElement.setAttribute('data-theme', theme);
-    document.documentElement.classList.toggle('dark', isDark);
-
-    const metaTheme = document.querySelector('meta[name="theme-color"]');
-    if (metaTheme) {
-      metaTheme.setAttribute('content', isDark ? '#0B1120' : '#1B0E38');
-    }
-
-    if (themeToggleBtn) {
-      themeToggleBtn.setAttribute('aria-pressed', String(isDark));
-      themeToggleBtn.setAttribute('aria-label', isDark ? 'Switch to light mode' : 'Switch to dark mode');
-      themeToggleBtn.setAttribute('title', isDark ? 'Switch to light mode' : 'Switch to dark mode');
-    }
-
-    if (persist) {
-      try {
-        localStorage.setItem(THEME_STORAGE_KEY, theme);
-      } catch {
-        // Ignore storage restrictions
-      }
-    }
-  }
-
-  applyTheme(getCurrentTheme(), false);
-
-  themeToggleBtn?.addEventListener('click', () => {
-    const nextTheme = getCurrentTheme() === 'dark' ? 'light' : 'dark';
-    applyTheme(nextTheme, true);
-  });
-
-  if (window.matchMedia) {
-    const colorSchemeQuery = window.matchMedia('(prefers-color-scheme: dark)');
-    colorSchemeQuery.addEventListener('change', (event) => {
-      try {
-        const stored = localStorage.getItem(THEME_STORAGE_KEY);
-        if (stored !== 'light' && stored !== 'dark') {
-          applyTheme(event.matches ? 'dark' : 'light', false);
-        }
-      } catch {
-        applyTheme(event.matches ? 'dark' : 'light', false);
-      }
-    });
-  }
 </script>

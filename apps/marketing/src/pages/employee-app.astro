@@ -7,7 +7,7 @@ const jsonLd = [
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
     "name": "AdhocX Employee Mobile App",
-    "operatingSystem": "Android, iOS",
+    "operatingSystem": "Android",
     "applicationCategory": "BusinessApplication",
     "publisher": {
       "@type": "Organization",
@@ -15,7 +15,12 @@ const jsonLd = [
       "alternateName": "AdhocX",
       "url": "https://www.adhocx.com"
     },
-    "description": "Dedicated corporate mobile commuter app for enterprise employees. Real-time GPS cab tracking, shift roster visibility, expiring OTP boarding verification, and 1-tap emergency SOS connected to a 24/7 command center."
+    "description": "The AdhocX Employee App provides roster-driven company transport information for corporate employees: view scheduled pickup and drop details, track assigned vehicle location, verify boarding with a one-time code, and contact support during a trip. Access is provisioned through the employee's company.",
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "INR"
+    }
   },
   {
     "@context": "https://schema.org",
@@ -39,8 +44,8 @@ const jsonLd = [
 ---
 
 <BaseLayout
-  title="Employee Cab Booking & Tracking App | AdhocX"
-  description="The AdhocX employee app for roster-driven company transport: live vehicle tracking, accurate pickup ETAs, boarding verification and SOS."
+  title="Employee Commute & Tracking App | AdhocX"
+  description="The AdhocX employee app for roster-driven company transport: live vehicle tracking, pickup ETAs, boarding verification and in-app emergency assistance."
   canonical="https://www.adhocx.com/employee-app"
   activeNav="employee-app"
   jsonLd={jsonLd}
@@ -55,17 +60,17 @@ const jsonLd = [
       <div class="emp-hero-content">
         <div class="emp-hero-badge">
           <span class="emp-pulse-dot" aria-hidden="true"></span>
-          <span>Enterprise Commuter App &bull; Android &amp; iOS</span>
+          <span>Enterprise Commuter App &bull; Android</span>
         </div>
 
         <!-- H1 Title -->
         <h1 class="emp-hero-h1">
-          Every Commute in Your Pocket. <span class="h1-purple">Real-Time, Verified, and Secure.</span>
+          Your Company Commute, Organised. <span class="h1-purple">Track, Verify, and Stay Informed.</span>
         </h1>
 
         <!-- Subtitle Description -->
         <p class="emp-hero-desc">
-          Designed exclusively for corporate employees using roster-driven company transportation. Real-time vehicle telemetry, precise pickup ETAs, dynamic boarding verification, and prominent SOS emergency assistance.
+          The AdhocX Employee App gives corporate employees visibility into their company-arranged transport. View scheduled pickups, track your assigned vehicle, verify boarding with a one-time code, and contact support during a trip — all in one app.
         </p>
 
         <!-- CTA Buttons -->
@@ -74,10 +79,11 @@ const jsonLd = [
             <span>Explore App Capabilities</span>
             <span class="btn-arrow" aria-hidden="true">&rarr;</span>
           </a>
-          <a href="/contact" class="btn-outline-pill" id="btn-hero-demo">
-            Request Enterprise Demo
-          </a>
         </div>
+
+        <p style="font-size: 0.85rem; color: var(--color-text-secondary, #64748B); margin-top: 1rem; max-width: 34rem;">
+          The app supports rostered company transport only — it does not offer on-demand cab booking. Urgent requests are coordinated through your company's dedicated AdhocX representative, subject to availability.
+        </p>
 
         <!-- Value Checks -->
         <div class="emp-hero-trust-strip">
@@ -87,7 +93,7 @@ const jsonLd = [
                 <polyline points="20 6 9 17 4 12"></polyline>
               </svg>
             </span>
-            <span>100% Yellow-Plate Commercial Cabs</span>
+            <span>Commercial Yellow-Plate Fleet</span>
           </div>
           <div class="emp-trust-item">
             <span class="emp-trust-check" aria-hidden="true">
@@ -95,7 +101,7 @@ const jsonLd = [
                 <polyline points="20 6 9 17 4 12"></polyline>
               </svg>
             </span>
-            <span>Sub-15s Telemetry Freshness</span>
+            <span>Live Trip Tracking</span>
           </div>
           <div class="emp-trust-item">
             <span class="emp-trust-check" aria-hidden="true">
@@ -103,7 +109,7 @@ const jsonLd = [
                 <polyline points="20 6 9 17 4 12"></polyline>
               </svg>
             </span>
-            <span>1-Tap Central Emergency SOS</span>
+            <span>In-App Emergency SOS</span>
           </div>
         </div>
       </div>
@@ -233,11 +239,11 @@ const jsonLd = [
           Built for Punctual Logins & Safe Night Returns
         </h2>
         <p class="about-section-desc" style="margin-bottom: 2rem;">
-          Employees no longer need to call call-centers or message unorganized WhatsApp groups to locate their cab. The AdhocX Employee App keeps commuters updated at every stage of their journey.
+          Employees no longer need to call call-centers or message unorganized WhatsApp groups to locate their cab. The AdhocX Employee App keeps commuters informed at every stage of their company-arranged journey.
         </p>
 
         <div class="emp-mobility-features-list">
-          <!-- Feature 1: Corporate SSO & Secure OTP Login -->
+          <!-- Feature 1: Secure OTP Login -->
           <div class="emp-mobility-feature-item">
             <div class="emp-feature-icon-box" aria-hidden="true">
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -246,9 +252,9 @@ const jsonLd = [
               </svg>
             </div>
             <div>
-              <h3 class="emp-feature-title">Corporate SSO & Secure OTP Login</h3>
+              <h3 class="emp-feature-title">Secure OTP Login</h3>
               <p class="emp-feature-desc">
-                Instant authentication via company email or phone OTP, mapped directly to active enterprise roster eligibility.
+                Employees sign in with the credentials set up during company onboarding and see only their rostered trips.
               </p>
             </div>
           </div>
@@ -271,7 +277,7 @@ const jsonLd = [
             </div>
           </div>
 
-          <!-- Feature 3: Privacy-Safe Calling -->
+          <!-- Feature 3: In-App Support Contact -->
           <div class="emp-mobility-feature-item">
             <div class="emp-feature-icon-box" aria-hidden="true">
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -279,9 +285,9 @@ const jsonLd = [
               </svg>
             </div>
             <div>
-              <h3 class="emp-feature-title">Privacy-Safe Calling</h3>
+              <h3 class="emp-feature-title">In-App Support Contact</h3>
               <p class="emp-feature-desc">
-                In-app proxy calling ensures drivers and employees communicate without exposing personal phone numbers.
+                Contact your driver or the AdhocX support team through the app during your trip, without sharing personal phone numbers.
               </p>
             </div>
           </div>
@@ -304,9 +310,9 @@ const jsonLd = [
           <div class="emp-mobility-card-footer">
             <span class="emp-mobility-status">
               <span class="emp-mobility-dot" aria-hidden="true"></span>
-              <span>End-to-End Encrypted Commute Flow</span>
+              <span>Roster-Based Commute Flow</span>
             </span>
-            <span class="emp-mobility-pill">SSO &bull; Proxy Call</span>
+            <span class="emp-mobility-pill">OTP Login &bull; Driver Details</span>
           </div>
         </div>
       </div>
@@ -322,9 +328,9 @@ const jsonLd = [
     <div class="container">
       <div class="emp-capabilities-header">
         <span class="about-section-eyebrow">Employee App Capabilities</span>
-        <h2 class="about-section-h2">Engineered for Corporate Safety, Predictability & Clarity</h2>
+        <h2 class="about-section-h2">Engineered for Corporate Safety, Predictability &amp; Clarity</h2>
         <p class="about-section-desc">
-          Four essential operational modules mapped to enterprise transportation policies, giving employees full visibility while respecting privacy.
+          Four essential modules built around how corporate transport actually operates, giving employees the information they need while respecting privacy.
         </p>
       </div>
 
@@ -333,13 +339,13 @@ const jsonLd = [
         <div class="emp-module-card">
           <div class="emp-module-info">
             <span class="emp-feature-tag-badge">Module 01 &bull; Real-Time Telemetry</span>
-            <h3 class="emp-module-title">Live Tracking & GPS Freshness</h3>
+            <h3 class="emp-module-title">Live Trip Tracking</h3>
             <p class="emp-module-desc">
-              Live map showing cab position with an authentic GPS age indicator. Stale GPS is clearly marked rather than showing frozen coordinates.
+              Follow your assigned cab during the trip, with pickup point, ETA and walking directions to the pickup spot.
             </p>
             <div class="emp-feature-supporting-pill">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
-              <span>Includes walking directions to pickup spot & arrival alerts</span>
+              <span>Includes walking directions to pickup spot &amp; arrival alerts</span>
             </div>
           </div>
 
@@ -403,13 +409,13 @@ const jsonLd = [
         <div class="emp-module-card">
           <div class="emp-module-info">
             <span class="emp-feature-tag-badge" style="color: var(--marketing-text-dc2626, #DC2626); background: var(--marketing-bg-fee2e2, #FEE2E2); border-color: var(--marketing-border-fecaca, #FECACA);">Module 02 &bull; Life Safety</span>
-            <h3 class="emp-module-title">1-Tap Emergency SOS</h3>
+            <h3 class="emp-module-title">In-App Emergency SOS</h3>
             <p class="emp-module-desc">
-              Active during every in-progress trip. Instantly transmits live vehicle coordinates, trip identifiers, and employee details to our 24/7 command centre.
+              During an in-progress trip, an SOS alert shares your trip and location details with the AdhocX operations team for follow-up.
             </p>
             <div class="emp-feature-supporting-pill">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
-              <span>Immediate acknowledgement & automated emergency escalation</span>
+              <span>Alerts routed to the operations support team during trips</span>
             </div>
           </div>
 
@@ -461,13 +467,13 @@ const jsonLd = [
         <div class="emp-module-card">
           <div class="emp-module-info">
             <span class="emp-feature-tag-badge">Module 03 &bull; Fraud Prevention</span>
-            <h3 class="emp-module-title">Dynamic OTP / QR Boarding</h3>
+            <h3 class="emp-module-title">Boarding Verification</h3>
             <p class="emp-module-desc">
-              Secure expiring OTP or QR challenge presented to the driver upon boarding. Guarantees that only authorized employees board the correct cab.
+              A boarding passcode or QR code shown to the driver at pickup, confirming you are boarding the correct assigned cab.
             </p>
             <div class="emp-feature-supporting-pill">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
-              <span>Timestamped boarding verification & safe-reach logging</span>
+              <span>Confirms the correct driver and vehicle for your trip</span>
             </div>
           </div>
 
@@ -515,13 +521,13 @@ const jsonLd = [
         <div class="emp-module-card">
           <div class="emp-module-info">
             <span class="emp-feature-tag-badge">Module 04 &bull; Policy Alignment</span>
-            <h3 class="emp-module-title">Shift Calendar & Policy Rescheduling</h3>
+            <h3 class="emp-module-title">Shift Calendar &amp; Change Requests</h3>
             <p class="emp-module-desc">
-              View upcoming weekly and monthly shift schedules. Submit cancellation or pickup location modification requests strictly within corporate policy cutoff windows.
+              View upcoming pickup and drop schedules, and submit change requests within the windows set by your company's transport policy.
             </p>
             <div class="emp-feature-supporting-pill">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
-              <span>Prevents duplicate requests & aligns with HR approvals</span>
+              <span>Changes follow your company's approval process</span>
             </div>
           </div>
 
@@ -577,106 +583,6 @@ const jsonLd = [
     </div>
   </section>
 
-  <!-- =========================================================================
-       SECTION 4: ENTERPRISE QUOTATION & PROPOSAL (REUSING ENTERPRISELEADFORM)
-       "Request Custom Corporate Quotation & Proposal"
-       ========================================================================= -->
-  <section class="emp-rfp-section" id="corporate-quotation">
-    <div class="container">
-      <div class="rfp-header">
-        <span class="about-section-eyebrow">Direct Enterprise Sourcing</span>
-        <h2 class="about-section-h2">Request Custom Corporate Quotation &amp; Proposal</h2>
-        <p class="about-section-desc">
-          Tailored B2B contract pricing for 4-seater and 7-seater yellow-plate commercial fleets across Hyderabad tech corridors.
-        </p>
-      </div>
-
-      <div class="rfp-cards-grid">
-        <!-- Card 01: Sourcing & SLAs -->
-        <div class="rfp-card">
-          <div class="rfp-card-top">
-            <span class="rfp-module-badge">Module 01 &bull; Direct Sourcing &amp; SLA</span>
-            <h3 class="rfp-card-title">Commercial Fleet Assurances</h3>
-            <p class="rfp-card-desc">
-              Direct bilateral enterprise contracts locked at inception with zero hidden surge surcharges across Hyderabad IT zones.
-            </p>
-
-            <div class="rfp-supporting-pills">
-              <div class="rfp-supporting-pill">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                <span>100% Yellow-Plate Commercial Vehicles (Sedans &amp; SUVs)</span>
-              </div>
-              <div class="rfp-supporting-pill">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                <span>Direct Corporate Master Services Agreement (MSA)</span>
-              </div>
-              <div class="rfp-supporting-pill">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                <span>Guaranteed Same-Day RFP Turnaround (&lt; 4 Hours)</span>
-              </div>
-              <div class="rfp-supporting-pill">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                <span>Police Verified Chauffeurs &amp; Continuous Route Audits</span>
-              </div>
-            </div>
-          </div>
-
-          <div class="rfp-card-footer">
-            <div class="rfp-contact-grid">
-              <a href="tel:+917893545818" class="rfp-contact-chip">
-                <span class="rfp-contact-icon rfp-icon-purple" aria-hidden="true">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path>
-                  </svg>
-                </span>
-                <span class="rfp-contact-text">
-                  <span class="rfp-contact-label">Direct Tele-Desk</span>
-                  <strong class="rfp-contact-val">+91 78935 45818</strong>
-                </span>
-              </a>
-
-              <a href="mailto:support@adhocx.com" class="rfp-contact-chip">
-                <span class="rfp-contact-icon rfp-icon-blue" aria-hidden="true">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                    <rect x="2" y="4" width="20" height="16" rx="2"></rect>
-                    <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path>
-                  </svg>
-                </span>
-                <span class="rfp-contact-text">
-                  <span class="rfp-contact-label">Corporate Email</span>
-                  <strong class="rfp-contact-val rfp-contact-link">support@adhocx.com</strong>
-                </span>
-              </a>
-            </div>
-
-            <div class="rfp-hub-line">
-              <span class="rfp-hub-icon" aria-hidden="true">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
-                  <circle cx="12" cy="10" r="3"></circle>
-                </svg>
-              </span>
-              <span>HITEC City &amp; Financial District Hub, Hyderabad</span>
-            </div>
-          </div>
-        </div>
-
-        <!-- Card 02: Lead Form Island -->
-        <div class="rfp-card">
-          <div class="rfp-card-top">
-            <span class="rfp-module-badge rfp-badge-green">Module 02 &bull; Instant RFP Submission</span>
-            <h3 class="rfp-card-title">Submit Transit &amp; Fleet Parameters</h3>
-            <p class="rfp-card-desc">
-              Share your shift timings, headcount, and facility location to receive an itemized commercial rate card and pilot deployment plan.
-            </p>
-
-            <EnterpriseLeadForm client:visible defaultPurpose="Custom Corporate Quotation & Rate Card" variant="plain" />
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
-
   <!-- Contextual Commuter & Enterprise Solutions Navigation -->
   <section style="padding: var(--space-8) 0 var(--space-10); background: var(--color-surface); border-top: 1px solid var(--color-border);">
     <div class="container text-center">
@@ -684,9 +590,9 @@ const jsonLd = [
         Explore connected enterprise commuter solutions:
       </p>
       <nav class="emp-resources-row" aria-label="Connected enterprise commuter solutions">
-        <a href="/services" class="emp-resource-pill">Corporate Commute Services &rarr;</a>
+        <a href="/services" class="emp-resource-pill">All Services Overview &rarr;</a>
         <a href="/ets" class="emp-resource-pill">ETS Operating Software &rarr;</a>
-        <a href="/safety" class="emp-resource-pill">Duty of Care & Night Escort Safety &rarr;</a>
+        <a href="/safety" class="emp-resource-pill">Safety &amp; Support &rarr;</a>
         <a href="/faq" class="emp-resource-pill">Employee Commute FAQ &rarr;</a>
         <a href="/contact" class="emp-resource-pill">Schedule Platform Demo &rarr;</a>
       </nav>

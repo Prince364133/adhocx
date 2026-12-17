@@ -103,7 +103,7 @@ export default function CorporateAiAssistant() {
         setMessages([
           {
             role: 'assistant',
-            content: 'Hi there! I am your **AdhocX Corporate Mobility Advisor**.\n\nWe help companies across Hyderabad run reliable, safe employee commutes with 100% commercial yellow-plate fleets.\n\nWould you like to explore commute services for your company or try a **risk-free 1-week pilot route**?',
+            content: 'Hi there! I am your **AdhocX Mobility Advisor**.\n\nWe provide end-to-end corporate employee transportation across Hyderabad, and we partner with commercial fleet owners to run their vehicles on scheduled shifts and on-demand trips.\n\nWould you like to explore commute services for your company, partner your fleet, or try a **1-week pilot route**?',
             showContactCta: false
           }
         ]);

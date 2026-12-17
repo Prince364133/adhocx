@@ -1,117 +1,123 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
+import Icon from '../components/Icon.astro';
 
 const faqs = [
-  // Category: HR & People Mobility
+  // Category: Corporate transportation
   {
-    category: "hr",
-    categoryLabel: "HR & People Mobility",
-    question: "How does AdhocX ingest employee shift rosters from enterprise HRMS platforms?",
-    answer: "AdhocX integrates directly via REST API adapters with enterprise HRMS systems including Darwinbox, Workday, SAP SuccessFactors, and Zoho People. Alternatively, HR teams can upload standard XLSX or CSV rosters into the Corporate Client Portal. Our ingestion engine runs automated dry-run validation to detect invalid geocodes, duplicate entries, and off-shift conflicts before publishing."
+    category: "corporate",
+    categoryLabel: "Corporate Transportation",
+    question: "How does AdhocX employee transportation work?",
+    answer: "AdhocX coordinates corporate employee transportation in Hyderabad. Companies upload employee details, pickup locations and shift schedules in the corporate dashboard and create routes directly in the portal. AdhocX then coordinates the vehicles and drivers for those routes, and employees receive their assigned trip information through the employee app."
   },
   {
-    category: "hr",
-    categoryLabel: "HR & People Mobility",
-    question: "What is the corporate shift cutoff window for roster modifications?",
-    answer: "The shift cutoff window is fully configurable per corporate tenant (typically 2 to 3 hours prior to shift commencement). Employees can submit cancellation or pickup change requests via the Employee Mobile App within this window. Once the cutoff passes, changes require Transport Desk exception approval to protect route predictability."
+    category: "corporate",
+    categoryLabel: "Corporate Transportation",
+    question: "How can a company get started?",
+    answer: "Companies can send an enquiry through the AdhocX contact page describing their workforce size, shifts and pickup locations. Our team will explain how AdhocX employee transportation can support your requirements."
   },
   {
-    category: "hr",
-    categoryLabel: "HR & People Mobility",
-    question: "How does the platform ensure safety for women employees on night shifts?",
-    answer: "Under Section 23 of the Telangana Shops and Establishments Act, 1988 (G.O.Ms.No. 40) and Cyberabad Security Council (SCSC) directives, AdhocX enforces mandatory security escort guards for all female employees traveling between 8:00 PM and 6:00 AM. Our spatial routing engine enforces first-pickup and last-drop escort rules, ensuring a female employee is never left alone with the driver in the vehicle."
+    category: "corporate",
+    categoryLabel: "Corporate Transportation",
+    question: "How are employee shifts and pickup locations coordinated?",
+    answer: "Companies upload employee information, pickup locations and shift schedules in the corporate dashboard, where routes are created and managed directly in the portal. AdhocX coordinates vehicle and driver assignment for the routes companies create."
   },
   {
-    category: "hr",
-    categoryLabel: "HR & People Mobility",
-    question: "How does AdhocX handle last-minute overtime or ad-hoc employee drop requests?",
-    answer: "AdhocX features an on-demand ad-hoc booking module that allows authorized corporate managers or employees to request spot cabs outside scheduled rosters. Using our automated direct dispatch engine with an advertised 15-minute spot allocation window (and tenant-configurable dispatch windows ranging from 5 to 120 minutes), verified yellow-plate sedans or MUVs are assigned and dispatched immediately, with automated SMS notifications and live GPS tracking."
-  },
-
-  // Category: Transport Desk & Operations
-  {
-    category: "ops",
-    categoryLabel: "Transport Operations & Admins",
-    question: "How does the spatial routing engine optimize vehicle allocation?",
-    answer: "Our spatial routing engine clusters employees based on residential proximity using Uber H3 hexagonal indexing and Redis GEO coordinates. Routes are capped at a maximum of 60 minutes commute time, minimizing deadhead kilometers and maintaining an average seat occupancy above 85% on 4-seater sedans and 6/7-seater MUVs."
+    category: "corporate",
+    categoryLabel: "Corporate Transportation",
+    question: "How are drivers and vehicles assigned?",
+    answer: "AdhocX operations coordinates the vehicles and drivers needed for the routes created in the corporate dashboard, matching company transportation requirements with available fleet partners and drivers."
   },
   {
-    category: "ops",
-    categoryLabel: "Transport Operations & Admins",
-    question: "How does the spatial routing engine ensure employee commute times remain under 60 minutes?",
-    answer: "Our spatial routing algorithm models real-time Hyderabad traffic matrices, peak corridor speeds across HITEC City and Gachibowli, and geographic employee clustering. It caps every route to a maximum of 4 pickups per 7-seater MUV and sequence-optimizes waypoints to ensure no individual passenger travels more than 60 minutes door-to-office."
-  },
-  {
-    category: "ops",
-    categoryLabel: "Transport Operations & Admins",
-    question: "How is employee boarding authenticated without physical paper trip sheets?",
-    answer: "Boarding is verified digitally through dynamic, time-expiring OTPs or secure QR challenge codes presented by the employee and scanned/validated by the driver's mobile app. This creates an immutable, timestamped boarding event bound to the trip ID and GPS coordinates."
-  },
-  {
-    category: "ops",
-    categoryLabel: "Transport Operations & Admins",
-    question: "What protocol activates when a cab experiences a mechanical breakdown or delay?",
-    answer: "If a vehicle is stalled or deviates from its corridor for more than 5 minutes, our 24/7 HITEC City command center receives an automated telemetry alarm. The dispatch supervisor instantly reassigns the route to the nearest available standby driver, notifying passengers via SMS and in-app alerts with updated ETA."
+    category: "corporate",
+    categoryLabel: "Corporate Transportation",
+    question: "How are urgent transportation requests handled?",
+    answer: "Urgent or on-the-spot cab requests are coordinated through a dedicated AdhocX representative at your company, subject to operational availability. For planned employee transportation, our team helps organise shifts and routes in advance."
   },
 
-  // Category: Finance, CFO & Billing
+  // Category: Employees
   {
-    category: "finance",
-    categoryLabel: "Finance, CFO & Billing",
-    question: "What is automated 3-way match billing and how does it prevent overcharging?",
-    answer: "Every billable invoice line is automatically cross-referenced against three immutable data sources: (1) Approved corporate roster request, (2) Actual geofenced GPS odometer telemetry, and (3) Contracted rate cards. Any unauthorized detours or unserved legs are flagged and stripped prior to invoice generation."
+    category: "employees",
+    categoryLabel: "Employees",
+    question: "How do employees receive trip details?",
+    answer: "Employees receive their assigned trip information through the AdhocX employee app. Access is provisioned through the employee's company as part of the corporate transportation arrangement."
   },
   {
-    category: "finance",
-    categoryLabel: "Finance, CFO & Billing",
-    question: "Does AdhocX charge surge pricing during peak hours, bad weather, or monsoon rains?",
-    answer: "No. Enterprise contracts on AdhocX operate under fixed commercial rate cards with pre-agreed kilometer and shift package slabs. We strictly prohibit demand-based surge pricing. Fuel price fluctuations are governed transparently by formulaic indexation clauses agreed in the MSA."
+    category: "employees",
+    categoryLabel: "Employees",
+    question: "How can employees access their assigned trip information?",
+    answer: "Registered employees access assigned trip information — including pickup time and location, driver and vehicle details where supported, and trip notifications — through the employee app provided by their employer's transportation arrangement."
   },
   {
-    category: "finance",
-    categoryLabel: "Finance, CFO & Billing",
-    question: "How does AdhocX corporate transport pricing compare against consumer cab apps?",
-    answer: "Unlike consumer cab apps that impose 1.5x–3.0x dynamic surge pricing during peak hours and rain, AdhocX provides fixed commercial contract rate cards with pre-agreed kilometer slabs. Furthermore, AdhocX provides consolidated B2B GST tax invoices, an automated 3-way invoice match audit, and clear contractual refund protections for unserved trips, rather than non-withdrawable app wallet credits."
+    category: "employees",
+    categoryLabel: "Employees",
+    question: "How does boarding verification work, where supported?",
+    answer: "Where supported by the employee app, boarding is verified using OTP or QR-based confirmation coordinated between the employee and driver apps, creating a record of the trip."
   },
   {
-    category: "finance",
-    categoryLabel: "Finance, CFO & Billing",
-    question: "How does the corporate cancellation and refund SLA work?",
-    answer: "If a ride is unserved due to driver non-arrival or an SLA breach occurs, held funds are immediately credited back to the client's corporate escrow balance via our double-entry ledger. For enterprise accounts holding bank refund clauses in their contract, bank refund instructions are initiated via IMPS/NEFT within an agreed 1-hour verification SLA window."
+    category: "employees",
+    categoryLabel: "Employees",
+    question: "How can employees contact the relevant support team?",
+    answer: "Employees can use the support features available in the employee app during their trips, or contact their company's designated AdhocX representative for transportation-related issues."
+  },
+  {
+    category: "employees",
+    categoryLabel: "Employees",
+    question: "Can employees book an on-demand cab directly through the app?",
+    answer: "No. The employee app is for employer-arranged, rostered transportation — it does not offer general on-demand cab booking. Urgent transportation requests are coordinated through the company's dedicated AdhocX representative, subject to availability."
   },
 
-  // Category: Drivers & Vehicle Owners
+  // Category: Drivers
   {
     category: "drivers",
-    categoryLabel: "Driver Partners & Fleets",
-    question: "How do independent drivers register and qualify for corporate routes?",
-    answer: "Drivers register directly via the AdhocX Driver App. Requirements include a commercial driving license with valid transport (TR) badge, clean police background verification, vehicle commercial Registration Certificate (yellow plate), active passenger fitness certificate, and commercial insurance. All documents undergo manual multi-point verification."
+    categoryLabel: "Drivers",
+    question: "How can a driver join AdhocX?",
+    answer: "Drivers can learn about eligibility and start onboarding through the AdhocX driver page. Registration is completed through the driver onboarding process, and the driver app is available on Google Play."
+    ,links: [
+      { label: "Driver page", href: "/drivers" },
+      { label: "Driver app", href: "/driver-app" }
+    ]
   },
   {
     category: "drivers",
-    categoryLabel: "Driver Partners & Fleets",
-    question: "How are driver payouts determined on enterprise routes?",
-    answer: "Driver payouts are based on the dedicated enterprise rate card and agreed route terms. Driver partners receive contracted route earnings through verified bank accounts via automated weekly payouts."
+    categoryLabel: "Drivers",
+    question: "How do drivers receive assigned trips?",
+    answer: "Assigned trips are displayed in the AdhocX driver app with pickup and route information. Drivers manage online/offline availability and accept trips assigned to them."
+    ,links: [{ label: "Driver app", href: "/driver-app" }]
+  },
+  {
+    category: "drivers",
+    categoryLabel: "Drivers",
+    question: "Can drivers manage their availability?",
+    answer: "Yes. Drivers can go online or offline in the driver app to control when they receive assigned trips."
+    ,links: [{ label: "Driver app", href: "/driver-app" }]
+  },
+  {
+    category: "drivers",
+    categoryLabel: "Drivers",
+    question: "Where can drivers find information about the driver app?",
+    answer: "The driver app page explains registration, availability, assigned trips, pickup and route information, notifications and support features. The app is available on Google Play."
+    ,links: [{ label: "Driver app", href: "/driver-app" }]
   },
 
-  // Category: Legal, Security & Compliance
+  // Category: Safety and support
   {
-    category: "compliance",
-    categoryLabel: "Legal, Security & Compliance",
-    question: "Are private vehicles (white plates) ever deployed for corporate trips?",
-    answer: "Strictly prohibited. Every vehicle active on the AdhocX network must hold valid commercial yellow-board registration and commercial taxi permits issued by the Regional Transport Authority (RTA). Private white-plate vehicles cannot be onboarded into our dispatch engine."
+    category: "safety",
+    categoryLabel: "Safety & Support",
+    question: "What trip information is shared with employees?",
+    answer: "Employees receive relevant trip information through the employee app, including pickup time and location, driver and vehicle details where supported, and trip notifications."
   },
   {
-    category: "compliance",
-    categoryLabel: "Legal, Security & Compliance",
-    question: "Why is 100% yellow-plate commercial cab compliance mandatory for enterprise employee transport?",
-    answer: "Under the Motor Vehicles Act and Telangana state transport rules, carrying corporate employees in private white-plate cars is an illegal commercial operation subject to steep penalties and vehicle impoundment. Crucially, private car insurance specifically excludes third-party passenger liability during commercial hire, leaving corporations directly exposed to immense vicarious liability during accidents. AdhocX deploys exclusively yellow-plate commercial cabs with active passenger fitness and commercial insurance."
+    category: "safety",
+    categoryLabel: "Safety & Support",
+    question: "What safety and support features are available?",
+    answer: "The employee app includes an in-app emergency SOS feature that shares trip and location details with the AdhocX operations team, along with support features for contacting the relevant team during trips."
   },
   {
-    category: "compliance",
-    categoryLabel: "Legal, Security & Compliance",
-    question: "How does AdhocX comply with the Digital Personal Data Protection (DPDP) Act?",
-    answer: "All employee personal identifiable information (PII)—including phone numbers, home addresses, and shift schedules—is encrypted at rest (AES-256) and in transit (TLS 1.3). Driver apps only see optimized pickup sequence waypoints and use masked virtual proxy calling, preventing drivers from accessing employee personal phone numbers."
+    category: "safety",
+    categoryLabel: "Safety & Support",
+    question: "How are urgent issues escalated?",
+    answer: "In-app safety and support requests are directed to the AdhocX operations team. Urgent transportation requirements are coordinated through the company's designated AdhocX representative, subject to availability."
   }
 ];
 
@@ -130,10 +136,10 @@ const jsonLd = {
 ---
 
 <BaseLayout
-  title="Employee Transport & Corporate Cab FAQ | AdhocX"
-  description="Answers on AdhocX employee transport software, routing, billing, driver background checks and night-shift escort safety compliance."
+  title="Frequently Asked Questions | AdhocX Employee Transport"
+  description="Answers about AdhocX employee transportation, the employee and driver apps, safety and support, and how companies can get started in Hyderabad."
   canonical="https://www.adhocx.com/faq"
-  activeNav="resources"
+  activeNav="faq"
   breadcrumbs={[
     { name: 'Home', url: '/' },
     { name: 'Frequently Asked Questions', url: '/faq' }
@@ -146,11 +152,14 @@ const jsonLd = {
       <div class="faq-hero-header">
         <span class="faq-hero-pill">Knowledge Base & FAQs</span>
         <h1 class="faq-hero-title">
-          Frequently Asked Questions
+          Frequently asked questions
         </h1>
         <p class="faq-hero-desc">
-          Explore detailed technical, operational, and commercial answers regarding AdhocX enterprise employee transport, software integrations, and statutory compliance.
+          Find answers about AdhocX employee transportation services, the employee and driver apps, safety and support, and how companies can get started.
         </p>
+        <div class="faq-hero-actions">
+          <a href="/contact" class="faq-hero-cta">Contact AdhocX</a>
+        </div>
       </div>
     </div>
   </section>
@@ -162,11 +171,10 @@ const jsonLd = {
       <!-- Persona Filter Buttons -->
       <div class="faq-filter-bar">
         <button type="button" class="faq-filter-btn active" data-filter="all">All Topics</button>
-        <button type="button" class="faq-filter-btn" data-filter="hr">HR & Mobility</button>
-        <button type="button" class="faq-filter-btn" data-filter="ops">Transport Ops</button>
-        <button type="button" class="faq-filter-btn" data-filter="finance">Finance & Billing</button>
-        <button type="button" class="faq-filter-btn" data-filter="drivers">Driver Partners</button>
-        <button type="button" class="faq-filter-btn" data-filter="compliance">Compliance & Legal</button>
+        <button type="button" class="faq-filter-btn" data-filter="corporate">Corporate Transportation</button>
+        <button type="button" class="faq-filter-btn" data-filter="employees">Employees</button>
+        <button type="button" class="faq-filter-btn" data-filter="drivers">Drivers</button>
+        <button type="button" class="faq-filter-btn" data-filter="safety">Safety & Support</button>
       </div>
 
       <!-- FAQ Accordion List -->
@@ -177,9 +185,7 @@ const jsonLd = {
             <summary class="faq-summary">
               <span class="faq-question-title" set:html={faq.question.replace(/AdhocX/g, '<span class="brand-inline">Adhoc<span class="logo-accent">X</span></span>')} />
               <span class="faq-chevron-circle" aria-hidden="true">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                  <polyline points="6 9 12 15 18 9"></polyline>
-                </svg>
+                <Icon name="chevron-down" size={18} color="currentColor" strokeWidth={2.5} />
               </span>
             </summary>
             <div class="faq-answer-body">
@@ -187,99 +193,16 @@ const jsonLd = {
                 <span class="faq-category-badge">{faq.categoryLabel}</span>
               </div>
               <p class="faq-answer-text">{faq.answer}</p>
+              {faq.links && (
+                <div class="faq-answer-links">
+                  {faq.links.map((link) => (
+                    <a href={link.href} class="faq-answer-link">{link.label} &rarr;</a>
+                  ))}
+                </div>
+              )}
             </div>
           </details>
         ))}
-      </div>
-
-      <!-- Bottom Inquiries Help Card -->
-      <div class="faq-cta-card">
-        <span class="faq-cta-pill">
-          <span class="faq-cta-dot" aria-hidden="true"></span>
-          HITEC City Enterprise Desk
-        </span>
-        <h2 class="faq-cta-title">
-          Have a Specific RFP or Technical Inquiry?
-        </h2>
-        <p class="faq-cta-desc">
-          Our enterprise engineering and operations directors in HITEC City are available to review your shift matrices and compliance requirements.
-        </p>
-
-        <!-- Interactive Inquiry Topic Selector -->
-        <div class="faq-inquiry-tabs" role="tablist" aria-label="Select inquiry topic">
-          <button
-            type="button"
-            class="faq-inquiry-tab is-active"
-            role="tab"
-            aria-selected="true"
-            data-href="/services"
-            data-label="Corporate Commute Services"
-            data-summary="Shift matrix planning, multi-corridor nodal routing, and scheduled employee commute SLAs."
-          >
-            RFP &amp; Shift Matrices
-          </button>
-          <button
-            type="button"
-            class="faq-inquiry-tab"
-            role="tab"
-            aria-selected="false"
-            data-href="/ets"
-            data-label="Explore ETS Software Architecture"
-            data-summary="Automated dispatch architecture, H3 clustering, live GPS telemetry, and ERP/SSO integration."
-          >
-            ETS Architecture
-          </button>
-          <button
-            type="button"
-            class="faq-inquiry-tab"
-            role="tab"
-            aria-selected="false"
-            data-href="/safety"
-            data-label="Night Escort Protocols"
-            data-summary="Telangana Section 23 female escort rules, First-Pickup Last-Drop safety, and SOS desk workflows."
-          >
-            Night Escort Protocols
-          </button>
-          <button
-            type="button"
-            class="faq-inquiry-tab"
-            role="tab"
-            aria-selected="false"
-            data-href="/pricing"
-            data-label="Corporate Rate Cards"
-            data-summary="Contract pricing for 4-seater sedans &amp; 7-seater MUVs, bank refund SLAs, and GST invoicing."
-          >
-            Corporate Rate Cards
-          </button>
-        </div>
-
-        <p class="faq-inquiry-brief" id="faqInquiryBrief">
-          Shift matrix planning, multi-corridor nodal routing, and scheduled employee commute SLAs.
-        </p>
-
-        <div class="faq-cta-actions">
-          <a href="/contact" class="faq-cta-primary">
-            <span>Contact Enterprise Desk</span>
-            <svg class="faq-cta-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <line x1="5" y1="12" x2="19" y2="12"></line>
-              <polyline points="12 5 19 12 12 19"></polyline>
-            </svg>
-          </a>
-          <a href="/services" class="faq-cta-secondary" id="faqDynamicSecondaryCta">
-            <span id="faqDynamicSecondaryLabel">Corporate Commute Services</span>
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <line x1="7" y1="17" x2="17" y2="7"></line>
-              <polyline points="7 7 17 7 17 17"></polyline>
-            </svg>
-          </a>
-        </div>
-
-        <nav class="faq-cta-quicknav" aria-label="Related enterprise solutions">
-          <a href="/services" class="faq-quicknav-link">Corporate Commute Services</a>
-          <a href="/ets" class="faq-quicknav-link">ETS Architecture</a>
-          <a href="/safety" class="faq-quicknav-link">Night Escort Protocols</a>
-          <a href="/pricing" class="faq-quicknav-link">Corporate Rate Cards</a>
-        </nav>
       </div>
 
     </div>
@@ -522,217 +445,67 @@ const jsonLd = {
     margin: 0;
   }
 
-  /* Bottom CTA */
-  .faq-cta-card {
-    position: relative;
-    overflow: hidden;
-    margin-top: 2.75rem;
-    background: linear-gradient(155deg, var(--marketing-bg-ffffff, #FFFFFF) 0%, var(--marketing-bg-faf8ff, #FAF8FF) 100%);
-    border: 1px solid var(--marketing-border-ddd6fe, #DDD6FE);
-    border-radius: 22px;
-    padding: clamp(1.85rem, 3.8vw, 2.65rem) clamp(1.25rem, 3vw, 2.25rem);
-    text-align: center;
-    box-shadow: 0 20px 44px -22px rgba(87, 40, 178, 0.2), 0 4px 12px rgba(15, 23, 42, 0.04);
+  .faq-hero-actions {
+    margin-top: 1.25rem;
   }
 
-  .faq-cta-card::before {
-    content: "";
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    height: 3.5px;
-    background: linear-gradient(90deg, #5B21B6 0%, #7C3AED 52%, #EA580C 100%);
-  }
-
-  .faq-cta-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.45rem;
-    padding: 0.34rem 0.85rem;
-    border-radius: 9999px;
-    background: var(--marketing-bg-f5f3ff, #F5F3FF);
-    border: 1px solid var(--marketing-border-ddd6fe, #DDD6FE);
-    color: var(--marketing-text-5b21b6, #5B21B6);
-    font-size: 0.72rem;
-    font-weight: 750;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    margin-bottom: 0.85rem;
-  }
-
-  .faq-cta-dot {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: #7C3AED;
-    box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.18);
-  }
-
-  .faq-cta-title {
-    font-size: clamp(1.3rem, 2.4vw, 1.7rem);
-    font-weight: 850;
-    color: var(--marketing-text-0f172a, #0F172A);
-    margin: 0 0 0.55rem 0;
-    letter-spacing: -0.02em;
-    line-height: 1.22;
-  }
-
-  .faq-cta-desc {
-    font-size: clamp(0.92rem, 1.15vw, 0.98rem);
-    color: var(--marketing-text-475569, #475569);
-    max-width: 560px;
-    margin: 0 auto 1.35rem auto;
-    line-height: 1.62;
-  }
-
-  .faq-inquiry-tabs {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 0.45rem;
-    margin-bottom: 0.9rem;
-  }
-
-  .faq-inquiry-tab {
-    padding: 0.44rem 0.9rem;
-    border-radius: 9999px;
-    border: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
-    background: var(--marketing-bg-ffffff, #FFFFFF);
-    color: var(--marketing-text-475569, #475569);
-    font-size: 0.78rem;
-    font-weight: 650;
-    white-space: nowrap;
-    cursor: pointer;
-    transition: all 0.18s ease;
-  }
-
-  .faq-inquiry-tab:hover {
-    border-color: var(--marketing-border-c4b5fd, #C4B5FD);
-    color: var(--marketing-text-5b21b6, #5B21B6);
-    background: var(--marketing-bg-faf8ff, #FAF8FF);
-  }
-
-  .faq-inquiry-tab.is-active {
-    background: #5B21B6;
-    border-color: #5B21B6;
-    color: #FFFFFF;
-    box-shadow: 0 6px 14px -6px rgba(91, 33, 182, 0.45);
-  }
-
-  .faq-inquiry-brief {
-    max-width: 560px;
-    margin: 0 auto 1.4rem auto;
-    padding: 0.62rem 1rem;
-    border-radius: 12px;
-    background: var(--marketing-bg-ffffff, #FFFFFF);
-    border: 1px solid var(--marketing-border-ede9fe, #EDE9FE);
-    font-size: 0.84rem;
-    line-height: 1.5;
-    color: var(--marketing-text-334155, #334155);
-  }
-
-  .faq-cta-actions {
-    display: flex;
-    gap: 0.75rem;
-    justify-content: center;
-    align-items: center;
-    flex-wrap: wrap;
-  }
-
-  .faq-cta-primary {
+  .faq-hero-cta {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 0.5rem;
-    background: #EA580C;
+    padding: 0.7rem 1.5rem;
+    border-radius: 9999px;
+    background: #5728B2;
     color: #FFFFFF;
-    font-size: 0.875rem;
     font-weight: 700;
-    padding: 0.74rem 1.45rem;
-    border-radius: 9999px;
-    white-space: nowrap;
+    font-size: 0.95rem;
     text-decoration: none;
-    box-shadow: 0 6px 18px -4px rgba(234, 88, 12, 0.36);
-    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease, box-shadow 0.2s ease;
+    box-shadow: 0 6px 16px rgba(87, 40, 178, 0.28);
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
   }
 
-  .faq-cta-arrow {
-    flex-shrink: 0;
-    transition: transform 0.2s ease;
+  .faq-hero-cta:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 8px 20px rgba(87, 40, 178, 0.34);
   }
 
-  .faq-cta-primary:hover {
-    background: #F97316;
-    color: #FFFFFF;
-    transform: translateY(-2px);
-    box-shadow: 0 12px 24px -6px rgba(234, 88, 12, 0.44);
+  .faq-hero-cta:focus-visible {
+    outline: 3px solid var(--marketing-border-8b5cf6, #8B5CF6);
+    outline-offset: 3px;
   }
 
-  .faq-cta-primary:hover .faq-cta-arrow {
-    transform: translateX(3px);
-  }
-
-  .faq-cta-secondary {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.42rem;
-    background: var(--marketing-bg-ffffff, #FFFFFF);
-    color: var(--marketing-text-0f172a, #0F172A);
-    border: 1.5px solid var(--marketing-border-cbd5e1, #CBD5E1);
-    font-size: 0.875rem;
-    font-weight: 600;
-    padding: 0.74rem 1.35rem;
-    border-radius: 9999px;
-    white-space: nowrap;
-    text-decoration: none;
-    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
-    transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
-  }
-
-  .faq-cta-secondary svg,
-  .faq-cta-primary svg {
-    flex-shrink: 0;
-  }
-
-  .faq-cta-secondary:hover {
-    background: var(--marketing-bg-faf5ff, #FAF5FF);
-    border-color: var(--marketing-border-c4b5fd, #C4B5FD);
-    color: var(--marketing-text-5728b2, #5728B2);
-    transform: translateY(-2px);
-    box-shadow: 0 8px 18px -6px rgba(87, 40, 178, 0.16);
-  }
-
-  .faq-cta-quicknav {
+  .faq-answer-links {
     display: flex;
-    justify-content: center;
-    align-items: center;
     flex-wrap: wrap;
     gap: 0.5rem;
-    margin-top: 1.45rem;
-    padding-top: 1.15rem;
-    border-top: 1px solid var(--marketing-border-ede9fe, #EDE9FE);
+    margin-top: 0.75rem;
   }
 
-  .faq-quicknav-link {
-    font-size: 0.77rem;
-    font-weight: 600;
-    color: var(--marketing-text-5b21b6, #5B21B6);
-    background: var(--marketing-bg-rgba-ffffff-85, rgba(255, 255, 255, 0.85));
-    border: 1px solid var(--marketing-border-e2e8f0, #E2E8F0);
-    padding: 0.34rem 0.78rem;
+  .faq-answer-link {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.35rem 0.9rem;
     border-radius: 9999px;
+    border: 1.5px solid var(--marketing-border-c4b5fd, #C4B5FD);
+    background: var(--marketing-bg-faf5ff, #FAF5FF);
+    color: var(--marketing-text-5728b2, #5728B2);
+    font-size: 0.8125rem;
+    font-weight: 700;
     text-decoration: none;
-    white-space: nowrap;
-    transition: border-color 0.18s ease, background-color 0.18s ease;
+    transition: border-color 0.15s ease, background 0.15s ease;
   }
 
-  .faq-quicknav-link:hover {
-    background: var(--marketing-bg-f5f3ff, #F5F3FF);
-    border-color: var(--marketing-border-c4b5fd, #C4B5FD);
+  .faq-answer-link:hover {
+    border-color: var(--marketing-border-8b5cf6, #8B5CF6);
+    background: var(--marketing-bg-ece6fe, #ECE6FE);
   }
+
+  .faq-answer-link:focus-visible {
+    outline: 3px solid var(--marketing-border-8b5cf6, #8B5CF6);
+    outline-offset: 2px;
+  }
+
+
 
   @media (max-width: 640px) {
     .faq-summary {
@@ -756,36 +529,45 @@ const jsonLd = {
       font-size: 0.8125rem;
       padding: 0.4rem 0.85rem;
     }
-    .faq-inquiry-tabs {
-      justify-content: flex-start;
-      flex-wrap: nowrap;
-      overflow-x: auto;
-      padding-bottom: 0.35rem;
-      -webkit-overflow-scrolling: touch;
-      scrollbar-width: none;
+
+    /* Prevent Corporate AI Assistant from overlapping FAQ content on mobile */
+    .corporate-ai-root {
+      bottom: 16px;
+      right: 16px;
     }
-    .faq-inquiry-tabs::-webkit-scrollbar,
-    .faq-cta-quicknav::-webkit-scrollbar {
-      display: none;
+    .corporate-ai-dialog {
+      width: calc(100vw - 32px);
+      max-width: calc(100vw - 32px);
+      height: calc(100vh - 120px);
+      max-height: calc(100vh - 120px);
+      bottom: 16px;
+      right: 16px;
+      border-radius: 12px;
     }
-    .faq-cta-actions {
-      flex-direction: column;
-      width: 100%;
-      gap: 0.65rem;
-      align-items: stretch;
+  }
+
+  /* Ensure FAQ cards have proper spacing from floating elements */
+  .faq-list {
+    padding-bottom: 100px;
+  }
+
+  @media (min-width: 641px) {
+    .faq-list {
+      /* Increase padding to accommodate open Corporate AI Assistant dialog (560px tall) */
+      padding-bottom: 600px;
     }
-    .faq-cta-primary,
-    .faq-cta-secondary {
-      width: 100%;
-      min-height: 46px;
+  }
+
+  /* Adjust Corporate AI Assistant position on FAQ page to avoid overlap */
+  @media (min-width: 641px) {
+    .corporate-ai-root {
+      bottom: 24px;
+      right: 24px;
     }
-    .faq-cta-quicknav {
-      justify-content: flex-start;
-      flex-wrap: nowrap;
-      overflow-x: auto;
-      padding-bottom: 0.25rem;
-      -webkit-overflow-scrolling: touch;
-      scrollbar-width: none;
+    .corporate-ai-dialog {
+      /* Reduce dialog height on FAQ page to prevent excessive overlap */
+      height: 500px;
+      max-height: 500px;
     }
   }
 </style>
@@ -808,31 +590,6 @@ const jsonLd = {
           const itemCat = item.getAttribute('data-category');
           item.style.display = filter === 'all' || itemCat === filter ? 'block' : 'none';
         });
-      });
-    });
-
-    const inquiryTabs = document.querySelectorAll<HTMLButtonElement>('.faq-inquiry-tab');
-    const inquiryBrief = document.getElementById('faqInquiryBrief');
-    const secondaryCta = document.getElementById('faqDynamicSecondaryCta') as HTMLAnchorElement | null;
-    const secondaryLabel = document.getElementById('faqDynamicSecondaryLabel');
-
-    inquiryTabs.forEach(tab => {
-      if (tab.dataset.bound === 'true') return;
-      tab.dataset.bound = 'true';
-      tab.addEventListener('click', () => {
-        inquiryTabs.forEach(item => {
-          const active = item === tab;
-          item.classList.toggle('is-active', active);
-          item.setAttribute('aria-selected', active ? 'true' : 'false');
-        });
-
-        const summary = tab.getAttribute('data-summary');
-        const href = tab.getAttribute('data-href');
-        const label = tab.getAttribute('data-label');
-
-        if (inquiryBrief && summary) inquiryBrief.textContent = summary;
-        if (secondaryCta && href) secondaryCta.setAttribute('href', href);
-        if (secondaryLabel && label) secondaryLabel.textContent = label;
       });
     });
   }

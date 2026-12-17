@@ -8,12 +8,13 @@ const SITE = 'https://www.adhocx.com';
 
 // Every top-level page file is listed automatically, so new pages cannot be forgotten.
 // Excluded: error page and the noindex account-deletion page.
-const pageModules = import.meta.glob(['./*.astro', '!./404.astro', '!./delete-account.astro']);
+// Also includes nested pages like /services/fleet
+const pageModules = import.meta.glob(['./*.astro', './**/*.astro', '!./404.astro', '!./delete-account.astro']);
 
 const priorityFor = (path: string): number => {
   if (path === '/') return 1.0;
-  if (['/services', '/ets', '/vendors', '/pricing'].includes(path)) return 0.9;
-  if (['/industries', '/safety', '/drivers', '/contact', '/faq'].includes(path)) return 0.8;
+  if (['/services', '/ets', '/vendors', '/services/fleet'].includes(path)) return 0.9;
+  if (['/safety', '/drivers', '/contact', '/faq'].includes(path)) return 0.8;
   if (path.startsWith('/blogs/')) return 0.7;
   if (['/privacy', '/terms'].includes(path)) return 0.3;
   return 0.6;
