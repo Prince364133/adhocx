@@ -69,4 +69,22 @@ describe('Fleet Driver Analytics, Trip Detail & Excel Export', () => {
     expect(src).toContain('Assigned Driver & Vehicle');
     expect(src).toContain('TripRouteMap');
   });
+
+  it('uses the calendar range picker and imports trips from the ledger', () => {
+    const tripsSrc = fs.readFileSync(
+      path.resolve(__dirname, '../app/trips/page.tsx'),
+      'utf8',
+    );
+    const accountSrc = fs.readFileSync(
+      path.resolve(__dirname, '../app/account/page.tsx'),
+      'utf8',
+    );
+
+    expect(tripsSrc).toContain('DateRangePickerPopover');
+    expect(tripsSrc).toContain('Import Excel (.xlsx)');
+    expect(tripsSrc).toContain('Download Template');
+    expect(tripsSrc).not.toContain('Export Excel (.xlsx)');
+    expect(tripsSrc).not.toContain('type="date"');
+    expect(accountSrc).not.toContain('Request Profile Update');
+  });
 });

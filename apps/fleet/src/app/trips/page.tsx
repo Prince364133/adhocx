@@ -1,11 +1,12 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { FleetTripListItemDto } from '@adhocx/contracts';
-import { Download, Route } from 'lucide-react';
+import { Download, Route, Upload } from 'lucide-react';
 import { fleetApi } from '../../lib/api/client';
 import { FleetFilterBar } from '../../components/common/FleetFilterBar';
+import { DateRangePickerPopover, formatShortCalendarDate } from '../../components/common/DateRangeFilterCard';
 import { TablePageSkeleton } from '../../components/common/Skeletons';
 import { EmptyState, ErrorState, StatusBadge } from '../../components/common/StatePrimitives';
 
@@ -20,7 +21,11 @@ export default function FleetTripsPage() {
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [exporting, setExporting] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [importError, setImportError] = useState<string | null>(null);
+  const [importResult, setImportResult] = useState<Awaited<ReturnType<typeof fleetApi.importTripsExcel>> | null>(null);
+  const [datePickerOpen, setDatePickerOpen] = useState(false);
+  const importInputRef = useRef<HTMLInputElement>(null);
 
   const [source, setSource] = useState('ALL');
   const [status, setStatus] = useState('ALL');
@@ -56,6 +61,13 @@ export default function FleetTripsPage() {
 
   const totalPages = Math.max(1, Math.ceil(total / 20));
   const totalRevenue = items.reduce((s, t) => s + (t.earnings || 0), 0);
+  const dateRangeLabel = from && to
+    ? `${formatShortCalendarDate(from)} – ${formatShortCalendarDate(to)}`
+    : from
+      ? `From ${formatShortCalendarDate(from)}`
+      : to
+        ? `To ${formatShortCalendarDate(to)}`
+        : 'Select date range';
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
@@ -69,29 +81,74 @@ export default function FleetTripsPage() {
             </div>
           </div>
         </div>
-        <button
-          type="button"
-          disabled={exporting}
-          onClick={async () => {
-            setExporting(true);
-            try {
-              await fleetApi.downloadTripsExcel({
-                source,
-                status,
-                from: from || undefined,
-                to: to || undefined,
-                search: search.trim() || undefined,
-              });
-            } finally {
-              setExporting(false);
-            }
-          }}
-          className="fleet-btn fleet-btn-sm fleet-btn-primary"
-        >
-          <Download size={14} />
-          <span>{exporting ? 'Exporting...' : 'Export Excel (.xlsx)'}</span>
-        </button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            onClick={async () => {
+              setImportError(null);
+              try {
+                await fleetApi.downloadTripImportTemplate();
+              } catch (err: unknown) {
+                setImportError(err instanceof Error ? err.message : 'Unable to download the import template.');
+              }
+            }}
+            className="fleet-btn fleet-btn-sm fleet-btn-secondary"
+          >
+            <Download size={14} />
+            <span>Download Template</span>
+          </button>
+          <button
+            type="button"
+            disabled={importing}
+            onClick={() => importInputRef.current?.click()}
+            className="fleet-btn fleet-btn-sm fleet-btn-primary"
+          >
+            <Upload size={14} />
+            <span>{importing ? 'Importing...' : 'Import Excel (.xlsx)'}</span>
+          </button>
+          <input
+            ref={importInputRef}
+            type="file"
+            accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            aria-label="Select trip import workbook"
+            style={{ display: 'none' }}
+            onChange={async (event) => {
+              const file = event.target.files?.[0];
+              event.target.value = '';
+              if (!file) return;
+              setImporting(true);
+              setImportError(null);
+              setImportResult(null);
+              try {
+                const result = await fleetApi.importTripsExcel(file);
+                setImportResult(result);
+                if (result.importedCount > 0) await loadTrips();
+              } catch (err: unknown) {
+                setImportError(err instanceof Error ? err.message : 'Unable to import trips from this workbook.');
+              } finally {
+                setImporting(false);
+              }
+            }}
+          />
+        </div>
       </div>
+
+      {importError && <ErrorState message={importError} />}
+      {importResult && (
+        <div role="status" aria-live="polite" className="fleet-card-tight">
+          <strong>{importResult.message}</strong>
+          <div style={{ marginTop: '0.25rem', color: 'var(--text-secondary)', fontSize: '0.78rem' }}>
+            Imported {importResult.importedCount}; skipped {importResult.skippedCount}.
+          </div>
+          {importResult.errors.length > 0 && (
+            <ul style={{ margin: '0.5rem 0 0', paddingLeft: '1.2rem', fontSize: '0.78rem' }}>
+              {importResult.errors.map((item, index) => (
+                <li key={`${item.row}-${index}`}>Row {item.row}: {item.reason}</li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
 
       <FleetFilterBar
         search={search}
@@ -131,16 +188,20 @@ export default function FleetTripsPage() {
             ],
           },
         ]}
-        fromDate={from}
-        toDate={to}
-        onFromDateChange={(val) => {
-          setFrom(val);
-          setPage(1);
-        }}
-        onToDateChange={(val) => {
-          setTo(val);
-          setPage(1);
-        }}
+        dateRangePicker={
+          <DateRangePickerPopover
+            label={dateRangeLabel}
+            startDate={from || undefined}
+            endDate={to || undefined}
+            isOpen={datePickerOpen}
+            onOpenChange={setDatePickerOpen}
+            onApply={(start, end) => {
+              setFrom(start);
+              setTo(end);
+              setPage(1);
+            }}
+          />
+        }
         hasActiveFilters={Boolean(search.trim() || source !== 'ALL' || status !== 'ALL' || from || to)}
         onReset={() => {
           setSearch('');

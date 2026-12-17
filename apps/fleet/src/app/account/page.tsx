@@ -9,7 +9,6 @@ import {
   KeyRound,
   Mail,
   MapPin,
-  Pencil,
   Phone,
   ShieldCheck,
   UserCircle,
@@ -17,7 +16,7 @@ import {
 import { fleetApi } from '../../lib/api/client';
 import { getStoredFleetUser } from '../../lib/auth/session';
 import { DashboardSkeleton } from '../../components/common/Skeletons';
-import { ConfirmDialog, ErrorState, SideDrawer, StatusBadge } from '../../components/common/StatePrimitives';
+import { ConfirmDialog, ErrorState, StatusBadge } from '../../components/common/StatePrimitives';
 
 export default function FleetAccountPage() {
   const [user, setUser] = useState<FleetAuthUserDto | null>(() => getStoredFleetUser());
@@ -27,17 +26,6 @@ export default function FleetAccountPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
-
-  // Request Profile Update SideDrawer state
-  const [editDrawerOpen, setEditDrawerOpen] = useState(false);
-  const [draftFullName, setDraftFullName] = useState('');
-  const [draftEmail, setDraftEmail] = useState('');
-  const [draftPhone, setDraftPhone] = useState('');
-  const [draftFleetName, setDraftFleetName] = useState('');
-  const [draftAddress, setDraftAddress] = useState('');
-  const [draftNotes, setDraftNotes] = useState('');
-  const [submittingUpdate, setSubmittingUpdate] = useState(false);
-  const [updateError, setUpdateError] = useState<string | null>(null);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -116,50 +104,6 @@ export default function FleetAccountPage() {
     showToast('Fleet Code copied');
   };
 
-  const openEditDrawer = () => {
-    setDraftFullName(user?.fullName || '');
-    setDraftEmail(user?.email || '');
-    setDraftPhone(user?.phone || '');
-    setDraftFleetName(user?.fleetName || '');
-    setDraftAddress('');
-    setDraftNotes('');
-    setUpdateError(null);
-    setEditDrawerOpen(true);
-  };
-
-  const handleSubmitProfileUpdate = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setUpdateError(null);
-    if (!draftFullName.trim() || !draftPhone.trim() || !draftFleetName.trim()) {
-      setUpdateError('Owner Name, Phone Number, and Fleet Name are required.');
-      return;
-    }
-    setSubmittingUpdate(true);
-    try {
-      const summaryLines = [
-        `Requested Fleet Profile Changes:`,
-        `- Fleet Owner Name: ${draftFullName.trim()}`,
-        `- Email Address: ${draftEmail.trim() || 'Unchanged'}`,
-        `- Phone Number: ${draftPhone.trim()}`,
-        `- Fleet Name: ${draftFleetName.trim()}`,
-        `- Business Address: ${draftAddress.trim() || 'Unchanged'}`,
-        ...(draftNotes.trim() ? [`- Additional Notes: ${draftNotes.trim()}`] : []),
-      ].join('\n');
-
-      await fleetApi.createSupportTicket({
-        category: 'GENERAL',
-        subject: `Profile Update Request — ${user?.fleetCode || draftFleetName.trim()}`,
-        description: summaryLines,
-      });
-      setEditDrawerOpen(false);
-      showToast('Profile update request submitted');
-    } catch (err: unknown) {
-      setUpdateError(err instanceof Error ? err.message : 'Unable to submit profile update request.');
-    } finally {
-      setSubmittingUpdate(false);
-    }
-  };
-
   if (loading) {
     return <DashboardSkeleton />;
   }
@@ -184,21 +128,29 @@ export default function FleetAccountPage() {
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
-          <div
-            style={{
-              width: '48px',
-              height: '48px',
-              borderRadius: '12px',
-              background: 'var(--brand-primary-subtle)',
-              color: 'var(--brand-primary)',
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              flexShrink: 0,
-            }}
-          >
-            <UserCircle size={26} />
-          </div>
+          {user?.profilePhotoUrl ? (
+            <img
+              src={user.profilePhotoUrl}
+              alt={`${user.fullName || 'Fleet owner'} profile`}
+              style={{ width: '48px', height: '48px', borderRadius: '12px', objectFit: 'cover', flexShrink: 0 }}
+            />
+          ) : (
+            <div
+              style={{
+                width: '48px',
+                height: '48px',
+                borderRadius: '12px',
+                background: 'var(--brand-primary-subtle)',
+                color: 'var(--brand-primary)',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0,
+              }}
+            >
+              <UserCircle size={26} />
+            </div>
+          )}
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
               <h2 style={{ margin: 0, fontSize: '1.08rem', fontWeight: 800, color: 'var(--text-primary)' }}>
@@ -212,14 +164,6 @@ export default function FleetAccountPage() {
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={openEditDrawer}
-          className="fleet-btn fleet-btn-sm fleet-btn-primary"
-        >
-          <Pencil size={13} />
-          <span>Request Profile Update</span>
-        </button>
       </section>
 
       {/* Account & Fleet Details Grid */}
@@ -358,105 +302,6 @@ export default function FleetAccountPage() {
           </div>
         </div>
       </section>
-
-      {/* Request Profile Update Side Drawer */}
-      <SideDrawer
-        isOpen={editDrawerOpen}
-        title="Edit / Request Profile Update"
-        subtitle="Modify your fleet account details and submit for verification"
-        width="460px"
-        onClose={() => setEditDrawerOpen(false)}
-      >
-        <form onSubmit={handleSubmitProfileUpdate} style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-          {updateError && <ErrorState message={updateError} />}
-
-          <div>
-            <label className="fleet-label" htmlFor="acc-full-name">Fleet Owner Name *</label>
-            <input
-              id="acc-full-name"
-              required
-              value={draftFullName}
-              onChange={(e) => setDraftFullName(e.target.value)}
-              className="fleet-input"
-            />
-          </div>
-
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.65rem' }}>
-            <div>
-              <label className="fleet-label" htmlFor="acc-email">Email Address</label>
-              <input
-                id="acc-email"
-                type="email"
-                value={draftEmail}
-                onChange={(e) => setDraftEmail(e.target.value)}
-                className="fleet-input"
-              />
-            </div>
-            <div>
-              <label className="fleet-label" htmlFor="acc-phone">Phone Number *</label>
-              <input
-                id="acc-phone"
-                required
-                value={draftPhone}
-                onChange={(e) => setDraftPhone(e.target.value)}
-                className="fleet-input"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="fleet-label" htmlFor="acc-fleet-name">Fleet Name *</label>
-            <input
-              id="acc-fleet-name"
-              required
-              value={draftFleetName}
-              onChange={(e) => setDraftFleetName(e.target.value)}
-              className="fleet-input"
-            />
-          </div>
-
-          <div>
-            <label className="fleet-label" htmlFor="acc-address">Business Address</label>
-            <textarea
-              id="acc-address"
-              rows={2}
-              value={draftAddress}
-              onChange={(e) => setDraftAddress(e.target.value)}
-              placeholder="Enter updated registered business address..."
-              className="fleet-textarea"
-            />
-          </div>
-
-          <div>
-            <label className="fleet-label" htmlFor="acc-notes">Additional Notes</label>
-            <textarea
-              id="acc-notes"
-              rows={2}
-              value={draftNotes}
-              onChange={(e) => setDraftNotes(e.target.value)}
-              placeholder="Reason for update or supporting details..."
-              className="fleet-textarea"
-            />
-          </div>
-
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', borderTop: '1px solid var(--border-subtle)', paddingTop: '0.8rem' }}>
-            <button
-              type="button"
-              onClick={() => setEditDrawerOpen(false)}
-              className="fleet-btn fleet-btn-secondary"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={submittingUpdate}
-              className="fleet-btn fleet-btn-primary"
-            >
-              {submittingUpdate ? 'Submitting...' : 'Submit Update Request'}
-            </button>
-          </div>
-        </form>
-      </SideDrawer>
 
       <ConfirmDialog
         isOpen={Boolean(codeActionConfirm)}

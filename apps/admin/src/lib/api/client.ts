@@ -2957,6 +2957,7 @@ export const adminApi = {
     gstin?: string;
     notes?: string;
     portalPassword?: string;
+    profilePhotoUrl: string;
   }) =>
     apiClient<FleetListItem>("/admin/fleets", {
       method: "POST",

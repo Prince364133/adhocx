@@ -36,6 +36,7 @@ export interface FleetFilterBarProps {
   toDate?: string;
   onFromDateChange?: (value: string) => void;
   onToDateChange?: (value: string) => void;
+  dateRangePicker?: React.ReactNode;
   hasActiveFilters?: boolean;
   onReset?: () => void;
   rightSlot?: React.ReactNode;
@@ -51,6 +52,7 @@ export const FleetFilterBar: React.FC<FleetFilterBarProps> = ({
   toDate,
   onFromDateChange,
   onToDateChange,
+  dateRangePicker,
   hasActiveFilters = false,
   onReset,
   rightSlot,
@@ -130,6 +132,8 @@ export const FleetFilterBar: React.FC<FleetFilterBarProps> = ({
             ))}
           </select>
         ))}
+
+        {dateRangePicker}
 
         {onFromDateChange && (
           <input

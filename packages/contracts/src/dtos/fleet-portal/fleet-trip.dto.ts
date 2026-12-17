@@ -113,3 +113,10 @@ export class FleetTripDetailDto {
   }>;
 }
 
+export class FleetTripImportResultDto {
+  importedCount!: number;
+  skippedCount!: number;
+  errors!: Array<{ row: number; reason: string }>;
+  message!: string;
+}
+
