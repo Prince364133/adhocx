@@ -14,7 +14,6 @@ import {
   Ticket,
   Newspaper,
   Headphones,
-  Scale,
   FileText,
   BellRing,
   LogOut,
@@ -82,16 +81,9 @@ const NAV_ITEMS: NavGroupItem[] = [
       },
       {
         href: "/support?context=driver",
-        label: "Support & Helpdesk",
+        label: "Support & Disputes",
         icon: Headphones,
         matchPath: "/support",
-        matchContext: "driver",
-      },
-      {
-        href: "/disputes?context=driver",
-        label: "Disputes & Claims",
-        icon: Scale,
-        matchPath: "/disputes",
         matchContext: "driver",
       },
       {
@@ -117,24 +109,10 @@ const NAV_ITEMS: NavGroupItem[] = [
     children: [
       { href: "/fleets", label: "Fleet List", icon: List, matchPath: "/fleets" },
       {
-        href: "/verifications?context=fleet",
-        label: "Verification Center",
-        icon: ShieldCheck,
-        matchPath: "/verifications",
-        matchContext: "fleet",
-      },
-      {
         href: "/support?context=fleet",
-        label: "Support & Helpdesk",
+        label: "Support & Disputes",
         icon: Headphones,
         matchPath: "/support",
-        matchContext: "fleet",
-      },
-      {
-        href: "/disputes?context=fleet",
-        label: "Disputes & Claims",
-        icon: Scale,
-        matchPath: "/disputes",
         matchContext: "fleet",
       },
       {
@@ -160,24 +138,10 @@ const NAV_ITEMS: NavGroupItem[] = [
     children: [
       { href: "/vendors", label: "Vendor List", icon: List, matchPath: "/vendors" },
       {
-        href: "/verifications?context=vendor",
-        label: "Verification Center",
-        icon: ShieldCheck,
-        matchPath: "/verifications",
-        matchContext: "vendor",
-      },
-      {
         href: "/support?context=vendor",
-        label: "Support & Helpdesk",
+        label: "Support & Disputes",
         icon: Headphones,
         matchPath: "/support",
-        matchContext: "vendor",
-      },
-      {
-        href: "/disputes?context=vendor",
-        label: "Disputes & Claims",
-        icon: Scale,
-        matchPath: "/disputes",
         matchContext: "vendor",
       },
       {
@@ -196,24 +160,10 @@ const NAV_ITEMS: NavGroupItem[] = [
     children: [
       { href: "/companies", label: "Corporate List", icon: List, matchPath: "/companies" },
       {
-        href: "/verifications?context=corporate",
-        label: "Verification Center",
-        icon: ShieldCheck,
-        matchPath: "/verifications",
-        matchContext: "corporate",
-      },
-      {
         href: "/support?context=corporate",
-        label: "Support & Helpdesk",
+        label: "Support & Disputes",
         icon: Headphones,
         matchPath: "/support",
-        matchContext: "corporate",
-      },
-      {
-        href: "/disputes?context=corporate",
-        label: "Disputes & Claims",
-        icon: Scale,
-        matchPath: "/disputes",
         matchContext: "corporate",
       },
       {

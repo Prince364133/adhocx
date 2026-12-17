@@ -99,7 +99,8 @@ const mobileDir = path.resolve(__dirname, '..');
 const libDir = path.join(mobileDir, 'lib');
 const webDir = path.join(mobileDir, 'web');
 const buildWebDir = path.join(mobileDir, 'build', 'web');
-const PORT = parseInt(process.env.PORT || '7005', 10);
+// Use VENDOR_APP_PORT instead of generic PORT so root .env (PORT=7001 for the API) cannot hijack port 7001.
+const PORT = parseInt(process.env.VENDOR_APP_PORT || '7005', 10);
 
 const userProfile = process.env.USERPROFILE || process.env.HOME || '';
 const localAppData = process.env.LOCALAPPDATA || path.join(userProfile, 'AppData', 'Local');

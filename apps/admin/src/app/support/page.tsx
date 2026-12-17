@@ -41,12 +41,24 @@ import {
   Textarea,
 } from "../../components/common";
 import { FleetSupportDesk } from "../../components/fleet/FleetSupportDesk";
+import { DisputesClaimsSection } from "../../components/support/DisputesClaimsSection";
+
+type DeskView = "CORPORATE_ETS" | "ON_DEMAND" | "FLEET_PORTAL" | "DISPUTES";
 
 const DESK_TABS = [
   { id: "CORPORATE_ETS", label: "Corporate ETS Support" },
-  { id: "ON_DEMAND", label: "On-Demand Helpdesk & Disputes" },
+  { id: "ON_DEMAND", label: "On-Demand Helpdesk" },
   { id: "FLEET_PORTAL", label: "Fleet Portal Support" },
+  { id: "DISPUTES", label: "Disputes & Claims" },
 ];
+
+function getDefaultSupportDesk(
+  contextParam: string | null,
+): Exclude<DeskView, "DISPUTES"> {
+  if (contextParam === "fleet") return "FLEET_PORTAL";
+  if (contextParam === "driver" || contextParam === "vendor") return "ON_DEMAND";
+  return "CORPORATE_ETS";
+}
 
 const CORP_STATUS_TABS = [
   { id: "ALL", label: "All Tickets" },
@@ -64,35 +76,29 @@ const ON_DEMAND_STATUS_TABS = [
 ];
 
 const SUPPORT_CONTEXT_TITLES: Record<string, string> = {
-  driver: "Drivers · Support & Helpdesk",
-  fleet: "Fleet · Support & Helpdesk",
-  vendor: "Vendors · Support & Helpdesk",
-  corporate: "Corporate · Support & Helpdesk",
+  driver: "Drivers · Support & Disputes",
+  fleet: "Fleet · Support & Disputes",
+  vendor: "Vendors · Support & Disputes",
+  corporate: "Corporate · Support & Disputes",
 };
 
 function SupportPageContent() {
   const searchParams = useSearchParams();
   const contextParam = searchParams.get("context");
+  const tabParam = searchParams.get("tab");
 
-  const [activeDesk, setActiveDesk] = useState<
-    "CORPORATE_ETS" | "ON_DEMAND" | "FLEET_PORTAL"
-  >(
-    contextParam === "fleet"
-      ? "FLEET_PORTAL"
-      : contextParam && contextParam !== "corporate"
-        ? "ON_DEMAND"
-        : "CORPORATE_ETS",
+  const defaultSupportDesk = getDefaultSupportDesk(contextParam);
+  const [activeDesk, setActiveDesk] = useState<DeskView>(
+    tabParam === "disputes" ? "DISPUTES" : defaultSupportDesk,
   );
 
   useEffect(() => {
-    if (contextParam === "corporate") {
-      setActiveDesk("CORPORATE_ETS");
-    } else if (contextParam === "fleet") {
-      setActiveDesk("FLEET_PORTAL");
-    } else if (contextParam === "driver" || contextParam === "vendor") {
-      setActiveDesk("ON_DEMAND");
+    if (tabParam === "disputes") {
+      setActiveDesk("DISPUTES");
+    } else {
+      setActiveDesk(getDefaultSupportDesk(contextParam));
     }
-  }, [contextParam]);
+  }, [contextParam, tabParam]);
   const [alert, setAlert] = useState<{
     type: "success" | "error";
     message: string;
@@ -602,23 +608,35 @@ function SupportPageContent() {
 
       {/* Page Header */}
       <PageHeader
-        title={(contextParam && SUPPORT_CONTEXT_TITLES[contextParam]) || "Support & Operational Helpdesk"}
+        title={
+          (contextParam && SUPPORT_CONTEXT_TITLES[contextParam]) ||
+          "Support, Helpdesk & Disputes"
+        }
         subtitle="Unified resolution platform for Corporate ETS SLAs, commuter complaints, driver dispatch escalations, and ride disputes"
         liveStatus="Helpdesk Dispatch Online"
       />
 
-      {/* Primary Module Tabs (hidden when scoped by sidebar parent context) */}
-      {!contextParam && (
+      {/* Unified Support & Disputes Module Tabs */}
+      {contextParam ? (
+        <SegmentedTabs
+          tabs={[
+            { id: defaultSupportDesk, label: "Support & Helpdesk" },
+            { id: "DISPUTES", label: "Disputes & Claims" },
+          ]}
+          activeTab={activeDesk === "DISPUTES" ? "DISPUTES" : defaultSupportDesk}
+          onChange={(tab) => setActiveDesk(tab as DeskView)}
+        />
+      ) : (
         <SegmentedTabs
           tabs={DESK_TABS}
           activeTab={activeDesk}
-          onChange={(tab) =>
-            setActiveDesk(tab as "CORPORATE_ETS" | "ON_DEMAND" | "FLEET_PORTAL")
-          }
+          onChange={(tab) => setActiveDesk(tab as DeskView)}
         />
       )}
 
-      {activeDesk === "FLEET_PORTAL" ? (
+      {activeDesk === "DISPUTES" ? (
+        <DisputesClaimsSection contextParam={contextParam} />
+      ) : activeDesk === "FLEET_PORTAL" ? (
         <FleetSupportDesk />
       ) : activeDesk === "CORPORATE_ETS" ? (
         <>

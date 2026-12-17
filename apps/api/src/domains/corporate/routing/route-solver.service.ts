@@ -340,7 +340,7 @@ export class RouteSolverService {
       }
 
       return persistedRoutes;
-    });
+    }, { maxWait: 10000, timeout: 30000 });
 
     const totalDistance = createdRoutesSummary.reduce((sum, r) => sum + r.distanceMeters, 0);
     const assignedPassengers = createdRoutesSummary.reduce((sum, r) => sum + r.passengerCount, 0);
