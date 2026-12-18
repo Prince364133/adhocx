@@ -12,8 +12,8 @@ export default function ReportsRedirectPage() {
 
   return (
     <div
-      className="flex items-center justify-center"
-      style={{ minHeight: "400px" }}
+      className={"admin-static-a9a67db444 flex items-center justify-center"}
+
     >
       <p className="text-muted text-md">Redirecting to Finance Dashboard...</p>
     </div>

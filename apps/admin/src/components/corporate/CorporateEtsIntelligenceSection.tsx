@@ -137,8 +137,8 @@ export const CorporateEtsIntelligenceSection: React.FC<{ tenantId: string }> = (
 
           {/* Telemetry Health & Policy Audit */}
           <div
-            className="grid gap-4"
-            style={{ gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))" }}
+            className={"admin-static-b9764dee7e grid gap-4"}
+
           >
             <div className="card p-4 flex flex-col gap-2.5 text-xs">
               <div className="font-bold uppercase text-muted flex items-center gap-1.5 border-b border-subtle pb-2">
@@ -233,8 +233,8 @@ export const CorporateEtsIntelligenceSection: React.FC<{ tenantId: string }> = (
 
           {/* Pending Request Queues & Safety Feedback */}
           <div
-            className="grid gap-4"
-            style={{ gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))" }}
+            className={"admin-static-7ea497271c grid gap-4"}
+
           >
             <div className="card p-4 flex flex-col gap-2.5 text-xs">
               <div className="font-bold uppercase text-muted border-b border-subtle pb-2">
@@ -300,8 +300,8 @@ export const CorporateEtsIntelligenceSection: React.FC<{ tenantId: string }> = (
                   {data.safetyFeedback.topTags.map((t) => (
                     <span
                       key={t.tag}
-                      className="badge badge-info"
-                      style={{ fontSize: "0.7rem" }}
+                      className={"admin-static-62899a0f66 badge badge-info"}
+
                     >
                       {t.tag} ({t.count})
                     </span>

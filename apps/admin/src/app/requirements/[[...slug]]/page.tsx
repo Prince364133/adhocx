@@ -128,7 +128,7 @@ export default function RequirementsPage() {
       key: "pickupAddress",
       header: "CORRIDOR",
       render: (r) => (
-        <div className="text-xs text-secondary" style={{ maxWidth: "240px" }}>
+        <div className={"admin-static-5c6bfadc51 text-xs text-secondary"} >
           <div className="truncate text-primary font-medium">
             {r.pickupAddress.split(",")[0]} → {r.dropAddress.split(",")[0]}
           </div>

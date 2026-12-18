@@ -6,6 +6,7 @@ import type {
   AnalyticsTrendsData,
   BusinessDashboardData,
 } from "../../lib/api/types";
+import { Card } from "../common/Card";
 
 function formatINR(value?: number | null) {
   if (value == null || !Number.isFinite(value)) return "—";
@@ -51,7 +52,7 @@ export const BusinessOverviewSection: React.FC<BusinessOverviewSectionProps> = (
 
       {/* Row 1: 4 Standalone KPI Cards */}
       <div className="dash-kpi-4col">
-        <div className="dash-kpi-card">
+        <Card className="dash-kpi-card" padding="lg">
           <div className="dash-kpi-label">
             <Calendar size={14} />
             <span>Total Bookings</span>
@@ -60,9 +61,9 @@ export const BusinessOverviewSection: React.FC<BusinessOverviewSectionProps> = (
           <div className="dash-kpi-sub">
             {completedPct != null ? `${completedPct}% completed` : "Selected period"}
           </div>
-        </div>
+        </Card>
 
-        <div className="dash-kpi-card">
+        <Card className="dash-kpi-card" padding="lg">
           <div className="dash-kpi-label">
             <CreditCard size={14} />
             <span>Gross Revenue</span>
@@ -71,9 +72,9 @@ export const BusinessOverviewSection: React.FC<BusinessOverviewSectionProps> = (
             {isLoading && !totals ? "…" : formatINR(totals?.totalRevenue)}
           </div>
           <div className="dash-kpi-sub">Captured from customer orders.</div>
-        </div>
+        </Card>
 
-        <div className="dash-kpi-card">
+        <Card className="dash-kpi-card" padding="lg">
           <div className="dash-kpi-label">
             <Wallet size={14} />
             <span>Driver Payouts</span>
@@ -82,9 +83,9 @@ export const BusinessOverviewSection: React.FC<BusinessOverviewSectionProps> = (
             {isLoading && !totals ? "…" : formatINR(totals?.totalDriverPayouts)}
           </div>
           <div className="dash-kpi-sub">Driver earnings in selected period.</div>
-        </div>
+        </Card>
 
-        <div className="dash-kpi-card">
+        <Card className="dash-kpi-card" padding="lg">
           <div className="dash-kpi-label">
             <TrendingUp size={14} />
             <span>Net Platform Margin</span>
@@ -97,7 +98,7 @@ export const BusinessOverviewSection: React.FC<BusinessOverviewSectionProps> = (
               ? `${totals.marginPercentage}% margin`
               : "Reconciled spread"}
           </div>
-        </div>
+        </Card>
       </div>
 
       {/* Row 2: 4-Cell Joined Strip */}

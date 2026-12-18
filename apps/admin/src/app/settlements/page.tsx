@@ -360,7 +360,7 @@ function SettlementsPageContent() {
       />
 
       {!contextParam && (
-        <div style={{ marginBottom: "1rem" }}>
+        <div className="admin-static-992b7d83bd">
           <SegmentedTabs
             tabs={SETTLEMENT_DESK_TABS}
             activeTab={deskScope}
@@ -418,8 +418,8 @@ function SettlementsPageContent() {
           <label className="text-xs text-muted flex items-center gap-1.5">
             <span>Status</span>
             <select
-              className="form-select"
-              style={{ width: "auto", padding: "0.35rem 0.5rem" }}
+              className={"admin-static-fb6b076bb3 form-select"}
+
               value={activeTab}
               onChange={(e) => setActiveTab(e.target.value)}
               aria-label="Filter settlements by status"
@@ -448,8 +448,8 @@ function SettlementsPageContent() {
               <span>From</span>
               <input
                 type="date"
-                className="form-input"
-                style={{ width: "auto", padding: "0.35rem 0.5rem" }}
+                className={"admin-static-fb6b076bb3 form-input"}
+
                 value={fromDate}
                 onChange={(e) => setFromDate(e.target.value)}
                 aria-label="Filter settlements from date"
@@ -459,8 +459,8 @@ function SettlementsPageContent() {
               <span>To</span>
               <input
                 type="date"
-                className="form-input"
-                style={{ width: "auto", padding: "0.35rem 0.5rem" }}
+                className={"admin-static-fb6b076bb3 form-input"}
+
                 value={toDate}
                 onChange={(e) => setToDate(e.target.value)}
                 aria-label="Filter settlements to date"
@@ -526,8 +526,8 @@ function SettlementsPageContent() {
             header: "PAYOUT AMOUNT",
             accessor: (s) => (
               <div
-                className="font-bold text-success"
-                style={{ fontSize: "0.88rem" }}
+                className={"admin-static-1722f7ad95 font-bold text-success"}
+
               >
                 ₹ {Number(s.amount).toLocaleString("en-IN")}
               </div>
@@ -694,8 +694,8 @@ function SettlementsPageContent() {
               <div className="text-right">
                 <div className="text-sm text-muted">Amount Payable</div>
                 <div
-                  className="font-bold text-success mt-micro"
-                  style={{ fontSize: "1.375rem" }}
+                  className={"admin-static-cfb8021c3d font-bold text-success mt-micro"}
+
                 >
                   ₹{" "}
                   {Number(selectedSettlement.amount).toLocaleString("en-IN")}
@@ -705,8 +705,8 @@ function SettlementsPageContent() {
 
             {/* Bank Details Card */}
             <div
-              className="p-5 rounded-md bg-card border border-subtle flex flex-col"
-              style={{ gap: "0.875rem" }}
+              className={"admin-static-d8dfe547d4 p-5 rounded-md bg-card border border-subtle flex flex-col"}
+
             >
               <div className="text-base font-semibold text-primary border-b border-subtle pb-2">
                 Beneficiary Banking Profile
@@ -796,8 +796,8 @@ function SettlementsPageContent() {
 
             {/* Itemized Trip-wise Earnings Breakdown (Doc 2 §4) */}
             <div
-              className="p-5 rounded-md bg-card border border-subtle flex flex-col"
-              style={{ gap: "0.75rem" }}
+              className={"admin-static-e3b11c48c4 p-5 rounded-md bg-card border border-subtle flex flex-col"}
+
             >
               <div className="flex items-center justify-between border-b border-subtle pb-2">
                 <div className="text-base font-semibold text-primary flex items-center gap-2">
@@ -870,11 +870,8 @@ function SettlementsPageContent() {
             {selectedSettlement.status === "PENDING" &&
               actionType === "SETTLED" && (
                 <div
-                  className="p-5 rounded-md flex flex-col gap-3"
-                  style={{
-                    backgroundColor: "rgba(16, 185, 129, 0.06)",
-                    border: "1px solid rgba(16, 185, 129, 0.3)",
-                  }}
+                  className={"admin-static-2f11a341c8 p-5 rounded-md flex flex-col gap-3"}
+
                 >
                   <div className="text-md font-semibold text-success">
                     Authorize Bank Disbursal
@@ -895,11 +892,8 @@ function SettlementsPageContent() {
             {selectedSettlement.status === "PENDING" &&
               actionType === "FAILED" && (
                 <div
-                  className="p-5 rounded-md flex flex-col gap-3"
-                  style={{
-                    backgroundColor: "rgba(239, 68, 68, 0.06)",
-                    border: "1px solid rgba(239, 68, 68, 0.3)",
-                  }}
+                  className={"admin-static-caee3e9f8d p-5 rounded-md flex flex-col gap-3"}
+
                 >
                   <div className="text-md font-semibold text-danger">
                     Fail & Rollback Settlement
@@ -914,16 +908,12 @@ function SettlementsPageContent() {
                       onChange={(e) => setFailureReason(e.target.value)}
                     />
                     <div
-                      className="mt-3 p-3 rounded-sm text-sm text-warning flex items-start gap-2"
-                      style={{
-                        background: "rgba(245, 158, 11, 0.1)",
-                        border: "1px solid rgba(245, 158, 11, 0.3)",
-                        lineHeight: 1.4,
-                      }}
+                      className={"admin-static-2667c98a92 mt-3 p-3 rounded-sm text-sm text-warning flex items-start gap-2"}
+
                     >
                       <ShieldCheck
                         size={16}
-                        style={{ flexShrink: 0, marginTop: "2px" }}
+                        className="admin-static-186ea76ca5"
                       />
                       <div>
                         <strong>Automated Ledger Safeguard:</strong> Marking this

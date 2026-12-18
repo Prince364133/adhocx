@@ -14,8 +14,8 @@ export const TableLoadingSkeleton: React.FC<{
             {[...Array(columns)].map((_, i) => (
               <th key={i}>
                 <div
-                  className="animate-shimmer skeleton-line"
-                  style={{ width: "64%" }}
+                  className={"admin-static-d70636ea60 animate-shimmer skeleton-line"}
+
                 />
               </th>
             ))}
@@ -27,11 +27,8 @@ export const TableLoadingSkeleton: React.FC<{
               {[...Array(columns)].map((_, colIndex) => (
                 <td key={colIndex}>
                   <div
-                    className="animate-shimmer skeleton-line"
-                    style={{
-                      height: "13px",
-                      width: colIndex === 0 ? "80%" : "62%",
-                    }}
+                    className={"admin-static-af49e29f61 animate-shimmer skeleton-line"}
+                    style={{width: colIndex === 0 ? "80%" : "62%"}}
                   />
                 </td>
               ))}
@@ -51,16 +48,16 @@ export const CardLoadingSkeleton: React.FC<{ count?: number }> = ({
       {[...Array(count)].map((_, idx) => (
         <div key={idx} className="card flex flex-col gap-2 p-4">
           <div
-            className="animate-shimmer skeleton-line"
-            style={{ width: "42%" }}
+            className={"admin-static-6b1b796935 animate-shimmer skeleton-line"}
+
           />
           <div
-            className="animate-shimmer skeleton-line"
-            style={{ height: "22px", width: "58%" }}
+            className={"admin-static-8b03a8f7a4 animate-shimmer skeleton-line"}
+
           />
           <div
-            className="animate-shimmer skeleton-line"
-            style={{ width: "76%" }}
+            className={"admin-static-2422507b23 animate-shimmer skeleton-line"}
+
           />
         </div>
       ))}

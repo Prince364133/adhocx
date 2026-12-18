@@ -220,16 +220,11 @@ export default function FeatureFlagsPage() {
       {/* Alert Banner */}
       {alert && (
         <div
-          className="flex items-center justify-between rounded-md text-md font-medium"
-          style={{
-            padding: "0.85rem 1.15rem",
-            background:
+          className={"admin-static-439a57f058 flex items-center justify-between rounded-md text-md font-medium"}
+          style={{background:
               alert.type === "success"
                 ? "var(--color-success-bg)"
-                : "var(--color-danger-bg)",
-            border: `1px solid ${alert.type === "success" ? "var(--color-success-border)" : "var(--color-danger-border)"}`,
-            color: alert.type === "success" ? "var(--color-success)" : "var(--color-danger)",
-          }}
+                : "var(--color-danger-bg)", border: `1px solid ${alert.type === "success" ? "var(--color-success-border)" : "var(--color-danger-border)"}`, color: alert.type === "success" ? "var(--color-success)" : "var(--color-danger)"}}
         >
           <div className="flex items-center gap-medium">
             {alert.type === "success" ? (
@@ -241,8 +236,8 @@ export default function FeatureFlagsPage() {
           </div>
           <button
             onClick={() => setAlert(null)}
-            className="bg-transparent border-0 cursor-pointer font-bold"
-            style={{ color: "inherit" }}
+            className={"admin-static-e2e86c5248 bg-transparent border-0 cursor-pointer font-bold"}
+
           >
             ×
           </button>
@@ -252,27 +247,23 @@ export default function FeatureFlagsPage() {
       {/* Page Header */}
       <div className="flex justify-between items-start flex-wrap gap-4">
         <div>
-          <div className="flex items-center" style={{ gap: "0.65rem" }}>
+          <div className={"admin-static-9a63ec18c7 flex items-center"} >
             <div
-              className="rounded-md flex items-center justify-center bg-brand-subtle text-brand"
-              style={{
-                width: "38px",
-                height: "38px",
-                border: "1px solid var(--brand-primary-border)",
-              }}
+              className={"admin-static-e17223a7b0 rounded-md flex items-center justify-center bg-brand-subtle text-brand"}
+
             >
               <Sliders size={20} />
             </div>
             <div>
               <h1
-                className="font-extrabold text-primary m-0"
-                style={{ fontSize: "1.45rem" }}
+                className={"admin-static-a27f8f4c21 font-extrabold text-primary m-0"}
+
               >
                 Feature Flags & Platform Controls
               </h1>
               <p
-                className="text-secondary text-body-md"
-                style={{ margin: "0.2rem 0 0 0" }}
+                className={"admin-static-afec14e667 text-secondary text-body-md"}
+
               >
                 Control live client features, vendor wallet accessibility,
                 web/mobile gating, and operational rollouts in real time.
@@ -298,14 +289,14 @@ export default function FeatureFlagsPage() {
                 onClick={loadFlags}
                 isLoading={loading}
               >
-                <RefreshCw size={14} style={{ marginRight: "0.35rem" }} /> Refresh
+                <RefreshCw size={14} className="admin-static-8b79c37560" /> Refresh
               </Button>
               <Button
                 variant="primary"
                 size="sm"
                 onClick={() => setIsCreateOpen(true)}
               >
-                <Plus size={15} style={{ marginRight: "0.35rem" }} /> Add Feature
+                <Plus size={15} className="admin-static-8b79c37560" /> Add Feature
                 Flag
               </Button>
             </>
@@ -320,18 +311,13 @@ export default function FeatureFlagsPage() {
 
       {/* KPI Overview Strip */}
       <div
-        className="grid gap-4"
-        style={{ gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))" }}
+        className={"admin-static-fa8d880ade grid gap-4"}
+
       >
         <div className="bg-card py-4 px-5 rounded-md border flex items-center gap-4">
           <div
-            className="rounded-sm flex items-center justify-center"
-            style={{
-              width: "42px",
-              height: "42px",
-              background: "rgba(var(--brand-indigo-rgb), 0.1)",
-              color: "var(--brand-indigo-bright-text)",
-            }}
+            className={"admin-static-bef3e8646f rounded-sm flex items-center justify-center"}
+
           >
             <Layers size={22} />
           </div>
@@ -347,13 +333,8 @@ export default function FeatureFlagsPage() {
 
         <div className="bg-card py-4 px-5 rounded-md border flex items-center gap-4">
           <div
-            className="rounded-sm flex items-center justify-center"
-            style={{
-              width: "42px",
-              height: "42px",
-              background: "var(--color-success-bg)",
-              color: "var(--color-success)",
-            }}
+            className={"admin-static-ea9b69643e rounded-sm flex items-center justify-center"}
+
           >
             <CheckCircle2 size={22} />
           </div>
@@ -362,8 +343,8 @@ export default function FeatureFlagsPage() {
               Active (Enabled)
             </div>
             <div
-              className="text-2xl font-extrabold tabular-nums"
-              style={{ color: "var(--color-success)" }}
+              className={"admin-static-2ca33e2c82 text-2xl font-extrabold tabular-nums"}
+
             >
               {activeCount}
             </div>
@@ -372,13 +353,8 @@ export default function FeatureFlagsPage() {
 
         <div className="bg-card py-4 px-5 rounded-md border flex items-center gap-4">
           <div
-            className="rounded-sm flex items-center justify-center"
-            style={{
-              width: "42px",
-              height: "42px",
-              background: "var(--color-danger-bg)",
-              color: "var(--color-danger)",
-            }}
+            className={"admin-static-c02304a24a rounded-sm flex items-center justify-center"}
+
           >
             <XCircle size={22} />
           </div>
@@ -387,8 +363,8 @@ export default function FeatureFlagsPage() {
               Disabled (Gated)
             </div>
             <div
-              className="text-2xl font-extrabold tabular-nums"
-              style={{ color: "var(--color-danger)" }}
+              className={"admin-static-337f9381ac text-2xl font-extrabold tabular-nums"}
+
             >
               {totalCount - activeCount}
             </div>
@@ -397,13 +373,8 @@ export default function FeatureFlagsPage() {
 
         <div className="bg-card py-4 px-5 rounded-md border flex items-center gap-4">
           <div
-            className="rounded-sm flex items-center justify-center"
-            style={{
-              width: "42px",
-              height: "42px",
-              background: "var(--color-warning-bg)",
-              color: "var(--color-warning)",
-            }}
+            className={"admin-static-d834150f15 rounded-sm flex items-center justify-center"}
+
           >
             <Sparkles size={22} />
           </div>
@@ -421,8 +392,8 @@ export default function FeatureFlagsPage() {
       {/* Filter and Search Bar */}
       <div className="flex justify-between items-center flex-wrap gap-3 bg-card py-3 px-4 rounded-md border">
         <div
-          className="flex items-center gap-2 flex-1"
-          style={{ minWidth: "240px" }}
+          className={"admin-static-096c6a52e4 flex items-center gap-2 flex-1"}
+
         >
           <Search size={16} color="var(--text-muted)" />
           <input
@@ -430,8 +401,8 @@ export default function FeatureFlagsPage() {
             placeholder="Search feature flags by name, key, or description..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full bg-transparent border-0 text-primary text-body"
-            style={{ outline: "none" }}
+            className={"admin-static-32dc532dcc w-full bg-transparent border-0 text-primary text-body"}
+
           />
         </div>
 
@@ -463,44 +434,28 @@ export default function FeatureFlagsPage() {
           return (
             <div
               key={flag.id || flag.key}
-              className="bg-card rounded-md p-5 flex justify-between items-center gap-6 flex-wrap"
-              style={{
-                border: `1px solid ${flag.isEnabled ? "rgba(var(--brand-indigo-rgb), 0.3)" : "var(--border)"}`,
-                boxShadow: flag.isEnabled
+              className={"admin-static-75ee1feb75 bg-card rounded-md p-5 flex justify-between items-center gap-6 flex-wrap"}
+              style={{border: `1px solid ${flag.isEnabled ? "rgba(var(--brand-indigo-rgb), 0.3)" : "var(--border)"}`, boxShadow: flag.isEnabled
                   ? "0 4px 20px rgba(var(--brand-indigo-rgb), 0.06)"
-                  : "none",
-                transition: "all 0.2s ease",
-              }}
+                  : "none"}}
             >
               {/* Flag Info */}
               <div
-                className="feature-flag-info flex-1 flex flex-col gap-snug"
-                style={{ minWidth: "280px" }}
+                className={"admin-static-0b5f5d0c43 feature-flag-info flex-1 flex flex-col gap-snug"}
+
               >
                 <div className="flex items-center flex-wrap gap-medium">
                   {isVendorWallet ? (
                     <div
-                      className="flex items-center justify-center"
-                      style={{
-                        width: "28px",
-                        height: "28px",
-                        borderRadius: "6px",
-                        background: "rgba(var(--brand-indigo-rgb), 0.15)",
-                        color: "var(--brand-indigo-bright-text)",
-                      }}
+                      className={"admin-static-86d90cfc1b flex items-center justify-center"}
+
                     >
                       <Wallet size={16} />
                     </div>
                   ) : (
                     <div
-                      className="flex items-center justify-center"
-                      style={{
-                        width: "28px",
-                        height: "28px",
-                        borderRadius: "6px",
-                        background: "var(--color-success-bg)",
-                        color: "var(--color-success)",
-                      }}
+                      className={"admin-static-ff239b36a9 flex items-center justify-center"}
+
                     >
                       <Tag size={16} />
                     </div>
@@ -511,33 +466,27 @@ export default function FeatureFlagsPage() {
                   </span>
 
                   <code
-                    className="rounded-xs bg-surface-elevated border text-secondary text-mono text-label"
-                    style={{ padding: "0.15rem 0.45rem" }}
+                    className={"admin-static-d6062e61bc rounded-xs bg-surface-elevated border text-secondary text-mono text-label"}
+
                   >
                     {flag.key}
                   </code>
 
                   <span
-                    className="font-bold uppercase text-micro"
-                    style={{
-                      padding: "0.15rem 0.5rem",
-                      borderRadius: "999px",
-                      background:
+                    className={"admin-static-365e6541d6 font-bold uppercase text-micro"}
+                    style={{background:
                         flag.category === "PAYMENTS"
                           ? "rgba(var(--brand-indigo-rgb), 0.12)"
-                          : "var(--color-success-bg)",
-                      color:
-                        flag.category === "PAYMENTS" ? "var(--brand-indigo-bright-text)" : "var(--color-success)",
-                      border: `1px solid ${flag.category === "PAYMENTS" ? "rgba(var(--brand-indigo-rgb), 0.25)" : "var(--color-success-border)"}`,
-                    }}
+                          : "var(--color-success-bg)", color:
+                        flag.category === "PAYMENTS" ? "var(--brand-indigo-bright-text)" : "var(--color-success)", border: `1px solid ${flag.category === "PAYMENTS" ? "rgba(var(--brand-indigo-rgb), 0.25)" : "var(--color-success-border)"}`}}
                   >
                     {flag.category}
                   </span>
                 </div>
 
                 <div
-                  className="text-secondary text-body-md"
-                  style={{ lineHeight: 1.5 }}
+                  className={"admin-static-1dac370ff8 text-secondary text-body-md"}
+
                 >
                   {flag.description || "No description provided."}
                 </div>
@@ -546,8 +495,8 @@ export default function FeatureFlagsPage() {
                 <div className="flex items-center text-muted flex-wrap gap-relaxed mt-tight text-label">
                   {flag.updatedBy && (
                     <span
-                      className="flex items-center"
-                      style={{ gap: "0.3rem" }}
+                      className={"admin-static-48b783bb7b flex items-center"}
+
                     >
                       <User size={12} /> Updated by:{" "}
                       <strong>{flag.updatedBy}</strong>
@@ -555,8 +504,8 @@ export default function FeatureFlagsPage() {
                   )}
                   {flag.updatedAt && (
                     <span
-                      className="flex items-center"
-                      style={{ gap: "0.3rem" }}
+                      className={"admin-static-48b783bb7b flex items-center"}
+
                     >
                       <Clock size={12} />{" "}
                       {new Date(flag.updatedAt).toLocaleString()}
@@ -564,8 +513,8 @@ export default function FeatureFlagsPage() {
                   )}
                   {isVendorWallet && (
                     <span
-                      className="font-semibold flex items-center gap-1.5"
-                      style={{ color: "var(--brand-lavender-light)" }}
+                      className={"admin-static-23534083ed font-semibold flex items-center gap-1.5"}
+
                     >
                       ⚡ Platform Status:{" "}
                       {androidEnabled && webEnabled
@@ -585,28 +534,18 @@ export default function FeatureFlagsPage() {
                 <div className="flex items-center gap-4 flex-wrap">
                   {/* Android Toggle Card */}
                   <div
-                    className="flex items-center gap-3 px-3.5 py-2.5 rounded-md border"
-                    style={{
-                      background: "var(--bg-surface-elevated)",
-                      borderColor: androidEnabled
+                    className={"admin-static-7e75ced851 flex items-center gap-3 px-3.5 py-2.5 rounded-md border"}
+                    style={{borderColor: androidEnabled
                         ? "var(--color-success-border)"
-                        : "var(--border)",
-                      boxShadow: androidEnabled
+                        : "var(--border)", boxShadow: androidEnabled
                         ? "var(--shadow-sm)"
-                        : "none",
-                      transition: "all 0.2s ease",
-                    }}
+                        : "none"}}
                   >
                     <div
-                      className="flex items-center justify-center rounded-xs"
-                      style={{
-                        width: "30px",
-                        height: "30px",
-                        background: androidEnabled
+                      className={"admin-static-a523022271 flex items-center justify-center rounded-xs"}
+                      style={{background: androidEnabled
                           ? "var(--color-success-bg)"
-                          : "var(--bg-card-elevated)",
-                        color: androidEnabled ? "var(--color-success)" : "var(--text-muted)",
-                      }}
+                          : "var(--bg-card-elevated)", color: androidEnabled ? "var(--color-success)" : "var(--text-muted)"}}
                     >
                       <Smartphone size={17} />
                     </div>
@@ -629,8 +568,8 @@ export default function FeatureFlagsPage() {
                         </span>
                       </div>
                       <span
-                        className="text-muted"
-                        style={{ fontSize: "11px" }}
+                        className={"admin-static-33ee298127 text-muted"}
+
                       >
                         {androidEnabled
                           ? "Visible in Vendor app"
@@ -642,46 +581,28 @@ export default function FeatureFlagsPage() {
                       type="button"
                       disabled={isAndroidToggling}
                       onClick={() => handleToggle(flag, "android")}
-                      className="relative border-0 ml-1.5 cursor-pointer"
-                      style={{
-                        width: "50px",
-                        height: "28px",
-                        borderRadius: "14px",
-                        background: androidEnabled ? "var(--color-success)" : "var(--border)",
-                        cursor: isAndroidToggling ? "wait" : "pointer",
-                        transition: "background 0.25s ease",
-                        padding: "2px",
-                        outline: "none",
-                        boxShadow: androidEnabled
+                      className={"admin-static-63e199bf97 relative border-0 ml-1.5 cursor-pointer"}
+                      style={{background: androidEnabled ? "var(--color-success)" : "var(--border)", cursor: isAndroidToggling ? "wait" : "pointer", boxShadow: androidEnabled
                           ? "var(--shadow-sm)"
-                          : "none",
-                      }}
+                          : "none"}}
                       title="Toggle Android App vendor wallet"
                     >
                       <div
-                        className="rounded-full flex items-center justify-center"
-                        style={{
-                          width: "24px",
-                          height: "24px",
-                          background: "var(--bg-surface)",
-                          transform: androidEnabled
+                        className={"admin-static-e6d1c423ce rounded-full flex items-center justify-center"}
+                        style={{transform: androidEnabled
                             ? "translateX(22px)"
-                            : "translateX(0px)",
-                          transition:
-                            "transform 0.25s cubic-bezier(0.4, 0, 0.2, 1)",
-                          boxShadow: "0 2px 4px rgba(0,0,0,0.2)",
-                        }}
+                            : "translateX(0px)"}}
                       >
                         {isAndroidToggling ? (
                           <RefreshCw
                             size={11}
-                            style={{ color: "var(--color-success)" }}
-                            className="animate-spin"
+
+                            className={"admin-static-2ca33e2c82 animate-spin"}
                           />
                         ) : androidEnabled ? (
-                          <CheckCircle2 size={13} style={{ color: "var(--color-success)" }} />
+                          <CheckCircle2 size={13} className="admin-static-2ca33e2c82" />
                         ) : (
-                          <XCircle size={13} style={{ color: "var(--text-muted)" }} />
+                          <XCircle size={13} className="admin-static-500708668c" />
                         )}
                       </div>
                     </button>
@@ -689,28 +610,18 @@ export default function FeatureFlagsPage() {
 
                   {/* Web Portal Toggle Card */}
                   <div
-                    className="flex items-center gap-3 px-3.5 py-2.5 rounded-md border"
-                    style={{
-                      background: "var(--bg-surface-elevated)",
-                      borderColor: webEnabled
+                    className={"admin-static-7e75ced851 flex items-center gap-3 px-3.5 py-2.5 rounded-md border"}
+                    style={{borderColor: webEnabled
                         ? "var(--color-success-border)"
-                        : "var(--border)",
-                      boxShadow: webEnabled
+                        : "var(--border)", boxShadow: webEnabled
                         ? "var(--shadow-sm)"
-                        : "none",
-                      transition: "all 0.2s ease",
-                    }}
+                        : "none"}}
                   >
                     <div
-                      className="flex items-center justify-center rounded-xs"
-                      style={{
-                        width: "30px",
-                        height: "30px",
-                        background: webEnabled
+                      className={"admin-static-a523022271 flex items-center justify-center rounded-xs"}
+                      style={{background: webEnabled
                           ? "var(--color-success-bg)"
-                          : "var(--bg-card-elevated)",
-                        color: webEnabled ? "var(--color-success)" : "var(--text-muted)",
-                      }}
+                          : "var(--bg-card-elevated)", color: webEnabled ? "var(--color-success)" : "var(--text-muted)"}}
                     >
                       <Globe size={17} />
                     </div>
@@ -733,8 +644,8 @@ export default function FeatureFlagsPage() {
                         </span>
                       </div>
                       <span
-                        className="text-muted"
-                        style={{ fontSize: "11px" }}
+                        className={"admin-static-33ee298127 text-muted"}
+
                       >
                         {webEnabled
                           ? "Visible in Web Portal"
@@ -746,46 +657,28 @@ export default function FeatureFlagsPage() {
                       type="button"
                       disabled={isWebToggling}
                       onClick={() => handleToggle(flag, "web")}
-                      className="relative border-0 ml-1.5 cursor-pointer"
-                      style={{
-                        width: "50px",
-                        height: "28px",
-                        borderRadius: "14px",
-                        background: webEnabled ? "var(--color-success)" : "var(--border)",
-                        cursor: isWebToggling ? "wait" : "pointer",
-                        transition: "background 0.25s ease",
-                        padding: "2px",
-                        outline: "none",
-                        boxShadow: webEnabled
+                      className={"admin-static-63e199bf97 relative border-0 ml-1.5 cursor-pointer"}
+                      style={{background: webEnabled ? "var(--color-success)" : "var(--border)", cursor: isWebToggling ? "wait" : "pointer", boxShadow: webEnabled
                           ? "var(--shadow-sm)"
-                          : "none",
-                      }}
+                          : "none"}}
                       title="Toggle Web Portal vendor wallet"
                     >
                       <div
-                        className="rounded-full flex items-center justify-center"
-                        style={{
-                          width: "24px",
-                          height: "24px",
-                          background: "var(--bg-surface)",
-                          transform: webEnabled
+                        className={"admin-static-e6d1c423ce rounded-full flex items-center justify-center"}
+                        style={{transform: webEnabled
                             ? "translateX(22px)"
-                            : "translateX(0px)",
-                          transition:
-                            "transform 0.25s cubic-bezier(0.4, 0, 0.2, 1)",
-                          boxShadow: "0 2px 4px rgba(0,0,0,0.2)",
-                        }}
+                            : "translateX(0px)"}}
                       >
                         {isWebToggling ? (
                           <RefreshCw
                             size={11}
-                            style={{ color: "var(--color-success)" }}
-                            className="animate-spin"
+
+                            className={"admin-static-2ca33e2c82 animate-spin"}
                           />
                         ) : webEnabled ? (
-                          <CheckCircle2 size={13} style={{ color: "var(--color-success)" }} />
+                          <CheckCircle2 size={13} className="admin-static-2ca33e2c82" />
                         ) : (
-                          <XCircle size={13} style={{ color: "var(--text-muted)" }} />
+                          <XCircle size={13} className="admin-static-500708668c" />
                         )}
                       </div>
                     </button>
@@ -795,11 +688,8 @@ export default function FeatureFlagsPage() {
                 <div className="flex items-center gap-4">
                   <div className="text-right">
                     <div
-                      className="text-sm font-extrabold uppercase"
-                      style={{
-                        color: flag.isEnabled ? "var(--color-success)" : "var(--color-danger)",
-                        letterSpacing: "0.04em",
-                      }}
+                      className={"admin-static-bf9655cc0a text-sm font-extrabold uppercase"}
+                      style={{color: flag.isEnabled ? "var(--color-success)" : "var(--color-danger)"}}
                     >
                       {flag.isEnabled ? "Active (Live)" : "Disabled"}
                     </div>
@@ -814,45 +704,27 @@ export default function FeatureFlagsPage() {
                     type="button"
                     disabled={isToggling}
                     onClick={() => handleToggle(flag)}
-                    className="relative border-0"
-                    style={{
-                      width: "56px",
-                      height: "30px",
-                      borderRadius: "15px",
-                      background: flag.isEnabled ? "var(--color-success)" : "var(--border)",
-                      cursor: isToggling ? "wait" : "pointer",
-                      transition: "background 0.25s ease",
-                      padding: "2px",
-                      outline: "none",
-                      boxShadow: flag.isEnabled
+                    className={"admin-static-f3c053a808 relative border-0"}
+                    style={{background: flag.isEnabled ? "var(--color-success)" : "var(--border)", cursor: isToggling ? "wait" : "pointer", boxShadow: flag.isEnabled
                         ? "var(--shadow-sm)"
-                        : "none",
-                    }}
+                        : "none"}}
                   >
                     <div
-                      className="rounded-full flex items-center justify-center"
-                      style={{
-                        width: "26px",
-                        height: "26px",
-                        background: "var(--bg-surface)",
-                        transform: flag.isEnabled
+                      className={"admin-static-0ef1b27d78 rounded-full flex items-center justify-center"}
+                      style={{transform: flag.isEnabled
                           ? "translateX(26px)"
-                          : "translateX(0px)",
-                        transition:
-                          "transform 0.25s cubic-bezier(0.4, 0, 0.2, 1)",
-                        boxShadow: "0 2px 4px rgba(0,0,0,0.2)",
-                      }}
+                          : "translateX(0px)"}}
                     >
                       {isToggling ? (
                         <RefreshCw
                           size={12}
-                          style={{ color: "var(--brand-indigo-bright-text)" }}
-                          className="animate-spin"
+
+                          className={"admin-static-36780c7cbb animate-spin"}
                         />
                       ) : flag.isEnabled ? (
-                        <CheckCircle2 size={13} style={{ color: "var(--color-success)" }} />
+                        <CheckCircle2 size={13} className="admin-static-2ca33e2c82" />
                       ) : (
-                        <XCircle size={13} style={{ color: "var(--text-muted)" }} />
+                        <XCircle size={13} className="admin-static-500708668c" />
                       )}
                     </div>
                   </button>
@@ -864,16 +736,16 @@ export default function FeatureFlagsPage() {
 
         {filteredFlags.length === 0 && !loading && (
           <div
-            className="p-12 text-center bg-card rounded-md text-muted"
-            style={{ border: "1px dashed var(--border)" }}
+            className={"admin-static-e3e4314161 p-12 text-center bg-card rounded-md text-muted"}
+
           >
             <Sliders
               size={32}
-              style={{ margin: "0 auto 0.75rem auto", opacity: 0.5 }}
+              className="admin-static-ef9be22ae5"
             />
             <div
-              className="font-bold text-primary"
-              style={{ fontSize: "0.95rem" }}
+              className={"admin-static-bc3f11b772 font-bold text-primary"}
+
             >
               No Feature Flags Found
             </div>
@@ -913,11 +785,11 @@ export default function FeatureFlagsPage() {
       >
         <Form
           onSubmit={handleCreateFlag}
-          style={{ display: "flex", flexDirection: "column", gap: "1.25rem" }}
+          className="admin-static-49876955d3"
         >
           <div>
             <label className="text-sm font-bold text-secondary">
-              Unique Flag Key <span style={{ color: "var(--color-danger)" }}>*</span>
+              Unique Flag Key <span className="admin-static-337f9381ac">*</span>
             </label>
             <input
               type="text"
@@ -938,7 +810,7 @@ export default function FeatureFlagsPage() {
 
           <div>
             <label className="text-sm font-bold text-secondary">
-              Display Name <span style={{ color: "var(--color-danger)" }}>*</span>
+              Display Name <span className="admin-static-337f9381ac">*</span>
             </label>
             <input
               type="text"
@@ -975,14 +847,14 @@ export default function FeatureFlagsPage() {
               placeholder="Explain what this feature flag controls and its operational impact..."
               value={newDescription}
               onChange={(e) => setNewDescription(e.target.value)}
-              className="w-full py-2 px-3 rounded-sm border bg-card text-primary mt-tight text-body"
-              style={{ resize: "vertical" }}
+              className={"admin-static-44a8109c57 w-full py-2 px-3 rounded-sm border bg-card text-primary mt-tight text-body"}
+
             />
           </div>
 
           <div
-            className="bg-surface-elevated rounded-sm border flex justify-between items-center"
-            style={{ padding: "0.85rem" }}
+            className={"admin-static-f53fb415ba bg-surface-elevated rounded-sm border flex justify-between items-center"}
+
           >
             <div>
               <div className="font-bold text-primary text-body-md">

@@ -12,6 +12,7 @@ import {
   Landmark,
 } from "lucide-react";
 import { VerificationItem } from "../../lib/api/types";
+import { Card } from "../common/Card";
 
 interface CardProps {
   item: VerificationItem;
@@ -40,22 +41,13 @@ export const VerificationCard: React.FC<CardProps> = ({
     ? item.pendingDocumentChanges!.updatedDocTypes!
     : [];
 
-  const statusColor = isVerified
-    ? "var(--color-success)"
+  const statusTone = isVerified
+    ? "approved"
     : isRejected
-      ? "var(--color-danger)"
+      ? "declined"
       : isPending
-        ? "var(--text-muted)"
-        : "var(--color-warning)";
-
-  const statusBg = isVerified
-    ? "var(--color-success-bg)"
-    : isRejected
-      ? "var(--color-danger-bg)"
-      : isPending
-        ? "rgba(100, 116, 139, 0.12)"
-        : "var(--color-warning-bg)";
-
+        ? "pending"
+        : "review";
   const statusLabel = isVerified
     ? "Approved"
     : isRejected
@@ -65,19 +57,20 @@ export const VerificationCard: React.FC<CardProps> = ({
         : "Under Review";
 
   return (
-    <div
+    <Card
+      variant="interactive"
+      padding="md"
       onClick={() => onSelect(item)}
-      className="card interactive-card flex flex-col justify-between relative overflow-hidden"
-      style={{ padding: "0.85rem 0.98rem" }}
+      className="verification-card flex flex-col justify-between relative overflow-hidden"
     >
       <div>
         {/* Card Header: Entity Type Tag & Status */}
         <div
-          className="flex justify-between items-center"
-          style={{ marginBottom: "0.68rem" }}
+          className={"admin-static-1b159ef36f flex justify-between items-center"}
+
         >
           <span
-            className="font-bold uppercase rounded-xs flex items-center"
+            className={`verification-entity-badge verification-entity-badge--${item.entityType.toLowerCase()} font-bold uppercase rounded-xs flex items-center`}
             style={{
               fontSize: "0.65rem",
               letterSpacing: "0.06em",
@@ -126,14 +119,7 @@ export const VerificationCard: React.FC<CardProps> = ({
           </span>
 
           <span
-            className="font-bold rounded-xs"
-            style={{
-              fontSize: "0.65rem",
-              letterSpacing: "0.04em",
-              color: statusColor,
-              background: statusBg,
-              padding: "0.18rem 0.44rem",
-            }}
+            className={`verification-status-badge verification-status-badge--${statusTone} font-bold rounded-xs`}
           >
             {statusLabel}
           </span>
@@ -141,21 +127,9 @@ export const VerificationCard: React.FC<CardProps> = ({
 
         {/* Verification Type Badge (Drivers & Vendors only) */}
         {(item.entityType === "DRIVER" || item.entityType === "VENDOR") && (
-          <div className="flex flex-wrap items-center gap-1.5" style={{ marginBottom: "0.55rem" }}>
+          <div className="admin-static-c88bf383ad flex flex-wrap items-center gap-1.5">
             <span
-              className="inline-flex items-center rounded-xs font-bold uppercase"
-              style={{
-                fontSize: "0.62rem",
-                letterSpacing: "0.05em",
-                padding: "0.15rem 0.44rem",
-                background: isDocUpdate
-                  ? "rgba(245, 158, 11, 0.16)"
-                  : "rgba(100, 116, 139, 0.12)",
-                color: isDocUpdate ? "#d97706" : "var(--text-secondary)",
-                border: isDocUpdate
-                  ? "1px solid rgba(245, 158, 11, 0.35)"
-                  : "1px solid var(--border-subtle)",
-              }}
+              className={`verification-type-badge inline-flex items-center rounded-xs font-bold uppercase${isDocUpdate ? " is-document-update" : ""}`}
             >
               {isDocUpdate
                 ? `Document Update Verification${updatedDocTypes.length > 0 ? ` (${updatedDocTypes.length})` : ""}`
@@ -180,11 +154,11 @@ export const VerificationCard: React.FC<CardProps> = ({
         )}
 
         <div
-          className="flex items-center"
-          style={{ gap: "0.62rem", marginBottom: "0.68rem" }}
+          className={"admin-static-9846fd91da flex items-center"}
+
         >
           <div
-            className="rounded-full flex items-center justify-center font-bold flex-shrink-0"
+            className={`verification-avatar rounded-full flex items-center justify-center font-bold flex-shrink-0${isDriver ? " is-driver" : ""}`}
             style={{
               width: "36px",
               height: "36px",
@@ -205,25 +179,24 @@ export const VerificationCard: React.FC<CardProps> = ({
             </div>
             {item.organizationName && (
               <div
-                className="text-sm font-medium whitespace-nowrap overflow-hidden text-ellipsis"
-                style={{ color: "var(--brand-secondary)" }}
+                className="verification-organization text-sm font-medium whitespace-nowrap overflow-hidden text-ellipsis"
               >
                 {item.organizationName}
               </div>
             )}
             <div
-              className="text-sm text-muted flex items-center mt-snug"
-              style={{ gap: "0.3rem" }}
+              className={"admin-static-48b783bb7b text-sm text-muted flex items-center mt-snug"}
+
             >
               <Phone size={12} />
               <span>{item.phone || "Email contact only"}</span>
             </div>
             {item.email && (
               <div
-                className="text-label text-muted flex items-center"
-                style={{ gap: "0.3rem", marginTop: "0.1rem" }}
+                className={"admin-static-b08c1c09e3 text-label text-muted flex items-center"}
+
               >
-                <Mail size={12} style={{ flexShrink: 0 }} />
+                <Mail size={12} className="admin-static-867764b6d2" />
                 <span className="overflow-hidden text-ellipsis whitespace-nowrap">
                   {item.email}
                 </span>
@@ -233,10 +206,7 @@ export const VerificationCard: React.FC<CardProps> = ({
         </div>
 
         {/* Vehicle or Organization Specs */}
-        <div
-          className="bg-card-elevated rounded-sm mb-3 flex flex-col text-sm"
-          style={{ padding: "0.625rem 0.75rem", gap: "0.375rem" }}
-        >
+        <div className="verification-facts bg-card-elevated rounded-sm mb-3 flex flex-col text-sm">
           {isBank ? (
             <>
               <div className="flex justify-between gap-2">
@@ -401,8 +371,8 @@ export const VerificationCard: React.FC<CardProps> = ({
         {/* Live Location Tag */}
         {item.location && (
           <div
-            className="flex items-center text-xs text-muted mb-3 whitespace-nowrap overflow-hidden text-ellipsis"
-            style={{ gap: "0.375rem" }}
+            className={"admin-static-0116488321 flex items-center text-xs text-muted mb-3 whitespace-nowrap overflow-hidden text-ellipsis"}
+
           >
             <MapPin size={12} />
             <span className="overflow-hidden text-ellipsis">
@@ -414,8 +384,7 @@ export const VerificationCard: React.FC<CardProps> = ({
         {/* Rejection notice if present */}
         {isRejected && item.rejectionReason && (
           <div
-            className="bg-danger-subtle rounded-xs p-2 text-xs text-danger mb-3"
-            style={{ border: "1px solid var(--color-danger-border)" }}
+            className="verification-rejection-notice bg-danger-subtle rounded-xs p-2 text-xs text-danger mb-3"
           >
             <strong>Decline Reason:</strong> {item.rejectionReason}
           </div>
@@ -453,12 +422,7 @@ export const VerificationCard: React.FC<CardProps> = ({
               e.stopPropagation();
               onSelect(item);
             }}
-            className="flex-1 p-2 bg-surface-elevated text-primary text-sm font-semibold cursor-pointer"
-            style={{
-              borderRadius: "6px",
-              border: "1px solid var(--border-light)",
-              transition: "background 0.15s ease",
-            }}
+            className="verification-action-button verification-action-button--inspect flex-1 p-2 bg-surface-elevated text-primary text-sm font-semibold cursor-pointer"
           >
             Inspect Details →
           </button>
@@ -471,13 +435,7 @@ export const VerificationCard: React.FC<CardProps> = ({
                   onApproveQuick(item);
                 }}
                 title="Quick Approve"
-                className="py-2 px-3 text-sm font-bold cursor-pointer"
-                style={{
-                  borderRadius: "6px",
-                  background: "rgba(16, 185, 129, 0.15)",
-                  border: "1px solid rgba(16, 185, 129, 0.3)",
-                  color: "#10b981",
-                }}
+                className="verification-action-button verification-action-button--approve py-2 px-3 text-sm font-bold cursor-pointer"
               >
                 Approve
               </button>
@@ -488,13 +446,7 @@ export const VerificationCard: React.FC<CardProps> = ({
                   onDeclineQuick(item);
                 }}
                 title="Decline with Reason"
-                className="py-2 px-3 text-sm font-bold cursor-pointer"
-                style={{
-                  borderRadius: "6px",
-                  background: "rgba(244, 63, 94, 0.15)",
-                  border: "1px solid rgba(244, 63, 94, 0.3)",
-                  color: "#f43f5e",
-                }}
+                className="verification-action-button verification-action-button--decline py-2 px-3 text-sm font-bold cursor-pointer"
               >
                 Decline
               </button>
@@ -502,6 +454,6 @@ export const VerificationCard: React.FC<CardProps> = ({
           )}
         </div>
       </div>
-    </div>
+    </Card>
   );
 };

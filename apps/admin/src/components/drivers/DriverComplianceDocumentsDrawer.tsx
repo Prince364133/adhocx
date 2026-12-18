@@ -361,14 +361,8 @@ export const DriverComplianceDocumentsDrawer: React.FC<
     if (state === "Verified") {
       return (
         <span
-          className="inline-flex items-center font-bold text-caption rounded-full"
-          style={{
-            gap: "0.2rem",
-            padding: "0.15rem 0.5rem",
-            background: "var(--color-success-bg, #ecfdf5)",
-            color: "var(--color-success, #059669)",
-            border: "1px solid var(--color-success-border, #a7f3d0)",
-          }}
+          className={"admin-static-6e2ac16746 inline-flex items-center font-bold text-caption rounded-full"}
+
         >
           <Check size={11} /> Verified
         </span>
@@ -377,14 +371,8 @@ export const DriverComplianceDocumentsDrawer: React.FC<
     if (state === "Rejected") {
       return (
         <span
-          className="inline-flex items-center font-bold text-caption rounded-full"
-          style={{
-            gap: "0.2rem",
-            padding: "0.15rem 0.5rem",
-            background: "var(--color-danger-bg, #fef2f2)",
-            color: "var(--color-danger, #dc2626)",
-            border: "1px solid var(--color-danger-border, #fecaca)",
-          }}
+          className={"admin-static-210aafb049 inline-flex items-center font-bold text-caption rounded-full"}
+
         >
           <XCircle size={11} /> Rejected
         </span>
@@ -392,31 +380,13 @@ export const DriverComplianceDocumentsDrawer: React.FC<
     }
     return (
       <span
-        className="inline-flex items-center font-bold text-caption rounded-full"
-        style={{
-          gap: "0.2rem",
-          padding: "0.15rem 0.5rem",
-          background: "var(--color-warning-bg, #fffbeb)",
-          color: "var(--color-warning, #d97706)",
-          border: "1px solid var(--color-warning-border, #fde68a)",
-        }}
+        className={"admin-static-d489e90779 inline-flex items-center font-bold text-caption rounded-full"}
+
       >
         <Clock size={11} /> Pending
       </span>
     );
   };
-
-  const arrowBtnStyle = (enabled: boolean): React.CSSProperties => ({
-    width: "36px",
-    height: "36px",
-    background: enabled ? "var(--bg-surface)" : "var(--bg-surface-elevated)",
-    borderColor: enabled ? "var(--brand-primary, #2563eb)" : "var(--border)",
-    color: enabled ? "var(--text-brand, #2563eb)" : "var(--text-muted)",
-    cursor: enabled ? "pointer" : "not-allowed",
-    opacity: enabled ? 1 : 0.4,
-    boxShadow: enabled ? "0 2px 6px rgba(37, 99, 235, 0.12)" : "none",
-    transition: "all 0.15s ease",
-  });
 
   return (
     <Drawer
@@ -460,56 +430,36 @@ export const DriverComplianceDocumentsDrawer: React.FC<
                   key={tab.id}
                   type="button"
                   onClick={() => setSlotFilter(tab.id)}
-                  style={{
-                    padding: "0.32rem 0.75rem",
-                    borderRadius: "8px",
-                    fontSize: "0.75rem",
-                    fontWeight: 600,
-                    cursor: "pointer",
-                    transition: "all 0.15s ease",
-                    background: isActive ? "#eff6ff" : "var(--bg-surface, #ffffff)",
-                    color: isActive ? "#1d4ed8" : "var(--text-secondary, #475569)",
-                    border: isActive
+                  className="admin-static-63bd23b7f1" style={{background: isActive ? "#eff6ff" : "var(--bg-surface, #ffffff)", color: isActive ? "#1d4ed8" : "var(--text-secondary, #475569)", border: isActive
                       ? "1px solid #93c5fd"
-                      : "1px solid var(--border, #e2e8f0)",
-                    boxShadow: isActive
+                      : "1px solid var(--border, #e2e8f0)", boxShadow: isActive
                       ? "0 1px 2px rgba(37, 99, 235, 0.08)"
-                      : "none",
-                  }}
+                      : "none"}}
                 >
                   {tab.label}
                 </button>
               );
             })}
           </div>
-          <span className="text-muted" style={{ fontSize: "0.75rem" }}>
+          <span className={"admin-static-34c7a996e4 text-muted"} >
             Use Left/Right arrows to navigate uploaded documents
           </span>
         </div>
 
         {/* 1. HORIZONTAL DOCUMENT CAROUSEL WITH LEFT / RIGHT ARROWS */}
-        <div style={{ display: "flex", alignItems: "center", gap: "0.65rem" }}>
+        <div className="admin-static-1868a269f6">
           <button
             type="button"
             onClick={() => scrollCarousel("left")}
             aria-label="Scroll documents left"
-            className="flex items-center justify-center rounded-full border flex-shrink-0"
-            style={arrowBtnStyle(true)}
+            className="document-carousel-arrow flex items-center justify-center rounded-full border flex-shrink-0"
           >
             <ChevronLeft size={18} />
           </button>
 
           <div
             ref={carouselRef}
-            style={{
-              display: "flex",
-              alignItems: "stretch",
-              gap: "0.75rem",
-              overflowX: "auto",
-              flex: 1,
-              padding: "0.25rem 0.15rem 0.4rem",
-              scrollSnapType: "x proximity",
-            }}
+            className="admin-static-1e7cc87e13"
           >
             {slots
               .filter((s) => {
@@ -534,85 +484,33 @@ export const DriverComplianceDocumentsDrawer: React.FC<
                         setSelectedSlotKey(slot.key);
                       }
                     }}
-                    style={{
-                      width: "240px",
-                      minHeight: "102px",
-                      padding: "0.85rem 0.95rem",
-                      borderRadius: "12px",
-                      textAlign: "left",
-                      flexShrink: 0,
-                      display: "flex",
-                      flexDirection: "column",
-                      justifyContent: "space-between",
-                      background: isSelected ? "#f8fafc" : "#f8fafc",
-                      border: isSelected
+                    className="admin-static-b81ad80feb" style={{background: isSelected ? "#f8fafc" : "#f8fafc", border: isSelected
                         ? "1.5px solid #2563eb"
-                        : "1.5px dashed #cbd5e1",
-                      boxShadow: isSelected
+                        : "1.5px dashed #cbd5e1", boxShadow: isSelected
                         ? "0 0 0 2px rgba(37, 99, 235, 0.12)"
-                        : "none",
-                      cursor: "pointer",
-                      scrollSnapAlign: "start",
-                      transition: "all 0.15s ease",
-                    }}
+                        : "none"}}
                   >
                     <div
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "space-between",
-                        gap: "0.5rem",
-                        width: "100%",
-                      }}
+                      className="admin-static-260120b36b"
                     >
                       <span
-                        className="text-muted"
-                        style={{
-                          fontSize: "0.6875rem",
-                          fontWeight: 700,
-                          textTransform: "uppercase",
-                          letterSpacing: "0.04em",
-                          whiteSpace: "nowrap",
-                          overflow: "hidden",
-                          textOverflow: "ellipsis",
-                        }}
+                        className={"admin-static-d526b31f4b text-muted"}
+
                       >
                         {formatDocumentTypeLabel(slot.documentType)}
                       </span>
                       <span
-                        style={{
-                          padding: "0.18rem 0.5rem",
-                          borderRadius: "9999px",
-                          fontSize: "0.68rem",
-                          fontWeight: 600,
-                          lineHeight: 1.2,
-                          whiteSpace: "nowrap",
-                          flexShrink: 0,
-                          background: "#f1f5f9",
-                          border: "1px solid #cbd5e1",
-                          color: "#475569",
-                        }}
+                        className="admin-static-56e296ab8a"
                       >
                         Not Uploaded
                       </span>
                     </div>
                     <div
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "space-between",
-                        gap: "0.5rem",
-                        marginTop: "0.5rem",
-                      }}
+                      className="admin-static-69aa764a62"
                     >
                       <div
-                        className="text-secondary font-semibold"
-                        style={{
-                          fontSize: "0.8125rem",
-                          whiteSpace: "nowrap",
-                          overflow: "hidden",
-                          textOverflow: "ellipsis",
-                        }}
+                        className={"admin-static-8d663a1b76 text-secondary font-semibold"}
+
                         title={slot.title}
                       >
                         {slot.title}
@@ -624,12 +522,8 @@ export const DriverComplianceDocumentsDrawer: React.FC<
                           setSelectedSlotKey(slot.key);
                           handleJumpToUploader(slot.documentType);
                         }}
-                        className="hover:underline bg-transparent border-0 p-0 cursor-pointer flex-shrink-0"
-                        style={{
-                          fontSize: "0.75rem",
-                          fontWeight: 600,
-                          color: "#2563eb",
-                        }}
+                        className={"admin-static-79f4b3c874 hover:underline bg-transparent border-0 p-0 cursor-pointer flex-shrink-0"}
+
                       >
                         Upload
                       </button>
@@ -656,95 +550,44 @@ export const DriverComplianceDocumentsDrawer: React.FC<
                       setSelectedSlotKey(slot.key);
                     }
                   }}
-                  style={{
-                    width: "240px",
-                    minHeight: "102px",
-                    padding: "0.85rem 0.95rem",
-                    borderRadius: "12px",
-                    textAlign: "left",
-                    flexShrink: 0,
-                    display: "flex",
-                    flexDirection: "column",
-                    justifyContent: "space-between",
-                    background: isSelected ? "#eff6ff" : "var(--bg-surface, #ffffff)",
-                    border: isSelected
+                  className="admin-static-b81ad80feb" style={{background: isSelected ? "#eff6ff" : "var(--bg-surface, #ffffff)", border: isSelected
                       ? "1.5px solid #2563eb"
-                      : "1px solid var(--border, #e2e8f0)",
-                    boxShadow: isSelected
+                      : "1px solid var(--border, #e2e8f0)", boxShadow: isSelected
                       ? "0 0 0 2px rgba(37, 99, 235, 0.12)"
-                      : "var(--shadow-xs)",
-                    cursor: "pointer",
-                    scrollSnapAlign: "start",
-                    transition: "all 0.15s ease",
-                  }}
+                      : "var(--shadow-xs)"}}
                 >
                   <div
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                      gap: "0.5rem",
-                      width: "100%",
-                    }}
+                    className="admin-static-260120b36b"
                   >
                     <span
-                      className="text-muted"
-                      style={{
-                        fontSize: "0.6875rem",
-                        fontWeight: 700,
-                        textTransform: "uppercase",
-                        letterSpacing: "0.04em",
-                        whiteSpace: "nowrap",
-                        overflow: "hidden",
-                        textOverflow: "ellipsis",
-                      }}
+                      className={"admin-static-d526b31f4b text-muted"}
+
                     >
                       {formatDocumentTypeLabel(slot.documentType)}
                     </span>
                     {renderStatusPill(verificationState)}
                   </div>
-                  <div style={{ marginTop: "0.4rem" }}>
+                  <div className="admin-static-d21775d3d5">
                     <div
-                      className="font-bold text-primary"
-                      style={{
-                        fontSize: "0.84rem",
-                        whiteSpace: "nowrap",
-                        overflow: "hidden",
-                        textOverflow: "ellipsis",
-                      }}
+                      className={"admin-static-06956256c2 font-bold text-primary"}
+
                       title={slot.title}
                     >
                       {slot.title}
                     </div>
                     <div
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "space-between",
-                        gap: "0.5rem",
-                        marginTop: "0.35rem",
-                      }}
+                      className="admin-static-2e5dc4ad2a"
                     >
                       <span
-                        className="text-muted tabular-nums"
-                        style={{
-                          fontSize: "0.72rem",
-                          whiteSpace: "nowrap",
-                          overflow: "hidden",
-                          textOverflow: "ellipsis",
-                        }}
+                        className={"admin-static-108e2d0a06 text-muted tabular-nums"}
+
                       >
                         {uploadDate
                           ? new Date(uploadDate).toLocaleDateString("en-IN")
                           : "On File"}
                       </span>
                       <div
-                        style={{
-                          display: "flex",
-                          alignItems: "center",
-                          gap: "0.6rem",
-                          flexShrink: 0,
-                        }}
+                        className="admin-static-0da9eaf03c"
                       >
                         <button
                           type="button"
@@ -752,12 +595,8 @@ export const DriverComplianceDocumentsDrawer: React.FC<
                             e.stopPropagation();
                             setSelectedSlotKey(slot.key);
                           }}
-                          className="hover:underline bg-transparent border-0 p-0 cursor-pointer"
-                          style={{
-                            fontSize: "0.75rem",
-                            fontWeight: 600,
-                            color: "#2563eb",
-                          }}
+                          className={"admin-static-79f4b3c874 hover:underline bg-transparent border-0 p-0 cursor-pointer"}
+
                         >
                           View
                         </button>
@@ -768,11 +607,8 @@ export const DriverComplianceDocumentsDrawer: React.FC<
                             setSelectedSlotKey(slot.key);
                             handleJumpToUploader(slot.documentType);
                           }}
-                          className="text-secondary hover:text-primary hover:underline bg-transparent border-0 p-0 cursor-pointer"
-                          style={{
-                            fontSize: "0.75rem",
-                            fontWeight: 600,
-                          }}
+                          className={"admin-static-05b1d565b8 text-secondary hover:text-primary hover:underline bg-transparent border-0 p-0 cursor-pointer"}
+
                         >
                           Edit
                         </button>
@@ -788,8 +624,7 @@ export const DriverComplianceDocumentsDrawer: React.FC<
             type="button"
             onClick={() => scrollCarousel("right")}
             aria-label="Scroll documents right"
-            className="flex items-center justify-center rounded-full border flex-shrink-0"
-            style={arrowBtnStyle(true)}
+            className="document-carousel-arrow flex items-center justify-center rounded-full border flex-shrink-0"
           >
             <ChevronRight size={18} />
           </button>
@@ -804,11 +639,8 @@ export const DriverComplianceDocumentsDrawer: React.FC<
                 <div className="flex items-center gap-2 flex-wrap">
                   {activeSlot && (
                     <span
-                      className="text-xs font-bold uppercase text-brand bg-brand-subtle rounded-full"
-                      style={{
-                        padding: "0.15rem 0.55rem",
-                        letterSpacing: "0.04em",
-                      }}
+                      className={"admin-static-aac2940fc7 text-xs font-bold uppercase text-brand bg-brand-subtle rounded-full"}
+
                     >
                       {formatDocumentTypeLabel(activeSlot.documentType)}
                     </span>
@@ -847,8 +679,8 @@ export const DriverComplianceDocumentsDrawer: React.FC<
                       <ZoomOut size={14} />
                     </Button>
                     <span
-                      className="text-xs font-semibold text-secondary text-center"
-                      style={{ minWidth: "40px" }}
+                      className={"admin-static-51cd7ec4c0 text-xs font-semibold text-secondary text-center"}
+
                     >
                       {Math.round(zoom * 100)}%
                     </span>
@@ -914,19 +746,14 @@ export const DriverComplianceDocumentsDrawer: React.FC<
                   ? "Previous uploaded document"
                   : "First uploaded document"
               }
-              className="flex items-center justify-center rounded-full border flex-shrink-0"
-              style={arrowBtnStyle(hasPrevUploaded)}
+              className="document-carousel-arrow flex items-center justify-center rounded-full border flex-shrink-0"
             >
               <ChevronLeft size={20} />
             </button>
 
             <div
-              className="flex-1 bg-surface-elevated border rounded-lg flex items-center justify-center overflow-auto"
-              style={{
-                minHeight: "360px",
-                maxHeight: "56vh",
-                padding: "1rem",
-              }}
+              className={"admin-static-3ed5bd5d43 flex-1 bg-surface-elevated border rounded-lg flex items-center justify-center overflow-auto"}
+
             >
               {!activeUploaded ? (
                 <div className="flex flex-col items-center justify-center text-center gap-3 p-6">
@@ -955,8 +782,8 @@ export const DriverComplianceDocumentsDrawer: React.FC<
                   <iframe
                     src={activeUploaded.resolvedUrl}
                     title={activeUploaded.displayTitle}
-                    className="w-full border rounded-lg bg-surface"
-                    style={{ height: "48vh", minHeight: "320px" }}
+                    className={"admin-static-9c908fc976 w-full border rounded-lg bg-surface"}
+
                   />
                   <a
                     href={activeUploaded.resolvedUrl}
@@ -984,22 +811,14 @@ export const DriverComplianceDocumentsDrawer: React.FC<
                 </div>
               ) : (
                 <div
-                  className="flex items-center justify-center"
-                  style={{
-                    transform: `scale(${zoom}) rotate(${rotation}deg)`,
-                    transition: "transform 0.2s ease",
-                  }}
+                  className={"admin-static-bf0d26e7e0 flex items-center justify-center"}
+                  style={{transform: `scale(${zoom}) rotate(${rotation}deg)`}}
                 >
                   <img
                     src={activeUploaded.resolvedUrl}
                     alt={activeUploaded.displayTitle}
                     onError={() => setViewerImageError(true)}
-                    style={{
-                      maxWidth: "100%",
-                      maxHeight: "50vh",
-                      objectFit: "contain",
-                      borderRadius: "8px",
-                    }}
+                    className="admin-static-b35e800a61"
                   />
                 </div>
               )}
@@ -1015,8 +834,7 @@ export const DriverComplianceDocumentsDrawer: React.FC<
                   ? "Next uploaded document"
                   : "Last uploaded document"
               }
-              className="flex items-center justify-center rounded-full border flex-shrink-0"
-              style={arrowBtnStyle(hasNextUploaded)}
+              className="document-carousel-arrow flex items-center justify-center rounded-full border flex-shrink-0"
             >
               <ChevronRight size={20} />
             </button>

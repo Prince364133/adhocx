@@ -427,19 +427,9 @@ export default function AdminSosCommandCenterPage() {
       {newAlertFlash && (
         <div
           role="alert"
-          style={{
-            backgroundColor: "var(--color-danger-bg)",
-            border: "1.5px solid var(--color-danger)",
-            borderRadius: "var(--radius-md, 8px)",
-            padding: "12px 18px",
-            marginBottom: "20px",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            animation: "pulse 1.8s infinite",
-          }}
+          className="admin-static-513fd47ebc"
         >
-          <div style={{ display: "flex", alignItems: "center", gap: "10px", color: "var(--color-danger)", fontWeight: 700, fontSize: "14px" }}>
+          <div className="admin-static-992786c1c3">
             <AlertOctagon size={20} />
             <span>{newAlertFlash}</span>
           </div>
@@ -458,7 +448,7 @@ export default function AdminSosCommandCenterPage() {
 
       {/* Global Feedback Banner */}
       {feedback && (
-        <div style={{ marginBottom: "20px" }}>
+        <div className="admin-static-61c50d5f92">
           <FeedbackBanner
             type={feedback.type}
             message={feedback.message}
@@ -472,31 +462,14 @@ export default function AdminSosCommandCenterPage() {
         title="SOS Emergency Command Centre"
         subtitle="Live 24×7 P0 crisis response, passenger distress telemetry, and incident audit log synchronized with Operations Panel."
         actions={
-          <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
+          <div className="admin-static-e9a2d77ed1">
             {/* Live Sync Status Pill */}
             <div
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: "6px",
-                padding: "6px 12px",
-                borderRadius: "9999px",
-                backgroundColor: sseConnected ? "var(--color-success-bg)" : "var(--brand-primary-subtle)",
-                border: `1px solid ${sseConnected ? "var(--color-success-border)" : "var(--brand-primary-border)"}`,
-                fontSize: "12px",
-                fontWeight: 600,
-                color: sseConnected ? "var(--color-success)" : "var(--text-brand)",
-              }}
+              className="admin-static-4a0f55fe09" style={{backgroundColor: sseConnected ? "var(--color-success-bg)" : "var(--brand-primary-subtle)", border: `1px solid ${sseConnected ? "var(--color-success-border)" : "var(--brand-primary-border)"}`, color: sseConnected ? "var(--color-success)" : "var(--text-brand)"}}
               title={`Last synced: ${lastSyncedAt.toLocaleTimeString()}`}
             >
               <span
-                style={{
-                  width: "8px",
-                  height: "8px",
-                  borderRadius: "50%",
-                  backgroundColor: sseConnected ? "var(--color-success)" : "var(--text-brand)",
-                  boxShadow: "none",
-                }}
+                className="admin-static-ad3442cbf5" style={{backgroundColor: sseConnected ? "var(--color-success)" : "var(--text-brand)"}}
               />
               <span>{sseConnected ? "Live SSE Synced" : "Auto-Polling (5s)"}</span>
             </div>
@@ -531,7 +504,7 @@ export default function AdminSosCommandCenterPage() {
       />
 
       {/* KPI Cards Strip */}
-      <div style={{ marginTop: "20px", marginBottom: "24px" }}>
+      <div className="admin-static-65919919e5">
         <KpiStrip
           items={[
             {
@@ -564,7 +537,7 @@ export default function AdminSosCommandCenterPage() {
       </div>
 
       {/* Segmented Filter Tabs & Search Bar */}
-      <div style={{ display: "flex", flexDirection: "column", gap: "16px", marginBottom: "20px" }}>
+      <div className="admin-static-f6e38c4474">
         <div className="flex items-center justify-between flex-wrap gap-3">
           <SegmentedTabs
             tabs={[
@@ -646,7 +619,7 @@ export default function AdminSosCommandCenterPage() {
           }
         />
       ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+        <div className="admin-static-8b0ebad996">
           {filteredAlerts.map((alert) => {
             const isUrgent = isCriticalUrgent(alert.status);
             const isActive = isActiveStatus(alert.status);
@@ -672,31 +645,13 @@ export default function AdminSosCommandCenterPage() {
             return (
               <div
                 key={alert.id}
-                style={{
-                  backgroundColor: isUrgent ? "rgba(220, 38, 38, 0.04)" : "var(--bg-surface, #FFFFFF)",
-                  border: isUrgent ? "1.5px solid var(--color-danger, #DC2626)" : "1px solid var(--border-subtle, #E5E7EB)",
-                  borderRadius: "var(--radius-lg, 12px)",
-                  padding: "20px",
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: "16px",
-                  boxShadow: isUrgent ? "0 4px 16px rgba(220, 38, 38, 0.12)" : "var(--shadow-card)",
-                  transition: "all 0.2s ease",
-                }}
+                className="admin-static-aed5edd1c4" style={{backgroundColor: isUrgent ? "rgba(220, 38, 38, 0.04)" : "var(--bg-surface, #FFFFFF)", border: isUrgent ? "1.5px solid var(--color-danger, #DC2626)" : "1px solid var(--border-subtle, #E5E7EB)", boxShadow: isUrgent ? "0 4px 16px rgba(220, 38, 38, 0.12)" : "var(--shadow-card)"}}
               >
                 {/* Header Row */}
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "10px" }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
+                <div className="admin-static-5e92a26fd0">
+                  <div className="admin-static-e9a2d77ed1">
                     <span
-                      style={{
-                        fontSize: "11px",
-                        fontWeight: 800,
-                        backgroundColor: isUrgent ? "var(--color-danger, #DC2626)" : "var(--color-primary, #5728b2)",
-                        color: "var(--text-inverse, #FFFFFF)",
-                        padding: "3px 10px",
-                        borderRadius: "9999px",
-                        letterSpacing: "0.04em",
-                      }}
+                      className="admin-static-cc163452a7" style={{backgroundColor: isUrgent ? "var(--color-danger, #DC2626)" : "var(--color-primary, #5728b2)"}}
                     >
                       P0 EMERGENCY
                     </span>
@@ -704,61 +659,39 @@ export default function AdminSosCommandCenterPage() {
                     <button
                       type="button"
                       onClick={() => copyToClipboard(alert.id, "Incident ID")}
-                      style={{
-                        background: "none",
-                        border: "none",
-                        cursor: "pointer",
-                        display: "inline-flex",
-                        alignItems: "center",
-                        gap: "4px",
-                        fontFamily: "monospace",
-                        fontWeight: 700,
-                        fontSize: "13px",
-                        color: "var(--text-primary)",
-                      }}
+                      className="admin-static-4540cfaada"
                       title="Click to copy ID"
                     >
                       <span>INC-{alert.id.slice(0, 8).toUpperCase()}</span>
-                      <Copy size={13} style={{ color: "var(--text-muted)" }} />
+                      <Copy size={13} className="admin-static-500708668c" />
                     </button>
 
                     <span
-                      style={{
-                        fontSize: "12px",
-                        fontWeight: 600,
-                        color: "var(--text-secondary)",
-                      }}
+                      className="admin-static-cbab017b6f"
                     >
                       Triggered by:{" "}
-                      <strong style={{ color: "var(--text-primary)" }}>
+                      <strong className="admin-static-1552366efe">
                         {alert.triggeredByRole || "PASSENGER"}
                       </strong>
                     </span>
 
                     {tenant?.name && (
-                      <span style={{ fontSize: "12px", color: "var(--text-muted)" }}>
-                        · Client: <strong style={{ color: "var(--text-primary)" }}>{tenant.name}</strong>
+                      <span className="admin-static-1f87c943ee">
+                        · Client: <strong className="admin-static-1552366efe">{tenant.name}</strong>
                       </span>
                     )}
 
                     {alert.escalationLevel > 0 && (
                       <span
-                        style={{
-                          fontSize: "11px",
-                          fontWeight: 700,
-                          backgroundColor: "rgba(234, 88, 12, 0.12)",
-                          color: "var(--color-warning)",
-                          padding: "2px 8px",
-                          borderRadius: "4px",
-                        }}
+                        className="admin-static-f31b4a89f2"
                       >
                         Escalation Lvl {alert.escalationLevel}
                       </span>
                     )}
                   </div>
 
-                  <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-                    <span style={{ fontSize: "12px", color: "var(--text-muted)", display: "flex", alignItems: "center", gap: "4px" }}>
+                  <div className="admin-static-03b0f4e055">
+                    <span className="admin-static-3c6f01caf6">
                       <Clock size={13} />
                       {new Date(alert.createdAt).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata" })} ({formatRelativeTime(alert.createdAt)})
                     </span>
@@ -768,29 +701,21 @@ export default function AdminSosCommandCenterPage() {
 
                 {/* Telemetry & Route Grid */}
                 <div
-                  style={{
-                    display: "grid",
-                    gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-                    gap: "14px",
-                    backgroundColor: "var(--bg-card-nested, rgba(0, 0, 0, 0.02))",
-                    padding: "14px 18px",
-                    borderRadius: "var(--radius-md, 8px)",
-                    border: "1px solid var(--border-subtle, #E5E7EB)",
-                  }}
+                  className="admin-static-16ef47dc7f"
                 >
                   {/* Reporting Party */}
                   <div>
-                    <div style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", letterSpacing: "0.04em" }}>
+                    <div className="admin-static-6541999dbe">
                       REPORTING COMMUTER
                     </div>
-                    <div style={{ fontWeight: 700, color: "var(--text-primary)", fontSize: "14px", marginTop: "3px" }}>
+                    <div className="admin-static-9bea861a9a">
                       {alert.triggeredByRole === "DRIVER" ? "Driver Partner" : "Corporate Employee"}
                     </div>
-                    <div style={{ fontSize: "12px", color: "var(--color-primary, #5728b2)", marginTop: "2px", display: "flex", alignItems: "center", gap: "4px" }}>
+                    <div className="admin-static-1f442a8c65">
                       <User size={12} />
                       <span>ID: {alert.triggeredById.slice(0, 8)}...</span>
                       {alert.batteryPct !== null && alert.batteryPct !== undefined && (
-                        <span style={{ marginLeft: "8px", display: "inline-flex", alignItems: "center", gap: "2px", color: alert.batteryPct < 20 ? "var(--color-danger)" : "var(--text-secondary)" }}>
+                        <span className="admin-static-bffbec3fde" style={{color: alert.batteryPct < 20 ? "var(--color-danger)" : "var(--text-secondary)"}}>
                           <Battery size={13} />
                           {alert.batteryPct}%
                         </span>
@@ -800,17 +725,17 @@ export default function AdminSosCommandCenterPage() {
 
                   {/* Driver & Cab Details */}
                   <div>
-                    <div style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", letterSpacing: "0.04em" }}>
+                    <div className="admin-static-6541999dbe">
                       ASSIGNED DRIVER &amp; CAB
                     </div>
-                    <div style={{ fontWeight: 700, color: "var(--text-primary)", fontSize: "14px", marginTop: "3px" }}>
+                    <div className="admin-static-9bea861a9a">
                       {driver?.fullName || "Assigned Driver"}
                     </div>
-                    <div style={{ fontSize: "12px", color: "var(--text-secondary)", marginTop: "2px", display: "flex", alignItems: "center", gap: "6px" }}>
+                    <div className="admin-static-4d6277715d">
                       {driver?.phone ? (
                         <a
                           href={`tel:${driver.phone}`}
-                          style={{ color: "var(--color-primary, #5728b2)", textDecoration: "none", fontWeight: 600, display: "inline-flex", alignItems: "center", gap: "3px" }}
+                          className="admin-static-19eb4557c4"
                         >
                           <Phone size={12} />
                           {driver.phone}
@@ -819,7 +744,7 @@ export default function AdminSosCommandCenterPage() {
                         <span>No phone</span>
                       )}
                       <span>·</span>
-                      <span style={{ fontFamily: "monospace", fontWeight: 700, color: "var(--text-primary)" }}>
+                      <span className="admin-static-11031c30f1">
                         {vehicle?.registrationNumber || "CAB VEHICLE"}
                       </span>
                     </div>
@@ -827,41 +752,33 @@ export default function AdminSosCommandCenterPage() {
 
                   {/* Route & Shift Details */}
                   <div>
-                    <div style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", letterSpacing: "0.04em" }}>
+                    <div className="admin-static-6541999dbe">
                       ROUTE &amp; SHIFT
                     </div>
-                    <div style={{ fontWeight: 600, color: "var(--text-primary)", fontSize: "13px", marginTop: "3px" }}>
+                    <div className="admin-static-cc21dddf1a">
                       {tenant?.name || "Corporate Fleet"}
                       {office?.name ? ` · ${office.name}` : ""}
                     </div>
-                    <div style={{ fontSize: "12px", color: "var(--text-secondary)", marginTop: "2px" }}>
-                      Route: <span style={{ fontFamily: "monospace" }}>{alert.routeId.slice(0, 8)}</span>
+                    <div className="admin-static-04bbaf154f">
+                      Route: <span className="admin-static-7b8c3df564">{alert.routeId.slice(0, 8)}</span>
                       {alert.route?.direction ? ` · ${alert.route.direction}` : ""}
                     </div>
                   </div>
 
                   {/* GPS & Location */}
                   <div>
-                    <div style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", letterSpacing: "0.04em" }}>
+                    <div className="admin-static-6541999dbe">
                       INCIDENT GPS LOCATION
                     </div>
-                    <div style={{ fontWeight: 600, color: "var(--text-primary)", fontSize: "13px", marginTop: "3px" }}>
+                    <div className="admin-static-cc21dddf1a">
                       {Number.isFinite(lat) && Number.isFinite(lng) ? `${lat.toFixed(5)}, ${lng.toFixed(5)}` : "Location acquired"}
                     </div>
-                    <div style={{ marginTop: "4px" }}>
+                    <div className="admin-static-eb2cdaa55e">
                       <a
                         href={mapsUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        style={{
-                          fontSize: "12px",
-                          color: "var(--color-primary, #5728b2)",
-                          textDecoration: "none",
-                          fontWeight: 600,
-                          display: "inline-flex",
-                          alignItems: "center",
-                          gap: "4px",
-                        }}
+                        className="admin-static-0b43042d08"
                       >
                         <MapPin size={12} />
                         View Live on Google Maps
@@ -874,34 +791,19 @@ export default function AdminSosCommandCenterPage() {
                 {/* Audit & Notes Display */}
                 {alert.resolutionNotes && (
                   <div
-                    style={{
-                      padding: "10px 14px",
-                      borderRadius: "6px",
-                      backgroundColor: "var(--bg-surface)",
-                      border: "1px solid var(--border-subtle)",
-                      fontSize: "13px",
-                      color: "var(--text-secondary)",
-                    }}
+                    className="admin-static-b8c74b7484"
                   >
-                    <strong style={{ color: "var(--text-primary)" }}>Investigation / Resolution Notes:</strong>{" "}
+                    <strong className="admin-static-1552366efe">Investigation / Resolution Notes:</strong>{" "}
                     {alert.resolutionNotes}
                   </div>
                 )}
 
                 {/* Action Row */}
                 <div
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    flexWrap: "wrap",
-                    gap: "10px",
-                    borderTop: "1px solid var(--border-subtle)",
-                    paddingTop: "12px",
-                  }}
+                  className="admin-static-9b744d9dcf"
                 >
                   {/* Left: Input for notes */}
-                  <div style={{ flex: 1, minWidth: "260px" }}>
+                  <div className="admin-static-e2619a3b63">
                     <input
                       type="text"
                       placeholder="Add dispatcher notes or resolution audit..."
@@ -909,22 +811,12 @@ export default function AdminSosCommandCenterPage() {
                       onChange={(e) =>
                         setActionNotes({ ...actionNotes, [alert.id]: e.target.value })
                       }
-                      style={{
-                        width: "100%",
-                        height: "36px",
-                        backgroundColor: "var(--bg-input, #FFFFFF)",
-                        border: "1px solid var(--border-subtle, #E5E7EB)",
-                        borderRadius: "var(--radius-md, 8px)",
-                        padding: "0 12px",
-                        fontSize: "13px",
-                        color: "var(--text-primary)",
-                        outline: "none",
-                      }}
+                      className="admin-static-42cc48c631"
                     />
                   </div>
 
                   {/* Right: Operational Action Buttons */}
-                  <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                  <div className="admin-static-250dad817d">
                     <Button
                       size="sm"
                       variant="outline"
@@ -937,11 +829,7 @@ export default function AdminSosCommandCenterPage() {
                     {canAcknowledge && (
                       <Button
                         size="sm"
-                        style={{
-                          backgroundColor: "var(--color-info)",
-                          color: "var(--text-inverse, #FFFFFF)",
-                          border: "none",
-                        }}
+                        className="admin-static-f03de06e05"
                         isLoading={actionLoadingId === alert.id}
                         onClick={() => void handleAcknowledge(alert.id)}
                       >
@@ -952,11 +840,7 @@ export default function AdminSosCommandCenterPage() {
                     {canInvestigate && (
                       <Button
                         size="sm"
-                        style={{
-                          backgroundColor: "var(--color-warning)",
-                          color: "var(--text-inverse, #FFFFFF)",
-                          border: "none",
-                        }}
+                        className="admin-static-d688046ea9"
                         isLoading={actionLoadingId === alert.id}
                         onClick={() => void handleInvestigate(alert.id)}
                       >
@@ -967,11 +851,7 @@ export default function AdminSosCommandCenterPage() {
                     {canEscalate && (
                       <Button
                         size="sm"
-                        style={{
-                          backgroundColor: "var(--color-danger)",
-                          color: "var(--text-inverse, #FFFFFF)",
-                          border: "none",
-                        }}
+                        className="admin-static-158e6264b3"
                         isLoading={actionLoadingId === alert.id}
                         onClick={() => void handleEscalate(alert.id)}
                       >
@@ -982,11 +862,7 @@ export default function AdminSosCommandCenterPage() {
                     {canResolve && (
                       <Button
                         size="sm"
-                        style={{
-                          backgroundColor: "var(--color-success)",
-                          color: "var(--text-inverse, #FFFFFF)",
-                          border: "none",
-                        }}
+                        className="admin-static-3447c55078"
                         isLoading={actionLoadingId === alert.id}
                         onClick={() => void handleResolve(alert.id, "RESOLVED")}
                       >
@@ -1010,28 +886,20 @@ export default function AdminSosCommandCenterPage() {
         width="620px"
       >
         {selectedAlert && (
-          <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
+          <div className="admin-static-cb29959e19">
             {/* Status & Severity Header */}
             <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                padding: "16px",
-                backgroundColor: "var(--bg-surface)",
-                borderRadius: "var(--radius-md, 8px)",
-                border: "1px solid var(--border-subtle)",
-              }}
+              className="admin-static-61c5e9e3b3"
             >
               <div>
-                <div style={{ fontSize: "12px", color: "var(--text-muted)" }}>INCIDENT STATUS</div>
-                <div style={{ marginTop: "4px" }}>
+                <div className="admin-static-1f87c943ee">INCIDENT STATUS</div>
+                <div className="admin-static-eb2cdaa55e">
                   <StatusBadge status={selectedAlert.status} size="md" showPulse={isCriticalUrgent(selectedAlert.status)} />
                 </div>
               </div>
-              <div style={{ textAlign: "right" }}>
-                <div style={{ fontSize: "12px", color: "var(--text-muted)" }}>SEVERITY LEVEL</div>
-                <div style={{ fontWeight: 800, color: "var(--color-danger, #DC2626)", fontSize: "15px", marginTop: "4px" }}>
+              <div className="admin-static-5f326564a5">
+                <div className="admin-static-1f87c943ee">SEVERITY LEVEL</div>
+                <div className="admin-static-2952428372">
                   CRITICAL_P0
                 </div>
               </div>
@@ -1039,16 +907,11 @@ export default function AdminSosCommandCenterPage() {
 
             {/* FSM Progression Timeline */}
             <div>
-              <h4 style={{ fontSize: "13px", fontWeight: 700, color: "var(--text-secondary)", marginBottom: "10px" }}>
+              <h4 className="admin-static-fadf192072">
                 5-Stage Crisis FSM Progression
               </h4>
               <div
-                style={{
-                  display: "grid",
-                  gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))",
-                  gap: "8px",
-                  fontSize: "12px",
-                }}
+                className="admin-static-d07c57f5f0"
               >
                 {[
                   { stage: "1. Triggered", done: true, time: selectedAlert.createdAt },
@@ -1059,18 +922,11 @@ export default function AdminSosCommandCenterPage() {
                 ].map((s, idx) => (
                   <div
                     key={idx}
-                    style={{
-                      padding: "10px",
-                      borderRadius: "6px",
-                      backgroundColor: s.done ? "rgba(22, 163, 74, 0.08)" : "var(--bg-surface)",
-                      border: `1px solid ${s.done ? "rgba(22, 163, 74, 0.3)" : "var(--border-subtle)"}`,
-                      color: s.done ? "var(--color-success)" : "var(--text-muted)",
-                      fontWeight: s.done ? 600 : 400,
-                    }}
+                    className="admin-static-294ca074d0" style={{backgroundColor: s.done ? "rgba(22, 163, 74, 0.08)" : "var(--bg-surface)", border: `1px solid ${s.done ? "rgba(22, 163, 74, 0.3)" : "var(--border-subtle)"}`, color: s.done ? "var(--color-success)" : "var(--text-muted)", fontWeight: s.done ? 600 : 400}}
                   >
                     <div>{s.done ? "✓ " : "○ "}{s.stage}</div>
                     {s.time && (
-                      <div style={{ fontSize: "11px", color: "var(--text-secondary)", marginTop: "2px" }}>
+                      <div className="admin-static-af418fe3f9">
                         {formatRelativeTime(s.time)}
                       </div>
                     )}
@@ -1081,69 +937,61 @@ export default function AdminSosCommandCenterPage() {
 
             {/* Complete Data Breakdown */}
             <div
-              style={{
-                display: "grid",
-                gridTemplateColumns: "1fr 1fr",
-                gap: "16px",
-                padding: "16px",
-                backgroundColor: "var(--bg-surface)",
-                borderRadius: "var(--radius-md, 8px)",
-                border: "1px solid var(--border-subtle)",
-              }}
+              className="admin-static-5ffd443991"
             >
               <div>
-                <div style={{ fontSize: "11px", color: "var(--text-muted)", fontWeight: 700 }}>INCIDENT UUID</div>
-                <div style={{ fontSize: "13px", fontFamily: "monospace", color: "var(--text-primary)", marginTop: "2px" }}>
+                <div className="admin-static-be5df34811">INCIDENT UUID</div>
+                <div className="admin-static-ab9d4d7d60">
                   {selectedAlert.id}
                 </div>
               </div>
 
               <div>
-                <div style={{ fontSize: "11px", color: "var(--text-muted)", fontWeight: 700 }}>CORPORATE ROUTE UUID</div>
-                <div style={{ fontSize: "13px", fontFamily: "monospace", color: "var(--text-primary)", marginTop: "2px" }}>
+                <div className="admin-static-be5df34811">CORPORATE ROUTE UUID</div>
+                <div className="admin-static-ab9d4d7d60">
                   {selectedAlert.routeId}
                 </div>
               </div>
 
               <div>
-                <div style={{ fontSize: "11px", color: "var(--text-muted)", fontWeight: 700 }}>CLIENT TENANT</div>
-                <div style={{ fontSize: "13px", color: "var(--text-primary)", fontWeight: 600, marginTop: "2px" }}>
+                <div className="admin-static-be5df34811">CLIENT TENANT</div>
+                <div className="admin-static-5a8c9582eb">
                   {selectedAlert.route?.tenant?.name || "Corporate Enterprise"} ({selectedAlert.route?.tenant?.code || "N/A"})
                 </div>
               </div>
 
               <div>
-                <div style={{ fontSize: "11px", color: "var(--text-muted)", fontWeight: 700 }}>DESTINATION OFFICE</div>
-                <div style={{ fontSize: "13px", color: "var(--text-primary)", marginTop: "2px" }}>
+                <div className="admin-static-be5df34811">DESTINATION OFFICE</div>
+                <div className="admin-static-4a196a26d3">
                   {selectedAlert.route?.office?.name || "Corporate Headquarters"}
                 </div>
               </div>
 
               <div>
-                <div style={{ fontSize: "11px", color: "var(--text-muted)", fontWeight: 700 }}>ASSIGNED DRIVER</div>
-                <div style={{ fontSize: "13px", color: "var(--text-primary)", fontWeight: 600, marginTop: "2px" }}>
+                <div className="admin-static-be5df34811">ASSIGNED DRIVER</div>
+                <div className="admin-static-5a8c9582eb">
                   {selectedAlert.route?.driver?.fullName || "Assigned Driver"} ({selectedAlert.route?.driver?.phone || "No phone"})
                 </div>
               </div>
 
               <div>
-                <div style={{ fontSize: "11px", color: "var(--text-muted)", fontWeight: 700 }}>ASSIGNED CAB</div>
-                <div style={{ fontSize: "13px", fontFamily: "monospace", color: "var(--text-primary)", marginTop: "2px" }}>
+                <div className="admin-static-be5df34811">ASSIGNED CAB</div>
+                <div className="admin-static-ab9d4d7d60">
                   {(selectedAlert.route as any)?.vehicle?.registrationNumber || "CAB VEHICLE"}
                   {(selectedAlert.route as any)?.vehicle?.model ? ` (${(selectedAlert.route as any).vehicle.model})` : ""}
                 </div>
               </div>
 
               <div>
-                <div style={{ fontSize: "11px", color: "var(--text-muted)", fontWeight: 700 }}>TELEMETRY GPS</div>
-                <div style={{ fontSize: "13px", color: "var(--text-primary)", marginTop: "2px" }}>
+                <div className="admin-static-be5df34811">TELEMETRY GPS</div>
+                <div className="admin-static-4a196a26d3">
                   {selectedAlert.latitude}, {selectedAlert.longitude}
                 </div>
               </div>
 
               <div>
-                <div style={{ fontSize: "11px", color: "var(--text-muted)", fontWeight: 700 }}>DEVICE BATTERY</div>
-                <div style={{ fontSize: "13px", color: "var(--text-primary)", marginTop: "2px" }}>
+                <div className="admin-static-be5df34811">DEVICE BATTERY</div>
+                <div className="admin-static-4a196a26d3">
                   {selectedAlert.batteryPct !== null ? `${selectedAlert.batteryPct}%` : "Not available"}
                 </div>
               </div>
@@ -1153,11 +1001,11 @@ export default function AdminSosCommandCenterPage() {
             <SosSmsDeliveryPanel alertId={selectedAlert.id} />
 
             {/* Quick Actions in Drawer */}
-            <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-              <h4 style={{ fontSize: "13px", fontWeight: 700, color: "var(--text-secondary)" }}>
+            <div className="admin-static-89086d4ee3">
+              <h4 className="admin-static-d63a933326">
                 Command Center Actions
               </h4>
-              <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
+              <div className="admin-static-161d174efb">
                 <Button
                   size="md"
                   variant="outline"
@@ -1216,9 +1064,9 @@ export default function AdminSosCommandCenterPage() {
         title="Simulate / Raise SOS Emergency Alert"
         subtitle="Manually trigger a P0 emergency alert on a corporate route to test end-to-end synchronization across Admin & Ops panels."
       >
-        <form onSubmit={handleManualTriggerSos} style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+        <form onSubmit={handleManualTriggerSos} className="admin-static-8b0ebad996">
           <div>
-            <label style={{ display: "block", fontSize: "12px", fontWeight: 600, color: "var(--text-secondary)", marginBottom: "6px" }}>
+            <label className="admin-static-8ef26ee92f">
               Corporate Route ID *
             </label>
             <input
@@ -1227,23 +1075,13 @@ export default function AdminSosCommandCenterPage() {
               value={raiseRouteId}
               onChange={(e) => setRaiseRouteId(e.target.value)}
               required
-              style={{
-                width: "100%",
-                height: "38px",
-                backgroundColor: "var(--bg-input, #FFFFFF)",
-                border: "1px solid var(--border-subtle, #E5E7EB)",
-                borderRadius: "var(--radius-md, 8px)",
-                padding: "0 12px",
-                color: "var(--text-primary)",
-                fontSize: "13px",
-                outline: "none",
-              }}
+              className="admin-static-00f07b5279"
             />
           </div>
 
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
+          <div className="admin-static-28fe69c991">
             <div>
-              <label style={{ display: "block", fontSize: "12px", fontWeight: 600, color: "var(--text-secondary)", marginBottom: "6px" }}>
+              <label className="admin-static-8ef26ee92f">
                 Latitude
               </label>
               <input
@@ -1252,21 +1090,11 @@ export default function AdminSosCommandCenterPage() {
                 value={raiseLat}
                 onChange={(e) => setRaiseLat(e.target.value)}
                 required
-                style={{
-                  width: "100%",
-                  height: "38px",
-                  backgroundColor: "var(--bg-input, #FFFFFF)",
-                  border: "1px solid var(--border-subtle, #E5E7EB)",
-                  borderRadius: "var(--radius-md, 8px)",
-                  padding: "0 12px",
-                  color: "var(--text-primary)",
-                  fontSize: "13px",
-                  outline: "none",
-                }}
+                className="admin-static-00f07b5279"
               />
             </div>
             <div>
-              <label style={{ display: "block", fontSize: "12px", fontWeight: 600, color: "var(--text-secondary)", marginBottom: "6px" }}>
+              <label className="admin-static-8ef26ee92f">
                 Longitude
               </label>
               <input
@@ -1275,45 +1103,25 @@ export default function AdminSosCommandCenterPage() {
                 value={raiseLng}
                 onChange={(e) => setRaiseLng(e.target.value)}
                 required
-                style={{
-                  width: "100%",
-                  height: "38px",
-                  backgroundColor: "var(--bg-input, #FFFFFF)",
-                  border: "1px solid var(--border-subtle, #E5E7EB)",
-                  borderRadius: "var(--radius-md, 8px)",
-                  padding: "0 12px",
-                  color: "var(--text-primary)",
-                  fontSize: "13px",
-                  outline: "none",
-                }}
+                className="admin-static-00f07b5279"
               />
             </div>
           </div>
 
-          <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr", gap: "12px" }}>
+          <div className="admin-static-69737aae80">
             <div>
-              <label style={{ display: "block", fontSize: "12px", fontWeight: 600, color: "var(--text-secondary)", marginBottom: "6px" }}>
+              <label className="admin-static-8ef26ee92f">
                 Emergency Reason
               </label>
               <input
                 type="text"
                 value={raiseReason}
                 onChange={(e) => setRaiseReason(e.target.value)}
-                style={{
-                  width: "100%",
-                  height: "38px",
-                  backgroundColor: "var(--bg-input, #FFFFFF)",
-                  border: "1px solid var(--border-subtle, #E5E7EB)",
-                  borderRadius: "var(--radius-md, 8px)",
-                  padding: "0 12px",
-                  color: "var(--text-primary)",
-                  fontSize: "13px",
-                  outline: "none",
-                }}
+                className="admin-static-00f07b5279"
               />
             </div>
             <div>
-              <label style={{ display: "block", fontSize: "12px", fontWeight: 600, color: "var(--text-secondary)", marginBottom: "6px" }}>
+              <label className="admin-static-8ef26ee92f">
                 Battery %
               </label>
               <input
@@ -1322,22 +1130,12 @@ export default function AdminSosCommandCenterPage() {
                 max="100"
                 value={raiseBattery}
                 onChange={(e) => setRaiseBattery(e.target.value)}
-                style={{
-                  width: "100%",
-                  height: "38px",
-                  backgroundColor: "var(--bg-input, #FFFFFF)",
-                  border: "1px solid var(--border-subtle, #E5E7EB)",
-                  borderRadius: "var(--radius-md, 8px)",
-                  padding: "0 12px",
-                  color: "var(--text-primary)",
-                  fontSize: "13px",
-                  outline: "none",
-                }}
+                className="admin-static-00f07b5279"
               />
             </div>
           </div>
 
-          <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px", marginTop: "12px" }}>
+          <div className="admin-static-389e7362da">
             <Button
               type="button"
               variant="outline"

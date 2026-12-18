@@ -39,29 +39,14 @@ export const CollapsibleSection: React.FC<CollapsibleSectionProps> = ({
 
   return (
     <div
-      className="card"
-      style={{
-        padding: 0,
-        overflow: "hidden",
-        ...style,
-      }}
+      className="card collapsible-section-card"
+      style={style}
     >
       <button
         type="button"
         onClick={handleToggle}
         aria-expanded={open}
-        className="w-full flex items-center justify-between bg-card border-0 cursor-pointer text-left text-primary"
-        style={{
-          gap: "0.65rem",
-          padding: "1rem 1.05rem 0.84rem",
-          transition: "background-color 0.15s ease",
-        }}
-        onMouseEnter={(e) => {
-          e.currentTarget.style.backgroundColor = "var(--bg-card-elevated)";
-        }}
-        onMouseLeave={(e) => {
-          e.currentTarget.style.backgroundColor = "var(--bg-card)";
-        }}
+          className={"admin-static-7c154d995f collapsible-section-trigger w-full flex items-center justify-between bg-card border-0 cursor-pointer text-left text-primary"}
       >
         <div className="flex items-center gap-medium min-w-0 flex-1">
           {icon && (
@@ -72,8 +57,8 @@ export const CollapsibleSection: React.FC<CollapsibleSectionProps> = ({
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
               <span
-                className="text-title-sm font-bold text-primary"
-                style={{ lineHeight: 1.3 }}
+                className={"admin-static-be13156b7a text-title-sm font-bold text-primary"}
+
               >
                 {title}
               </span>
@@ -81,8 +66,8 @@ export const CollapsibleSection: React.FC<CollapsibleSectionProps> = ({
             </div>
             {subtitle && (
               <div
-                className="text-muted"
-                style={{ fontSize: "0.71rem", marginTop: "0.1rem" }}
+                className={"admin-static-d40438daa3 text-muted"}
+
               >
                 {subtitle}
               </div>
@@ -91,8 +76,8 @@ export const CollapsibleSection: React.FC<CollapsibleSectionProps> = ({
         </div>
 
         <div
-          className="flex items-center flex-shrink-0"
-          style={{ gap: "0.65rem" }}
+          className={"admin-static-9a63ec18c7 flex items-center flex-shrink-0"}
+
         >
           {headerRight && (
             <div
@@ -103,11 +88,8 @@ export const CollapsibleSection: React.FC<CollapsibleSectionProps> = ({
             </div>
           )}
           <span
-            className="inline-flex items-center justify-center text-muted"
-            style={{
-              transform: open ? "rotate(180deg)" : "rotate(0deg)",
-              transition: "transform 0.2s cubic-bezier(0.16, 1, 0.3, 1)",
-            }}
+            className={"admin-static-ca3dffb149 inline-flex items-center justify-center text-muted"}
+            style={{transform: open ? "rotate(180deg)" : "rotate(0deg)"}}
           >
             <ChevronDown size={16} />
           </span>
@@ -117,8 +99,8 @@ export const CollapsibleSection: React.FC<CollapsibleSectionProps> = ({
       <div className={`collapsible-grid${open ? " is-open" : ""}`}>
         <div className="collapsible-inner">
           <div
-            className="border-t bg-card"
-            style={{ padding: "0.95rem 1.15rem 1.15rem" }}
+            className={"admin-static-1dba7d2423 border-t bg-card"}
+
           >
             {children}
           </div>

@@ -214,12 +214,12 @@ export default function AuditLogsPage() {
               searchQuery={searchQuery}
               onSearchChange={setSearchQuery}
               searchPlaceholder="Search action, entity, actor phone or ID..."
-              style={{ marginBottom: 0 }}
+              className="admin-static-fb54effed8"
             />
             <div className="flex items-center gap-2 flex-wrap">
               <select
-                className="form-select"
-                style={{ width: "auto", minWidth: "180px" }}
+                className={"admin-static-c3f7263682 form-select"}
+
                 value={entityFilter}
                 onChange={(e) => setEntityFilter(e.target.value)}
                 aria-label="Filter by Entity"
@@ -236,16 +236,16 @@ export default function AuditLogsPage() {
               </select>
               <input
                 type="date"
-                className="form-input tabular-nums"
-                style={{ width: "auto" }}
+                className={"admin-static-75d5f75d1a form-input tabular-nums"}
+
                 value={fromDate}
                 onChange={(e) => setFromDate(e.target.value)}
                 aria-label="From date"
               />
               <input
                 type="date"
-                className="form-input tabular-nums"
-                style={{ width: "auto" }}
+                className={"admin-static-75d5f75d1a form-input tabular-nums"}
+
                 value={toDate}
                 onChange={(e) => setToDate(e.target.value)}
                 aria-label="To date"
@@ -285,14 +285,14 @@ export default function AuditLogsPage() {
             accessor: (log) => (
               <div>
                 <div
-                  className="font-semibold text-primary"
-                  style={{ fontSize: "0.78125rem" }}
+                  className={"admin-static-ff03ff1705 font-semibold text-primary"}
+
                 >
                   {log.actorPhone || "System"}
                 </div>
                 <div
-                  className="text-2xs text-mono text-brand"
-                  style={{ marginTop: "0.1rem" }}
+                  className={"admin-static-94e4fbc11b text-2xs text-mono text-brand"}
+
                 >
                   {log.actorRole || "SYSTEM"}
                 </div>
@@ -312,8 +312,8 @@ export default function AuditLogsPage() {
                 </span>
                 <div
                   title={log.entityId || undefined}
-                  className="text-mono text-xs text-muted"
-                  style={{ marginTop: "0.1rem" }}
+                  className={"admin-static-94e4fbc11b text-mono text-xs text-muted"}
+
                 >
                   {log.entityId
                     ? `#${log.entityId.length > 10 ? `${log.entityId.slice(0, 8)}…` : log.entityId}`
@@ -367,15 +367,15 @@ export default function AuditLogsPage() {
         }
       >
         {selectedLog && (
-          <div className="flex flex-col" style={{ gap: "0.9rem" }}>
+          <div className={"admin-static-55a75f7d85 flex flex-col"} >
             {/* Event Summary Card */}
             <div
-              className="rounded-md bg-card border border-subtle flex flex-col gap-2"
-              style={{ padding: "0.9rem" }}
+              className={"admin-static-500f2f76a0 rounded-md bg-card border border-subtle flex flex-col gap-2"}
+
             >
               <div
-                className="text-sm font-semibold text-primary border-b border-subtle"
-                style={{ paddingBottom: "0.4rem" }}
+                className={"admin-static-ed06fb328e text-sm font-semibold text-primary border-b border-subtle"}
+
               >
                 Event Metadata
               </div>
@@ -436,26 +436,22 @@ export default function AuditLogsPage() {
             {/* Before vs After Diff Viewer */}
             {(selectedLog.beforeState || selectedLog.afterState) && (
               <div
-                className="rounded-md bg-card border border-subtle"
-                style={{ padding: "0.9rem" }}
+                className={"admin-static-500f2f76a0 rounded-md bg-card border border-subtle"}
+
               >
                 <div className="text-sm font-semibold text-primary mb-2">
                   Before vs. After State Diff
                 </div>
                 <div
-                  style={{
-                    display: "grid",
-                    gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-                    gap: "0.65rem",
-                  }}
+                  className="admin-static-614011cdb0"
                 >
                   <div>
                     <div className="text-xs font-semibold text-danger mb-1">
                       Before State
                     </div>
                     <pre
-                      className="m-0 text-mono text-xs bg-base border border-subtle p-2.5 rounded-sm overflow-x-auto"
-                      style={{ color: "var(--text-secondary)", lineHeight: 1.4 }}
+                      className={"admin-static-b515fc4808 m-0 text-mono text-xs bg-base border border-subtle p-2.5 rounded-sm overflow-x-auto"}
+
                     >
                       {selectedLog.beforeState
                         ? JSON.stringify(selectedLog.beforeState, null, 2)
@@ -467,8 +463,8 @@ export default function AuditLogsPage() {
                       After State
                     </div>
                     <pre
-                      className="m-0 text-mono text-xs bg-base border border-subtle p-2.5 rounded-sm overflow-x-auto"
-                      style={{ color: "var(--text-primary)", lineHeight: 1.4 }}
+                      className={"admin-static-3673750b5a m-0 text-mono text-xs bg-base border border-subtle p-2.5 rounded-sm overflow-x-auto"}
+
                     >
                       {selectedLog.afterState
                         ? JSON.stringify(selectedLog.afterState, null, 2)
@@ -481,15 +477,15 @@ export default function AuditLogsPage() {
 
             {/* JSON Payload Viewer */}
             <div
-              className="rounded-md bg-card border border-subtle"
-              style={{ padding: "0.9rem" }}
+              className={"admin-static-500f2f76a0 rounded-md bg-card border border-subtle"}
+
             >
               <div className="text-sm font-semibold text-primary mb-2">
                 Journal Payload Data (Immutable JSON)
               </div>
               <pre
-                className="m-0 text-mono text-sm bg-base border border-subtle p-3 rounded-sm overflow-x-auto"
-                style={{ color: "var(--brand-secondary)", lineHeight: 1.45 }}
+                className={"admin-static-aa0d426985 m-0 text-mono text-sm bg-base border border-subtle p-3 rounded-sm overflow-x-auto"}
+
               >
                 {selectedLog.payload
                   ? JSON.stringify(selectedLog.payload, null, 2)

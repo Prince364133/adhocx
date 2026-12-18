@@ -12,7 +12,6 @@ import {
   FleetLoginDto,
 } from '@adhocx/contracts';
 import { verifyPassword } from '../../../../common/utils/password.util';
-import { StorageService } from '../../../../common/storage/storage.service';
 import { resolveJwtSecret } from '../../../../config/auth.config';
 import { DatabaseService } from '../../../../database/database.service';
 import { FleetRequestContext } from '../guards/fleet.decorators';
@@ -23,7 +22,6 @@ export class FleetAuthService {
     private readonly db: DatabaseService,
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
-    private readonly storage: StorageService,
   ) {}
 
   async login(dto: FleetLoginDto): Promise<FleetAuthResponseDto> {
@@ -44,12 +42,21 @@ export class FleetAuthService {
           { phone: { in: phoneVariants } },
         ],
       },
-      include: { fleet: true },
+      include: {
+        fleet: {
+          select: {
+            id: true,
+            name: true,
+            code: true,
+            status: true,
+          },
+        },
+      },
     });
 
     if (!user || !(await verifyPassword(dto.password, user.passwordHash))) {
       throw new UnauthorizedException({
-        errorCode: 'INVALID_CREDENTIALS',
+        code: 'INVALID_CREDENTIALS',
         message: 'Invalid email/phone or password.',
       });
     }
@@ -92,7 +99,6 @@ export class FleetAuthService {
       fleetId: user.fleetId,
       fleetName: user.fleet.name,
       fleetCode: user.fleet.code,
-      profilePhotoUrl: (await this.storage.getDocumentAccessUrl(user.fleet.profilePhotoUrl)) || undefined,
       fullName: user.fullName,
       email: user.email || undefined,
       phone: user.phone,
@@ -108,7 +114,16 @@ export class FleetAuthService {
   async getMe(fleetCtx: FleetRequestContext): Promise<FleetAuthUserDto> {
     const user = await this.db.fleetAdminUser.findUnique({
       where: { id: fleetCtx.userId },
-      include: { fleet: true },
+      include: {
+        fleet: {
+          select: {
+            id: true,
+            name: true,
+            code: true,
+            status: true,
+          },
+        },
+      },
     });
 
     if (!user || user.fleetId !== fleetCtx.fleetId) {
@@ -123,7 +138,6 @@ export class FleetAuthService {
       fleetId: user.fleetId,
       fleetName: user.fleet.name,
       fleetCode: user.fleet.code,
-      profilePhotoUrl: (await this.storage.getDocumentAccessUrl(user.fleet.profilePhotoUrl)) || undefined,
       fullName: user.fullName,
       email: user.email || undefined,
       phone: user.phone,

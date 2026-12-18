@@ -18,40 +18,26 @@ export interface FeedbackBannerProps {
   onDismiss?: () => void;
   autoDismissMs?: number;
   action?: React.ReactNode;
+  className?: string;
   style?: React.CSSProperties;
 }
 
 const TONE_MAP: Record<
   BannerTone,
   {
-    bg: string;
-    border: string;
-    color: string;
     icon: React.ReactNode;
   }
 > = {
   success: {
-    bg: "var(--color-success-bg)",
-    border: "var(--color-success-border)",
-    color: "var(--color-success)",
     icon: <CheckCircle2 size={16} />,
   },
   error: {
-    bg: "var(--color-danger-bg)",
-    border: "var(--color-danger-border)",
-    color: "var(--color-danger)",
     icon: <AlertCircle size={16} />,
   },
   warning: {
-    bg: "var(--color-warning-bg)",
-    border: "var(--color-warning-border)",
-    color: "var(--color-warning)",
     icon: <AlertTriangle size={16} />,
   },
   info: {
-    bg: "var(--color-info-bg)",
-    border: "var(--color-info-border)",
-    color: "var(--color-info)",
     icon: <Info size={16} />,
   },
 };
@@ -63,6 +49,7 @@ export const FeedbackBanner: React.FC<FeedbackBannerProps> = ({
   onDismiss,
   autoDismissMs,
   action,
+  className = "",
   style = {},
 }) => {
   useEffect(() => {
@@ -76,34 +63,22 @@ export const FeedbackBanner: React.FC<FeedbackBannerProps> = ({
   return (
     <div
       role={type === "error" ? "alert" : "status"}
-      className="animate-banner"
-      style={{
-        padding: "0.58rem 0.85rem",
-        borderRadius: "var(--radius-lg)",
-        background: tone.bg,
-        border: `1px solid ${tone.border}`,
-        color: tone.color,
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "space-between",
-        gap: "0.65rem",
-        fontSize: "0.775rem",
-        ...style,
-      }}
+      className={`feedback-banner feedback-banner--${type} animate-banner ${className}`}
+      style={style}
     >
       <div
-        className="flex items-start min-w-0 flex-1"
-        style={{ gap: "0.55rem" }}
+        className={"admin-static-50720645e8 flex items-start min-w-0 flex-1"}
+
       >
         <span
-          className="inline-flex flex-shrink-0"
-          style={{ marginTop: "0.1rem" }}
+          className={"admin-static-94e4fbc11b inline-flex flex-shrink-0"}
+
         >
           {tone.icon}
         </span>
-        <div className="min-w-0" style={{ lineHeight: 1.4 }}>
+        <div className={"admin-static-e838da691d min-w-0"} >
           {title && (
-            <div className="font-bold" style={{ marginBottom: "0.1rem" }}>
+            <div className={"admin-static-115854ded5 font-bold"} >
               {title}
             </div>
           )}
@@ -118,8 +93,8 @@ export const FeedbackBanner: React.FC<FeedbackBannerProps> = ({
             type="button"
             onClick={onDismiss}
             aria-label="Dismiss notification"
-            className="bg-transparent border-0 cursor-pointer rounded-xs inline-flex items-center justify-center"
-            style={{ color: "inherit", padding: "0.2rem", opacity: 0.8 }}
+            className={"admin-static-fc048d3f18 bg-transparent border-0 cursor-pointer rounded-xs inline-flex items-center justify-center"}
+
           >
             <X size={15} />
           </button>

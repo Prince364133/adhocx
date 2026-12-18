@@ -75,8 +75,8 @@ export default function PricingOverviewPage() {
     <main className="admin-page flex flex-col gap-8">
       {alert && <FeedbackBanner type={alert.type} message={alert.message} onDismiss={() => setAlert(null)} />}
 
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem' }}>
-        <div style={{ flex: 1 }}>
+      <div className="admin-static-cdd46c7d9f">
+        <div className="admin-static-83725d2c6e">
           <PageHeader
             title="Pricing Studio"
             subtitle="Authoritative distance pricing and payout matrices. Select a rate card below to customize distance slabs, peak surcharges, and security escort fees."
@@ -84,13 +84,7 @@ export default function PricingOverviewPage() {
               <Button
                 variant="secondary"
                 onClick={() => setIsCategoriesDrawerOpen(true)}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.5rem',
-                  fontWeight: 600,
-                  boxShadow: 'var(--shadow-sm)',
-                }}
+                className="admin-static-8e2c3482a5"
               >
                 <Settings size={16} />
                 <span>Vehicle Categories</span>
@@ -101,60 +95,31 @@ export default function PricingOverviewPage() {
       </div>
 
       {loading ? (
-        <Card style={{ padding: '3.5rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
-          <Sparkles size={24} style={{ animation: 'spin 2s linear infinite', margin: '0 auto 0.75rem auto', color: 'var(--brand-primary)' }} />
+        <Card className="admin-static-c75436b9f2">
+          <Sparkles size={24} className="admin-static-e194857a60" />
           <div>Loading Pricing Studio from live database...</div>
         </Card>
       ) : (
         <>
           {/* Two Clean Primary Boxes */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: '1.75rem' }}>
+          <div className="admin-static-575e18c56c">
             {/* Box 1: Vendor Rate Card */}
-            <Link href="/pricing/matrix?role=vendor" style={{ textDecoration: 'none', color: 'inherit' }}>
+            <Link href="/pricing/matrix?role=vendor" className="admin-static-15cb695507">
               <Card
                 variant="interactive"
-                style={{
-                  height: '100%',
-                  padding: '2rem',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  justifyContent: 'space-between',
-                  borderRadius: '20px',
-                  border: '1.5px solid var(--border)',
-                  background: 'linear-gradient(135deg, var(--bg-surface) 0%, rgba(91, 66, 243, 0.04) 100%)',
-                  boxShadow: '0 8px 30px rgba(0, 0, 0, 0.04)',
-                  cursor: 'pointer',
-                  transition: 'all 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
-                }}
+                className="admin-static-f33cbf378c"
               >
                 <div>
                   {/* Top Badge & Icon */}
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.25rem' }}>
+                  <div className="admin-static-bfd3f3c97a">
                     <div
-                      style={{
-                        width: '54px',
-                        height: '54px',
-                        borderRadius: '16px',
-                        background: 'rgba(91, 66, 243, 0.12)',
-                        color: 'var(--brand-primary)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                      }}
+                      className="admin-static-0ba4b88825"
                     >
                       <Building2 size={26} />
                     </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                    <div className="admin-static-62d18a3e1f">
                       <span
-                        style={{
-                          fontSize: '0.75rem',
-                          fontWeight: 800,
-                          padding: '0.3rem 0.7rem',
-                          borderRadius: '999px',
-                          background: 'rgba(91, 66, 243, 0.12)',
-                          color: 'var(--brand-primary)',
-                          letterSpacing: '0.04em',
-                        }}
+                        className="admin-static-09337a153d"
                       >
                         CLIENT BILLING
                       </span>
@@ -162,49 +127,39 @@ export default function PricingOverviewPage() {
                     </div>
                   </div>
 
-                  <h2 style={{ margin: '0 0 0.5rem 0', fontSize: '1.45rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+                  <h2 className="admin-static-90e674c463">
                     Vendor Rate Card
                   </h2>
-                  <p style={{ margin: '0 0 1.5rem 0', fontSize: '0.9rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+                  <p className="admin-static-27a3d4bffb">
                     What enterprise clients are billed for trips. Customize base starting fare, step kilometer pricing, peak window add-ons, and security escort charges.
                   </p>
 
                   {/* Highlights Strip */}
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '1rem', background: 'var(--bg-surface-elevated)', padding: '1rem', borderRadius: '14px', border: '1px solid var(--border)', marginBottom: '1.5rem' }}>
+                  <div className="admin-static-555fc4d874">
                     <div>
-                      <div style={{ fontSize: '0.72rem', textTransform: 'uppercase', color: 'var(--text-secondary)', fontWeight: 700 }}>Starting Base Fare</div>
-                      <div style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--brand-primary)', marginTop: '0.2rem' }}>
+                      <div className="admin-static-1566caf3ea">Starting Base Fare</div>
+                      <div className="admin-static-2bc201325f">
                         {baseVendor !== null ? inr(baseVendor) : '—'}
                       </div>
-                      <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{hasConfig ? `0 to ${vendorBaseKm} km` : 'Setup required'}</div>
+                      <div className="admin-static-576e21a9b3">{hasConfig ? `0 to ${vendorBaseKm} km` : 'Setup required'}</div>
                     </div>
                     <div>
-                      <div style={{ fontSize: '0.72rem', textTransform: 'uppercase', color: 'var(--text-secondary)', fontWeight: 700 }}>Step Pricing</div>
-                      <div style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--brand-primary)', marginTop: '0.2rem' }}>
+                      <div className="admin-static-1566caf3ea">Step Pricing</div>
+                      <div className="admin-static-2bc201325f">
                         {stepVendor !== null ? `+${inr(stepVendor)}` : '—'}
                       </div>
-                      <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{hasConfig ? `per +${vendorStepKm} km step` : 'Setup required'}</div>
+                      <div className="admin-static-576e21a9b3">{hasConfig ? `per +${vendorStepKm} km step` : 'Setup required'}</div>
                     </div>
                   </div>
 
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                  <div className="admin-static-99f581aa32">
                     <ShieldCheck size={15} color="#3B82F6" />
                     <span>Security Escort Add-on: <strong>{escortVendor !== null ? inr(escortVendor) : '—'}</strong> base</span>
                   </div>
                 </div>
 
                 <div
-                  style={{
-                    marginTop: '2rem',
-                    paddingTop: '1rem',
-                    borderTop: '1px solid var(--border)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    color: 'var(--brand-primary)',
-                    fontWeight: 700,
-                    fontSize: '0.95rem',
-                  }}
+                  className="admin-static-7eb5f24469"
                 >
                   <span>Configure Vendor Rates</span>
                   <ChevronRight size={18} />
@@ -213,51 +168,22 @@ export default function PricingOverviewPage() {
             </Link>
 
             {/* Box 2: Driver Rate Card */}
-            <Link href="/pricing/matrix?role=driver" style={{ textDecoration: 'none', color: 'inherit' }}>
+            <Link href="/pricing/matrix?role=driver" className="admin-static-15cb695507">
               <Card
                 variant="interactive"
-                style={{
-                  height: '100%',
-                  padding: '2rem',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  justifyContent: 'space-between',
-                  borderRadius: '20px',
-                  border: '1.5px solid var(--border)',
-                  background: 'linear-gradient(135deg, var(--bg-surface) 0%, rgba(16, 185, 129, 0.04) 100%)',
-                  boxShadow: '0 8px 30px rgba(0, 0, 0, 0.04)',
-                  cursor: 'pointer',
-                  transition: 'all 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
-                }}
+                className="admin-static-ee29b54762"
               >
                 <div>
                   {/* Top Badge & Icon */}
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.25rem' }}>
+                  <div className="admin-static-bfd3f3c97a">
                     <div
-                      style={{
-                        width: '54px',
-                        height: '54px',
-                        borderRadius: '16px',
-                        background: 'rgba(16, 185, 129, 0.12)',
-                        color: 'var(--color-success)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                      }}
+                      className="admin-static-3587c7c47f"
                     >
                       <Car size={26} />
                     </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                    <div className="admin-static-62d18a3e1f">
                       <span
-                        style={{
-                          fontSize: '0.75rem',
-                          fontWeight: 800,
-                          padding: '0.3rem 0.7rem',
-                          borderRadius: '999px',
-                          background: 'rgba(16, 185, 129, 0.12)',
-                          color: 'var(--color-success)',
-                          letterSpacing: '0.04em',
-                        }}
+                        className="admin-static-ffa2de669f"
                       >
                         DRIVER PAYOUT
                       </span>
@@ -265,49 +191,39 @@ export default function PricingOverviewPage() {
                     </div>
                   </div>
 
-                  <h2 style={{ margin: '0 0 0.5rem 0', fontSize: '1.45rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+                  <h2 className="admin-static-90e674c463">
                     Driver Rate Card
                   </h2>
-                  <p style={{ margin: '0 0 1.5rem 0', fontSize: '0.9rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+                  <p className="admin-static-27a3d4bffb">
                     Guaranteed trip earnings credited to verified fleet driver partners. Fully synced to driver app with unrounded meter calculation and peak slot bonuses.
                   </p>
 
                   {/* Highlights Strip */}
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '1rem', background: 'var(--bg-surface-elevated)', padding: '1rem', borderRadius: '14px', border: '1px solid var(--border)', marginBottom: '1.5rem' }}>
+                  <div className="admin-static-555fc4d874">
                     <div>
-                      <div style={{ fontSize: '0.72rem', textTransform: 'uppercase', color: 'var(--text-secondary)', fontWeight: 700 }}>Starting Base Payout</div>
-                      <div style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--color-success)', marginTop: '0.2rem' }}>
+                      <div className="admin-static-1566caf3ea">Starting Base Payout</div>
+                      <div className="admin-static-66375ddc8d">
                         {baseDriver !== null ? inr(baseDriver) : '—'}
                       </div>
-                      <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{hasConfig ? `0 to ${driverBaseKm} km` : 'Setup required'}</div>
+                      <div className="admin-static-576e21a9b3">{hasConfig ? `0 to ${driverBaseKm} km` : 'Setup required'}</div>
                     </div>
                     <div>
-                      <div style={{ fontSize: '0.72rem', textTransform: 'uppercase', color: 'var(--text-secondary)', fontWeight: 700 }}>Step Increment</div>
-                      <div style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--color-success)', marginTop: '0.2rem' }}>
+                      <div className="admin-static-1566caf3ea">Step Increment</div>
+                      <div className="admin-static-66375ddc8d">
                         {stepDriver !== null ? `+${inr(stepDriver)}` : '—'}
                       </div>
-                      <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>{hasConfig ? `per +${driverStepKm} km step` : 'Setup required'}</div>
+                      <div className="admin-static-576e21a9b3">{hasConfig ? `per +${driverStepKm} km step` : 'Setup required'}</div>
                     </div>
                   </div>
 
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                  <div className="admin-static-99f581aa32">
                     <ShieldCheck size={15} color="#10B981" />
                     <span>Pure distance-based trip earnings (100% credited to driver)</span>
                   </div>
                 </div>
 
                 <div
-                  style={{
-                    marginTop: '2rem',
-                    paddingTop: '1rem',
-                    borderTop: '1px solid var(--border)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    color: 'var(--color-success)',
-                    fontWeight: 700,
-                    fontSize: '0.95rem',
-                  }}
+                  className="admin-static-752c3a853d"
                 >
                   <span>Configure Driver Payouts</span>
                   <ChevronRight size={18} />
@@ -318,71 +234,42 @@ export default function PricingOverviewPage() {
 
           {/* Platform Health & Margin Strip */}
           <Card
-            style={{
-              padding: '1.25rem 1.75rem',
-              borderRadius: '16px',
-              border: '1px solid var(--border)',
-              background: 'var(--bg-surface)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              flexWrap: 'wrap',
-              gap: '1.25rem',
-            }}
+            className="admin-static-535ab8a7a5"
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+            <div className="admin-static-08b2dfc6e6">
               <div
-                style={{
-                  width: '44px',
-                  height: '44px',
-                  borderRadius: '12px',
-                  background: 'rgba(16, 185, 129, 0.1)',
-                  color: 'var(--color-success)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
+                className="admin-static-9f994c9545"
               >
                 <TrendingUp size={22} />
               </div>
               <div>
-                <div style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase' }}>
+                <div className="admin-static-06a07e73f0">
                   Platform Net Spread (Base Fare)
                 </div>
-                <div style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <div className="admin-static-9d20b54fba">
                   <span>+{inr(baseMargin)}</span>
-                  <span style={{ fontSize: '0.85rem', color: 'var(--color-success)', fontWeight: 700 }}>
+                  <span className="admin-static-2c9b0d2b0e">
                     ({baseMarginPct}% margin)
                   </span>
                 </div>
               </div>
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem', color: 'var(--text-secondary)', fontSize: '0.85rem' }}>
+            <div className="admin-static-e4a68a65c9">
               <div
                 onClick={() => setIsCategoriesDrawerOpen(true)}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.4rem',
-                  cursor: 'pointer',
-                  padding: '0.35rem 0.65rem',
-                  borderRadius: 'var(--radius-md)',
-                  background: 'var(--bg-surface-elevated)',
-                  border: '1px solid var(--border)',
-                  transition: 'all 0.15s ease',
-                }}
+                className="admin-static-e773b56614"
                 title="Click to view and manage vehicle categories in PostgreSQL"
               >
                 <Settings size={15} color="var(--brand-primary)" />
                 <span>
                   Active Categories:{' '}
-                  <strong style={{ color: 'var(--brand-primary)', textDecoration: 'underline' }}>
+                  <strong className="admin-static-1d93385866">
                     {categories.length || 'All'}
                   </strong>
                 </span>
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+              <div className="admin-static-9f33c05232">
                 <ShieldCheck size={15} color="#10B981" />
                 <span>100% Live Database Synced</span>
               </div>
@@ -406,8 +293,8 @@ export default function PricingOverviewPage() {
                 </span>
               </div>
               <div
-                className="grid gap-3 text-xs"
-                style={{ gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))" }}
+                className={"admin-static-472c57bfa3 grid gap-3 text-xs"}
+
               >
                 <div className="p-3 rounded-sm bg-card-elevated border border-subtle">
                   <div className="text-muted">Quotes Issued</div>

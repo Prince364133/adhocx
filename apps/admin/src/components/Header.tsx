@@ -351,8 +351,8 @@ export const Header: React.FC<HeaderProps> = ({ title, subtitle }) => {
       <div className="flex items-center gap-3">
         <div>
           <h2
-            className="text-title-md font-bold text-primary m-0"
-            style={{ letterSpacing: "-0.015em" }}
+            className={"admin-static-e0d4ae66dc text-title-md font-bold text-primary m-0"}
+
           >
             <Suspense fallback={<>{title || "Control Portal"}</>}>
               <HeaderTitleText title={title} />
@@ -360,8 +360,8 @@ export const Header: React.FC<HeaderProps> = ({ title, subtitle }) => {
           </h2>
           {subtitle && (
             <p
-              className="text-caption text-muted"
-              style={{ margin: "0.12rem 0 0 0" }}
+              className={"admin-static-9012b138b1 text-caption text-muted"}
+
             >
               {subtitle}
             </p>
@@ -373,14 +373,8 @@ export const Header: React.FC<HeaderProps> = ({ title, subtitle }) => {
         <Link
           href="/safety/sos"
           title="Emergency SOS Desk (P0)"
-          className="inline-flex items-center gap-1 rounded-md border px-2 font-bold no-underline"
-          style={{
-            height: "28px",
-            fontSize: "0.72rem",
-            background: "rgba(239, 68, 68, 0.08)",
-            borderColor: "rgba(239, 68, 68, 0.25)",
-            color: "#dc2626",
-          }}
+          className={"admin-static-721aa78ccb inline-flex items-center gap-1 rounded-md border px-2 font-bold no-underline"}
+
         >
           <ShieldAlert size={13} />
           <span>SOS</span>
@@ -391,35 +385,17 @@ export const Header: React.FC<HeaderProps> = ({ title, subtitle }) => {
           <button
             type="button"
             onClick={() => setIsOpen(!isOpen)}
-            className="relative flex items-center justify-center rounded-md border cursor-pointer"
-            style={{
-              width: "28px",
-              height: "28px",
-              background: isOpen
+            className={"admin-static-a8e75ad08f relative flex items-center justify-center rounded-md border cursor-pointer"}
+            style={{background: isOpen
                 ? "var(--brand-primary-subtle)"
-                : "var(--bg-surface-elevated)",
-              color: isOpen ? "var(--text-brand)" : "var(--text-secondary)",
-              transition: "all 0.2s ease",
-            }}
+                : "var(--bg-surface-elevated)", color: isOpen ? "var(--text-brand)" : "var(--text-secondary)"}}
             title="Notification Center"
           >
             <Bell size={14} />
             {unreadCount > 0 && (
               <span
-                className="absolute font-extrabold flex items-center justify-center"
-                style={{
-                  top: "-4px",
-                  right: "-4px",
-                  minWidth: "15px",
-                  height: "15px",
-                  padding: "0 3px",
-                  borderRadius: "10px",
-                  background: "linear-gradient(135deg, #ef4444, #f43f5e)",
-                  color: "#ffffff",
-                  fontSize: "0.6rem",
-                  boxShadow: "0 2px 6px rgba(239, 68, 68, 0.4)",
-                  border: "2px solid var(--bg-surface)",
-                }}
+                className={"admin-static-f2c17c3aaf absolute font-extrabold flex items-center justify-center"}
+
               >
                 {unreadCount > 99 ? "99+" : unreadCount}
               </span>
@@ -429,32 +405,26 @@ export const Header: React.FC<HeaderProps> = ({ title, subtitle }) => {
           {/* Notification Popover Dropdown */}
           {isOpen && (
             <div
-              className="animate-dropdown absolute right-0 bg-surface border rounded-xl shadow-elevated flex flex-col overflow-hidden"
-              style={{
-                top: "calc(100% + 8px)",
-                width: "380px",
-                maxWidth: "calc(100vw - 2rem)",
-                maxHeight: "480px",
-                zIndex: 100,
-              }}
+              className={"admin-static-5fdf391b8d animate-dropdown absolute right-0 bg-surface border rounded-xl shadow-elevated flex flex-col overflow-hidden"}
+
             >
               {/* Header */}
               <div
-                className="border-b flex items-center justify-between bg-surface-elevated"
-                style={{ padding: "0.85rem 1rem" }}
+                className={"admin-static-3105550eab border-b flex items-center justify-between bg-surface-elevated"}
+
               >
                 <div className="flex items-center gap-2">
                   <Bell size={16} color="var(--text-brand)" />
                   <span
-                    className="font-bold text-primary"
-                    style={{ fontSize: "0.88rem" }}
+                    className={"admin-static-1722f7ad95 font-bold text-primary"}
+
                   >
                     Notifications
                   </span>
                   {unreadCount > 0 && (
                     <span
-                      className="text-caption font-bold rounded-full bg-brand-subtle text-brand"
-                      style={{ padding: "0.1rem 0.45rem" }}
+                      className={"admin-static-a648ccbd31 text-caption font-bold rounded-full bg-brand-subtle text-brand"}
+
                     >
                       {unreadCount} unread
                     </span>
@@ -467,8 +437,8 @@ export const Header: React.FC<HeaderProps> = ({ title, subtitle }) => {
                       type="button"
                       onClick={handleMarkAllRead}
                       disabled={loading}
-                      className="bg-transparent border-0 text-brand text-sm font-semibold cursor-pointer flex items-center gap-1 rounded-sm"
-                      style={{ padding: "0.2rem 0.4rem" }}
+                      className={"admin-static-09f0246bd5 bg-transparent border-0 text-brand text-sm font-semibold cursor-pointer flex items-center gap-1 rounded-sm"}
+
                     >
                       <CheckCheck size={14} />
                       Mark all read
@@ -477,8 +447,8 @@ export const Header: React.FC<HeaderProps> = ({ title, subtitle }) => {
                   <button
                     type="button"
                     onClick={() => setIsOpen(false)}
-                    className="bg-transparent border-0 text-muted cursor-pointer"
-                    style={{ padding: "0.2rem" }}
+                    className={"admin-static-8a6cc9fa27 bg-transparent border-0 text-muted cursor-pointer"}
+
                   >
                     <X size={16} />
                   </button>
@@ -486,12 +456,12 @@ export const Header: React.FC<HeaderProps> = ({ title, subtitle }) => {
               </div>
 
               {/* Feed List */}
-              <div className="overflow-y-auto" style={{ maxHeight: "340px" }}>
+              <div className={"admin-static-cfbb21c8cd overflow-y-auto"} >
                 {notifications.length === 0 ? (
                   <div className="py-10 px-4 text-center text-muted">
                     <Bell
                       size={32}
-                      style={{ margin: "0 auto 0.5rem", opacity: 0.3 }}
+                      className="admin-static-1e9fca78d8"
                     />
                     <p className="text-body font-medium m-0">
                       No notifications yet
@@ -505,14 +475,10 @@ export const Header: React.FC<HeaderProps> = ({ title, subtitle }) => {
                     <div
                       key={n.id}
                       onClick={() => handleNotificationClick(n)}
-                      className="border-b cursor-pointer flex gap-3 items-start"
-                      style={{
-                        padding: "0.8rem 1rem",
-                        background: n.isRead
+                      className={"admin-static-87c46874de border-b cursor-pointer flex gap-3 items-start"}
+                      style={{background: n.isRead
                           ? "transparent"
-                          : "rgba(var(--brand-indigo-rgb), 0.06)",
-                        transition: "background 0.15s ease",
-                      }}
+                          : "rgba(var(--brand-indigo-rgb), 0.06)"}}
                       onMouseEnter={(e) =>
                         (e.currentTarget.style.background =
                           "var(--bg-surface-elevated)")
@@ -527,21 +493,13 @@ export const Header: React.FC<HeaderProps> = ({ title, subtitle }) => {
                       <div className="mt-1">
                         {!n.isRead ? (
                           <div
-                            className="rounded-full bg-brand"
-                            style={{
-                              width: "8px",
-                              height: "8px",
-                              boxShadow: "0 0 8px var(--text-brand)",
-                            }}
+                            className={"admin-static-d329d30301 rounded-full bg-brand"}
+
                           />
                         ) : (
                           <div
-                            className="rounded-full"
-                            style={{
-                              width: "8px",
-                              height: "8px",
-                              background: "var(--border)",
-                            }}
+                            className={"admin-static-18e8a2a041 rounded-full"}
+
                           />
                         )}
                       </div>
@@ -565,8 +523,8 @@ export const Header: React.FC<HeaderProps> = ({ title, subtitle }) => {
                         </div>
 
                         <p
-                          className="text-sm text-secondary mt-1 mr-0 mb-0 ml-0"
-                          style={{ lineHeight: 1.4 }}
+                          className={"admin-static-e838da691d text-sm text-secondary mt-1 mr-0 mb-0 ml-0"}
+
                         >
                           {n.body}
                         </p>
@@ -584,8 +542,8 @@ export const Header: React.FC<HeaderProps> = ({ title, subtitle }) => {
                           type="button"
                           onClick={(e) => handleMarkRead(n.id, e)}
                           title="Mark as read"
-                          className="bg-transparent border-0 text-muted cursor-pointer"
-                          style={{ padding: "0.2rem" }}
+                          className={"admin-static-8a6cc9fa27 bg-transparent border-0 text-muted cursor-pointer"}
+
                         >
                           <CheckCheck size={14} />
                         </button>
@@ -597,8 +555,8 @@ export const Header: React.FC<HeaderProps> = ({ title, subtitle }) => {
 
               {/* Footer */}
               <div
-                className="border-t bg-surface-elevated flex items-center justify-between"
-                style={{ padding: "0.65rem 1rem" }}
+                className={"admin-static-4987e28388 border-t bg-surface-elevated flex items-center justify-between"}
+
               >
                 <button
                   type="button"
@@ -632,55 +590,43 @@ export const Header: React.FC<HeaderProps> = ({ title, subtitle }) => {
 
         {/* Live API Health Status */}
         <div
-          className={`admin-header-status inline-flex items-center gap-tight rounded-full text-micro font-semibold ${
+          className={"admin-static-3e43a68088 " + (`admin-header-status inline-flex items-center gap-tight rounded-full text-micro font-semibold ${
             healthStatus === "healthy"
               ? "bg-success-subtle text-success"
               : healthStatus === "offline"
                 ? "bg-danger-subtle text-danger"
                 : ""
-          }`}
-          style={{
-            padding: "0.2rem 0.55rem",
-            border:
+          }`)}
+          style={{border:
               healthStatus === "healthy"
                 ? "1px solid var(--color-success-border)"
                 : healthStatus === "degraded"
                   ? "1px solid var(--color-warning)"
                   : healthStatus === "offline"
                     ? "1px solid var(--color-danger-border)"
-                    : "1px solid var(--border-light)",
-            background:
+                    : "1px solid var(--border-light)", background:
               healthStatus === "degraded"
                 ? "rgba(245, 158, 11, 0.14)"
                 : healthStatus === "checking"
                   ? "var(--bg-surface-elevated)"
-                  : undefined,
-            color:
+                  : undefined, color:
               healthStatus === "degraded"
                 ? "var(--color-warning)"
                 : healthStatus === "checking"
                   ? "var(--text-muted)"
-                  : undefined,
-            letterSpacing: "0.01em",
-          }}
+                  : undefined}}
           title={healthTooltip}
         >
           <span
-            className={
-              healthStatus === "healthy" ? "pulse-dot success" : "rounded-full"
-            }
-            style={{
-              width: "5px",
-              height: "5px",
-              background:
+            className={"admin-static-f06f8ef56f " + (healthStatus === "healthy" ? "pulse-dot success" : "rounded-full")}
+            style={{background:
                 healthStatus === "degraded"
                   ? "var(--color-warning)"
                   : healthStatus === "offline"
                     ? "var(--color-danger)"
                     : healthStatus === "checking"
                       ? "var(--text-muted)"
-                      : undefined,
-            }}
+                      : undefined}}
           />
           <span>
             {healthStatus === "healthy"
@@ -695,20 +641,20 @@ export const Header: React.FC<HeaderProps> = ({ title, subtitle }) => {
 
         {/* Admin Profile & Logout */}
         <div
-          className="admin-header-profile flex items-center gap-2 border-l"
-          style={{ paddingLeft: "0.45rem" }}
+          className={"admin-static-37dff984a7 admin-header-profile flex items-center gap-2 border-l"}
+
         >
           <div
-            className="flex flex-col items-end"
-            style={{ fontSize: "0.71rem", lineHeight: 1.25 }}
+            className={"admin-static-1edb0b5d67 flex flex-col items-end"}
+
           >
             <span className="font-semibold text-primary">
               {adminUser?.fullName || "Administrator"}
             </span>
             {(adminUser?.email || adminUser?.phone) && (
               <span
-                className="text-brand font-semibold"
-                style={{ fontSize: "0.64rem" }}
+                className={"admin-static-9d17cdbdf4 text-brand font-semibold"}
+
               >
                 {adminUser.email || adminUser.phone}
               </span>
@@ -721,14 +667,8 @@ export const Header: React.FC<HeaderProps> = ({ title, subtitle }) => {
             onClick={() => setShowLogoutConfirm(true)}
             disabled={isLoggingOut}
             title="Sign Out of Admin Control Portal"
-            className="inline-flex items-center justify-center rounded-md bg-danger-subtle text-danger text-label font-semibold"
-            style={{
-              gap: "0.3rem",
-              padding: "0.3rem 0.62rem",
-              border: "1px solid var(--color-danger-border)",
-              cursor: isLoggingOut ? "not-allowed" : "pointer",
-              transition: "all 0.15s ease",
-            }}
+            className={"admin-static-1d732428f7 inline-flex items-center justify-center rounded-md bg-danger-subtle text-danger text-label font-semibold"}
+            style={{cursor: isLoggingOut ? "not-allowed" : "pointer"}}
             onMouseEnter={(e) => {
               e.currentTarget.style.backgroundColor = "var(--color-danger)";
               e.currentTarget.style.color = "#ffffff";

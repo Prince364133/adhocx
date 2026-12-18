@@ -34,58 +34,16 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
   actions,
   style = {},
 }) => {
-  const pillColors =
-    liveTone === "success"
-      ? {
-          bg: "var(--color-success-bg)",
-          border: "var(--color-success-border)",
-          color: "var(--color-success)",
-          dotClass: "success",
-        }
-      : liveTone === "warning"
-        ? {
-            bg: "var(--color-warning-bg)",
-            border: "var(--color-warning-border)",
-            color: "var(--color-warning)",
-            dotClass: "warning",
-          }
-        : liveTone === "info"
-          ? {
-              bg: "var(--color-info-bg)",
-              border: "var(--color-info-border)",
-              color: "var(--color-info)",
-              dotClass: "info",
-            }
-          : liveTone === "neutral"
-            ? {
-                bg: "var(--bg-surface-elevated)",
-                border: "var(--border)",
-                color: "var(--text-secondary)",
-                dotClass: "purple",
-              }
-            : {
-                bg: "var(--brand-primary-subtle)",
-                border: "var(--brand-primary-border)",
-                color: "var(--text-brand)",
-                dotClass: "purple",
-              };
-
   return (
     <div
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        gap: "0.35rem",
-        paddingTop: "0.28rem",
-        marginBottom: "0.5rem",
-        ...style,
-      }}
+      className="admin-page-header"
+      style={style}
     >
       {breadcrumbs && breadcrumbs.length > 0 && (
         <nav
           aria-label="Breadcrumb"
-          className="flex items-center text-caption text-muted font-medium"
-          style={{ gap: "0.3rem" }}
+          className={"admin-static-48b783bb7b flex items-center text-caption text-muted font-medium"}
+
         >
           {breadcrumbs.map((crumb, idx) => (
             <React.Fragment key={idx}>
@@ -93,11 +51,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
               {crumb.href ? (
                 <Link
                   href={crumb.href}
-                  style={{
-                    color: "var(--text-secondary)",
-                    textDecoration: "none",
-                    transition: "color 0.15s ease",
-                  }}
+                  className="admin-static-9c07d03530"
                 >
                   {crumb.label}
                 </Link>
@@ -112,24 +66,12 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
       )}
 
       <div className="page-header-content flex justify-between items-start gap-4 flex-wrap">
-        <div className="page-header-main min-w-0" style={{ flex: "1 1 300px" }}>
+        <div className={"admin-static-b46b96af8e page-header-main min-w-0"} >
           <div className="page-header-title-row flex items-center gap-medium flex-wrap">
             {backHref ? (
               <Link
                 href={backHref}
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: "0.28rem",
-                  padding: "0.24rem 0.56rem",
-                  borderRadius: "var(--radius-md)",
-                  border: "1px solid var(--border)",
-                  background: "var(--bg-surface)",
-                  color: "var(--text-secondary)",
-                  fontSize: "0.74rem",
-                  fontWeight: 600,
-                  transition: "background-color 0.15s ease, color 0.15s ease",
-                }}
+                className="admin-static-ec6474dfb1"
               >
                 <ArrowLeft size={13} />
                 <span>{backLabel}</span>
@@ -138,12 +80,8 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
               <button
                 type="button"
                 onClick={onBack}
-                className="inline-flex items-center rounded-md border bg-surface text-secondary text-control font-semibold cursor-pointer"
-                style={{
-                  gap: "0.28rem",
-                  padding: "0.24rem 0.56rem",
-                  transition: "background-color 0.15s ease, color 0.15s ease",
-                }}
+                className={"admin-static-a1ff3dbde5 inline-flex items-center rounded-md border bg-surface text-secondary text-control font-semibold cursor-pointer"}
+
               >
                 <ArrowLeft size={13} />
                 <span>{backLabel}</span>
@@ -154,20 +92,11 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
 
             {liveStatus && (
               <span
-                className="inline-flex items-center rounded-full font-semibold whitespace-nowrap"
-                style={{
-                  gap: "0.3rem",
-                  padding: "0.15rem 0.48rem",
-                  background: pillColors.bg,
-                  border: `1px solid ${pillColors.border}`,
-                  color: pillColors.color,
-                  fontSize: "0.66rem",
-                  letterSpacing: "0.02em",
-                }}
+                className={`admin-static-ce45b8ca1f page-header-live-status page-header-live-status--${liveTone} inline-flex items-center rounded-full font-semibold whitespace-nowrap`}
               >
                 <span
-                  className={`pulse-dot ${pillColors.dotClass}`}
-                  style={{ width: "5px", height: "5px" }}
+                  className={`admin-static-f06f8ef56f pulse-dot ${liveTone === "neutral" ? "neutral" : liveTone}`}
+
                 />
                 <span>{liveStatus}</span>
               </span>

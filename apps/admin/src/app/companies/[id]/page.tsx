@@ -85,32 +85,6 @@ const companyStatusOptions = [
   { value: "TERMINATED", label: "Terminated" },
 ] as const;
 
-const fieldStyle: React.CSSProperties = {
-  width: "100%",
-  boxSizing: "border-box",
-  padding: "0.65rem 0.75rem",
-  border: "1px solid var(--border-light)",
-  borderRadius: "var(--radius-md)",
-  background: "var(--bg-surface)",
-  color: "var(--text-primary)",
-  font: "inherit",
-};
-
-const labelStyle: React.CSSProperties = {
-  display: "flex",
-  flexDirection: "column",
-  gap: "0.4rem",
-  color: "var(--text-secondary)",
-  fontSize: "0.8125rem",
-  fontWeight: 600,
-};
-
-const formGridStyle: React.CSSProperties = {
-  display: "grid",
-  gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 230px), 1fr))",
-  gap: "1rem",
-};
-
 function Field({
   label,
   value,
@@ -137,7 +111,7 @@ function Field({
   readOnly?: boolean;
 }) {
   return (
-    <label style={labelStyle}>
+    <label className="form-label company-form-label">
       {label}
       <input
         type={type}
@@ -150,7 +124,7 @@ function Field({
         title={title}
         placeholder={placeholder}
         readOnly={readOnly}
-        style={{ ...fieldStyle, ...(readOnly ? { opacity: 0.75 } : {}) }}
+        className={`form-input company-form-field${readOnly ? " is-readonly" : ""}`}
       />
     </label>
   );
@@ -172,7 +146,7 @@ function TextAreaField({
   placeholder?: string;
 }) {
   return (
-    <label style={labelStyle}>
+    <label className="form-label company-form-label">
       {label}
       <textarea
         value={value}
@@ -180,7 +154,7 @@ function TextAreaField({
         required={required}
         rows={rows}
         placeholder={placeholder}
-        style={{ ...fieldStyle, resize: "vertical" }}
+        className="form-textarea company-form-field is-multiline"
       />
     </label>
   );
@@ -198,14 +172,14 @@ function SectionCard({
   children: React.ReactNode;
 }) {
   return (
-    <Card padding="lg" style={{ marginBottom: "1rem" }}>
+    <Card padding="lg" className="admin-static-992b7d83bd">
       <div className="flex justify-between items-start gap-4 mb-5 flex-wrap">
         <div>
           <h2 className="m-0 text-primary text-lg">{title}</h2>
           {description && (
             <p
-              className="text-secondary text-base"
-              style={{ margin: "0.35rem 0 0" }}
+              className={"admin-static-99fb7b7292 text-secondary text-base"}
+
             >
               {description}
             </p>
@@ -228,20 +202,16 @@ function DataTable({
   return (
     <div className="overflow-x-auto">
       <table
-        className="w-full"
-        style={{ borderCollapse: "collapse", minWidth: 680 }}
+        className={"admin-static-f18cb1271d w-full"}
+
       >
         <thead>
           <tr>
             {headers.map((header) => (
               <th
                 key={header}
-                className="text-left text-muted uppercase whitespace-nowrap text-caption"
-                style={{
-                  padding: "0.7rem 0.75rem",
-                  borderBottom: "1px solid var(--border-light)",
-                  letterSpacing: "0.04em",
-                }}
+                className={"admin-static-7f6d74566a text-left text-muted uppercase whitespace-nowrap text-caption"}
+
               >
                 {header}
               </th>
@@ -257,12 +227,8 @@ function DataTable({
 function TableCell({ children }: { children: React.ReactNode }) {
   return (
     <td
-      className="text-primary text-base"
-      style={{
-        padding: "0.8rem 0.75rem",
-        borderBottom: "1px solid var(--border-light)",
-        verticalAlign: "middle",
-      }}
+      className={"admin-static-e31a4cf0d0 text-primary text-base"}
+
     >
       {children}
     </td>
@@ -295,7 +261,7 @@ function SearchBox({
       placeholder={label}
       value={value}
       onChange={(event) => onChange(event.target.value)}
-      style={{ ...fieldStyle, maxWidth: 360, marginBottom: "1rem" }}
+      className="form-input company-form-field company-search-field"
     />
   );
 }
@@ -1211,7 +1177,7 @@ export default function CompanyProfilePage() {
           { label: company.name },
         ]}
         actions={
-          <Link href="/companies" style={{ textDecoration: "none" }}>
+          <Link href="/companies" className="admin-static-140a806f1a">
             <Button variant="outline" leftIcon={<ArrowLeft size={16} />}>
               Companies
             </Button>
@@ -1224,22 +1190,13 @@ export default function CompanyProfilePage() {
       {hqOfficeWarning && (
         <div
           role="alert"
-          className="flex items-start justify-between mb-4 rounded-md text-base gap-medium"
-          style={{
-            padding: "0.75rem 0.9rem",
-            background: "rgba(245, 158, 11, 0.12)",
-            border: "1px solid var(--color-warning)",
-            color: "var(--text-primary)",
-          }}
+          className={"admin-static-ea6cb3b89a flex items-start justify-between mb-4 rounded-md text-base gap-medium"}
+
         >
           <div className="flex items-start gap-medium">
             <AlertTriangle
               size={16}
-              style={{
-                flexShrink: 0,
-                marginTop: 2,
-                color: "var(--color-warning)",
-              }}
+              className="admin-static-690366a2fa"
             />
             <span>{hqOfficeWarning}</span>
           </div>
@@ -1254,33 +1211,25 @@ export default function CompanyProfilePage() {
         </div>
       )}
 
-      <Card padding="md" style={{ marginBottom: "1rem" }}>
+      <Card padding="md" className="admin-static-992b7d83bd">
         <div className="flex items-center gap-4 flex-wrap">
           <div
             aria-label={company.name}
-            className="flex-shrink-0 rounded-md bg-brand-subtle grid text-brand"
-            style={{
-              width: 58,
-              height: 58,
-              border: "1px solid var(--border-light)",
-              backgroundImage: resolvedLogoUrl
+            className={"admin-static-4b43af9979 flex-shrink-0 rounded-md bg-brand-subtle grid text-brand"}
+            style={{backgroundImage: resolvedLogoUrl
                 ? `url("${resolvedLogoUrl}")`
-                : undefined,
-              backgroundSize: "cover",
-              backgroundPosition: "center",
-              placeItems: "center",
-            }}
+                : undefined}}
           >
             {!resolvedLogoUrl && <Building2 size={24} />}
           </div>
-          <div style={{ flex: "1 1 220px" }}>
+          <div className="admin-static-09b2b5aff4">
             <div className="flex items-center flex-wrap gap-medium">
               <strong className="text-primary text-title-sm">
                 {company.name}
               </strong>
               <StatusBadge status={company.status} size="sm" />
             </div>
-            <div className="text-secondary text-base" style={{ marginTop: 4 }}>
+            <div className={"admin-static-eb2cdaa55e text-secondary text-base"} >
               {company.industry || "Industry not set"} ·{" "}
               {company.city || "Location not set"}
             </div>
@@ -1297,11 +1246,8 @@ export default function CompanyProfilePage() {
       </Card>
 
       <div
-        className="grid gap-4"
-        style={{
-          gridTemplateColumns: "minmax(190px, 230px) minmax(0, 1fr)",
-          alignItems: "start",
-        }}
+        className={"admin-static-8a7fddef02 grid gap-4"}
+
       >
         <Card padding="sm">
           <nav aria-label="Company profile sections" className="grid gap-1">
@@ -1314,22 +1260,14 @@ export default function CompanyProfilePage() {
                   setNotice(null);
                 }}
                 aria-current={section === item.id ? "page" : undefined}
-                className="flex items-center w-full rounded-md text-left text-base cursor-pointer"
-                style={{
-                  gap: "0.65rem",
-                  padding: "0.7rem 0.75rem",
-                  border: 0,
-                  color:
+                className={"admin-static-9de885d401 flex items-center w-full rounded-md text-left text-base cursor-pointer"}
+                style={{color:
                     section === item.id
                       ? "var(--text-brand)"
-                      : "var(--text-secondary)",
-                  background:
+                      : "var(--text-secondary)", background:
                     section === item.id
                       ? "var(--brand-primary-subtle)"
-                      : "transparent",
-                  font: "inherit",
-                  fontWeight: section === item.id ? 700 : 500,
-                }}
+                      : "transparent", fontWeight: section === item.id ? 700 : 500}}
               >
                 {item.icon}
                 {item.label}
@@ -1340,8 +1278,8 @@ export default function CompanyProfilePage() {
 
         <div aria-live="polite">
           <div
-            className="flex items-center gap-2 text-secondary text-body-sm"
-            style={{ margin: "0.15rem 0 0.8rem" }}
+            className={"admin-static-3086efaa63 flex items-center gap-2 text-secondary text-body-sm"}
+
           >
             {currentSection?.icon}
             <span>{currentSection?.label}</span>
@@ -1366,9 +1304,9 @@ export default function CompanyProfilePage() {
               {organizationEditing ? (
                 <Form
                   onSubmit={saveOrganization}
-                  style={{ display: "grid", gap: "1rem" }}
+                  className="admin-static-2b8334d34f"
                 >
-                  <div style={formGridStyle}>
+                  <div className="company-form-grid">
                     <Field
                       label="Company name"
                       value={organizationDraft.name}
@@ -1443,7 +1381,7 @@ export default function CompanyProfilePage() {
                         }))
                       }
                     />
-                    <label style={labelStyle}>
+                    <label className="form-label company-form-label">
                       Company status
                       <select
                         aria-label="Company status"
@@ -1454,7 +1392,7 @@ export default function CompanyProfilePage() {
                             status: event.target.value,
                           }))
                         }
-                        style={fieldStyle}
+                        className="form-select company-form-field"
                       >
                         {companyStatusOptions.map((option) => (
                           <option key={option.value} value={option.value}>
@@ -1550,11 +1488,11 @@ export default function CompanyProfilePage() {
                     ]}
                   />
                   <div
-                    className="mt-5 pt-4 flex items-start gap-6 flex-wrap"
-                    style={{ borderTop: "1px solid var(--border-light)" }}
+                    className={"admin-static-ea551a9be7 mt-5 pt-4 flex items-start gap-6 flex-wrap"}
+
                   >
                     <div>
-                      <label style={{ ...labelStyle, minWidth: 200 }}>
+                      <label className="form-label company-form-label company-form-label--wide">
                         Company status
                         <select
                           aria-label="Company status"
@@ -1563,7 +1501,7 @@ export default function CompanyProfilePage() {
                           onChange={(event) =>
                             void updateCompanyStatus(event.target.value)
                           }
-                          style={fieldStyle}
+                          className="form-select company-form-field"
                         >
                           {companyStatusOptions.map((option) => (
                             <option key={option.value} value={option.value}>
@@ -1577,12 +1515,12 @@ export default function CompanyProfilePage() {
                       </small>
                     </div>
                     <div>
-                      <label style={{ ...labelStyle, maxWidth: 320 }}>
+                      <label className="form-label company-form-label company-form-label--logo">
                         <span>
                           Company logo{" "}
                           <span
                             aria-hidden="true"
-                            style={{ color: "var(--color-danger, #dc2626)", fontWeight: 700 }}
+                            className="admin-static-bd636564a0"
                           >
                             *
                           </span>
@@ -1599,13 +1537,7 @@ export default function CompanyProfilePage() {
                             void uploadLogo(selected);
                             event.currentTarget.value = "";
                           }}
-                          style={{
-                            ...fieldStyle,
-                            padding: "0.45rem",
-                            borderColor: logoError
-                              ? "var(--color-danger, #dc2626)"
-                              : undefined,
-                          }}
+                          className={`form-input company-form-field company-file-input${logoError ? " has-error" : ""}`}
                         />
                       </label>
                       <small className="block text-muted mt-tight">
@@ -1614,12 +1546,8 @@ export default function CompanyProfilePage() {
                       {logoError && (
                         <small
                           role="alert"
-                          className="block mt-tight"
-                          style={{
-                            color: "var(--color-danger, #dc2626)",
-                            fontSize: "0.75rem",
-                            fontWeight: 600,
-                          }}
+                          className={"admin-static-757fc0a200 block mt-tight"}
+
                         >
                           {logoError}
                         </small>
@@ -1627,8 +1555,8 @@ export default function CompanyProfilePage() {
                     </div>
                   </div>
                   <div
-                    className="mt-5 pt-4 flex items-center justify-between gap-4 flex-wrap"
-                    style={{ borderTop: "1px solid var(--border-light)" }}
+                    className={"admin-static-ea551a9be7 mt-5 pt-4 flex items-center justify-between gap-4 flex-wrap"}
+
                   >
                     <div>
                       <div className="text-body font-bold text-primary">
@@ -1673,9 +1601,9 @@ export default function CompanyProfilePage() {
               {legalEditing ? (
                 <Form
                   onSubmit={saveLegal}
-                  style={{ display: "grid", gap: "1rem" }}
+                  className="admin-static-2b8334d34f"
                 >
-                  <div style={formGridStyle}>
+                  <div className="company-form-grid">
                     <Field
                       label="Legal entity name"
                       value={legalDraft.legalEntityName}
@@ -1716,8 +1644,8 @@ export default function CompanyProfilePage() {
                     />
                   </div>
                   <label
-                    className="flex items-center text-secondary text-body"
-                    style={{ gap: "0.55rem" }}
+                    className={"admin-static-50720645e8 flex items-center text-secondary text-body"}
+
                   >
                     <input
                       type="checkbox"
@@ -1766,11 +1694,8 @@ export default function CompanyProfilePage() {
                     ]}
                   />
                   <div
-                    className="mt-4 rounded-md text-secondary flex gap-2 text-compact"
-                    style={{
-                      padding: "0.8rem 0.9rem",
-                      background: "var(--bg-surface-subtle, var(--bg-surface))",
-                    }}
+                    className={"admin-static-ce5c09d33d mt-4 rounded-md text-secondary flex gap-2 text-compact"}
+
                   >
                     <Shield size={15} /> Tax and registration identifiers are
                     stored in the company profile.
@@ -1778,7 +1703,7 @@ export default function CompanyProfilePage() {
                 </>
               )}
 
-              <div className="mt-5 pt-4" style={{ borderTop: "1px solid var(--border-light)" }}>
+              <div className={"admin-static-ea551a9be7 mt-5 pt-4"} >
                 <EntityDocumentsSection
                   entityType="CORPORATE"
                   entityId={companyId}
@@ -1826,7 +1751,7 @@ export default function CompanyProfilePage() {
                     <tr key={office.id}>
                       <TableCell>
                         <strong>{office.name}</strong>
-                        <div className="text-muted" style={{ marginTop: 3 }}>
+                        <div className={"admin-static-3d494aad71 text-muted"} >
                           {office.code}
                         </div>
                       </TableCell>
@@ -1837,7 +1762,7 @@ export default function CompanyProfilePage() {
                       </TableCell>
                       <TableCell>
                         {office.contactName || "—"}
-                        <div className="text-muted" style={{ marginTop: 3 }}>
+                        <div className={"admin-static-3d494aad71 text-muted"} >
                           {office.contactEmail || office.contactPhone || ""}
                         </div>
                       </TableCell>
@@ -1905,7 +1830,7 @@ export default function CompanyProfilePage() {
                     <tr key={department.id}>
                       <TableCell>
                         <strong>{department.name}</strong>
-                        <div className="text-muted" style={{ marginTop: 3 }}>
+                        <div className={"admin-static-3d494aad71 text-muted"} >
                           {department.code}
                         </div>
                       </TableCell>
@@ -1977,7 +1902,7 @@ export default function CompanyProfilePage() {
                     <tr key={zone.id}>
                       <TableCell>
                         <strong>{zone.name}</strong>
-                        <div className="text-muted" style={{ marginTop: 3 }}>
+                        <div className={"admin-static-3d494aad71 text-muted"} >
                           {zone.code}
                         </div>
                       </TableCell>
@@ -2005,8 +1930,8 @@ export default function CompanyProfilePage() {
                 )}
               </DataTable>
               <p
-                className="text-muted text-compact"
-                style={{ margin: "0.85rem 0 0" }}
+                className={"admin-static-000ebc01f0 text-muted text-compact"}
+
               >
                 Zones store a text description of their service area;
                 map-boundary drawing is not currently supported.
@@ -2050,7 +1975,7 @@ export default function CompanyProfilePage() {
                     <tr key={user.id}>
                       <TableCell>
                         <strong>{user.fullName}</strong>
-                        <div className="text-muted" style={{ marginTop: 3 }}>
+                        <div className={"admin-static-3d494aad71 text-muted"} >
                           {user.email || user.phone || "No contact"}
                         </div>
                       </TableCell>
@@ -2096,8 +2021,8 @@ export default function CompanyProfilePage() {
                 )}
               </DataTable>
               <p
-                className="text-muted text-compact"
-                style={{ margin: "0.85rem 0 0" }}
+                className={"admin-static-000ebc01f0 text-muted text-compact"}
+
               >
                 New accounts use the existing OTP sign-in flow. The company
                 profile does not send email invitations.
@@ -2132,10 +2057,10 @@ export default function CompanyProfilePage() {
                     <tr key={emp.id}>
                       <TableCell>
                         <strong>{emp.fullName}</strong>{" "}
-                        <span className="text-muted" style={{ fontSize: "0.75rem" }}>
+                        <span className={"admin-static-34c7a996e4 text-muted"} >
                           ({emp.employeeCode})
                         </span>
-                        <div className="text-muted" style={{ marginTop: 3 }}>
+                        <div className={"admin-static-3d494aad71 text-muted"} >
                           {emp.phoneNumber || emp.email || "No contact"}
                           {emp.email && emp.phoneNumber ? ` · ${emp.email}` : ""}
                         </div>
@@ -2181,7 +2106,7 @@ export default function CompanyProfilePage() {
                             aria-label="Delete employee"
                             title="Permanently delete employee and login account from database"
                           >
-                            <Trash2 size={14} style={{ marginRight: 4 }} />
+                            <Trash2 size={14} className="admin-static-1ac2df864b" />
                             Delete
                           </Button>
                         </div>
@@ -2213,19 +2138,16 @@ export default function CompanyProfilePage() {
         {drawerError && (
           <div
             role="alert"
-            className="flex items-start mb-4 rounded-md text-base gap-medium text-danger bg-danger-subtle"
-            style={{
-              padding: "0.75rem 0.9rem",
-              border: "1px solid var(--color-danger-border)",
-            }}
+            className={"admin-static-2a32b73099 flex items-start mb-4 rounded-md text-base gap-medium text-danger bg-danger-subtle"}
+
           >
-            <X size={16} style={{ flexShrink: 0, marginTop: 2 }} />
+            <X size={16} className="admin-static-186ea76ca5" />
             <span>{drawerError}</span>
           </div>
         )}
         {drawer === "office" && (
-          <Form onSubmit={saveOffice} style={{ display: "grid", gap: "1rem" }}>
-            <div style={formGridStyle}>
+          <Form onSubmit={saveOffice} className="admin-static-2b8334d34f">
+            <div className="company-form-grid">
               <Field
                 label="Office name"
                 value={officeDraft.name}
@@ -2391,9 +2313,9 @@ export default function CompanyProfilePage() {
         {drawer === "department" && (
           <Form
             onSubmit={saveDepartment}
-            style={{ display: "grid", gap: "1rem" }}
+            className="admin-static-2b8334d34f"
           >
-            <div style={formGridStyle}>
+            <div className="company-form-grid">
               <Field
                 label="Department name"
                 value={departmentDraft.name}
@@ -2425,7 +2347,7 @@ export default function CompanyProfilePage() {
                 }
               />
             </div>
-            <label style={labelStyle}>
+            <label className="form-label company-form-label">
               Office
               <select
                 value={departmentDraft.officeId || ""}
@@ -2435,7 +2357,7 @@ export default function CompanyProfilePage() {
                     officeId: event.target.value,
                   }))
                 }
-                style={fieldStyle}
+                className="form-select company-form-field"
               >
                 <option value="">All offices</option>
                 {departmentOfficeOptions.map((office) => (
@@ -2477,8 +2399,8 @@ export default function CompanyProfilePage() {
         )}
 
         {drawer === "zone" && (
-          <Form onSubmit={saveZone} style={{ display: "grid", gap: "1rem" }}>
-            <div style={formGridStyle}>
+          <Form onSubmit={saveZone} className="admin-static-2b8334d34f">
+            <div className="company-form-grid">
               <Field
                 label="Zone name"
                 value={zoneDraft.name}
@@ -2499,7 +2421,7 @@ export default function CompanyProfilePage() {
                 }
               />
             </div>
-            <label style={labelStyle}>
+            <label className="form-label company-form-label">
               Office
               <select
                 required
@@ -2510,7 +2432,7 @@ export default function CompanyProfilePage() {
                     officeId: event.target.value,
                   }))
                 }
-                style={fieldStyle}
+                className="form-select company-form-field"
               >
                 <option value="">Select an office</option>
                 {zoneOfficeOptions.map((office) => (
@@ -2578,8 +2500,8 @@ export default function CompanyProfilePage() {
         )}
 
         {drawer === "user" && (
-          <Form onSubmit={saveUser} style={{ display: "grid", gap: "1rem" }}>
-            <div style={formGridStyle}>
+          <Form onSubmit={saveUser} className="admin-static-2b8334d34f">
+            <div className="company-form-grid">
               <Field
                 label="Full name"
                 value={userDraft.fullName}
@@ -2625,7 +2547,7 @@ export default function CompanyProfilePage() {
                 />
               )}
             </div>
-            <label style={labelStyle}>
+            <label className="form-label company-form-label">
               Corporate role
               <select
                 value={userDraft.corporateRole}
@@ -2635,7 +2557,7 @@ export default function CompanyProfilePage() {
                     corporateRole: event.target.value,
                   }))
                 }
-                style={fieldStyle}
+                className="form-select company-form-field"
               >
                 {roleOptions.map((role) => (
                   <option key={role.value} value={role.value}>
@@ -2645,21 +2567,18 @@ export default function CompanyProfilePage() {
               </select>
             </label>
             <fieldset
-              className="rounded-md"
-              style={{
-                border: "1px solid var(--border-light)",
-                padding: "0.8rem 1rem",
-              }}
+              className={"admin-static-3e56711f03 rounded-md"}
+
             >
               <legend
-                className="text-secondary text-base font-semibold"
-                style={{ padding: "0 0.35rem" }}
+                className={"admin-static-46decf72ca text-secondary text-base font-semibold"}
+
               >
                 Office access
               </legend>
               <p
-                className="text-muted text-sm"
-                style={{ margin: "0 0 0.7rem" }}
+                className={"admin-static-e7474809cb text-muted text-sm"}
+
               >
                 Leave all offices unchecked to allow access to every office in
                 this company.
@@ -2669,12 +2588,12 @@ export default function CompanyProfilePage() {
                   Add an active office to configure office-specific access.
                 </span>
               ) : (
-                <div className="grid" style={{ gap: "0.55rem" }}>
+                <div className={"admin-static-50720645e8 grid"} >
                   {userOfficeOptions.map((office) => (
                     <label
                       key={office.id}
-                      className="flex items-center text-primary text-body-md"
-                      style={{ gap: "0.55rem" }}
+                      className={"admin-static-50720645e8 flex items-center text-primary text-body-md"}
+
                     >
                       <input
                         type="checkbox"
@@ -2759,16 +2678,12 @@ function NoticeBanner({ notice }: { notice: NonNullable<Notice> }) {
   return (
     <div
       role={isError ? "alert" : "status"}
-      className="flex items-start mb-4 rounded-md text-base gap-medium"
-      style={{
-        padding: "0.75rem 0.9rem",
-        color: isError
+      className={"admin-static-4b2e7fa7e8 flex items-start mb-4 rounded-md text-base gap-medium"}
+      style={{color: isError
           ? "var(--color-danger)"
-          : "var(--color-success, var(--text-brand))",
-        background: isError
+          : "var(--color-success, var(--text-brand))", background: isError
           ? "var(--color-danger-bg)"
-          : "var(--brand-primary-subtle)",
-      }}
+          : "var(--brand-primary-subtle)"}}
     >
       {isError ? <X size={16} /> : <Check size={16} />}
       <span>{notice.text}</span>
@@ -2778,7 +2693,7 @@ function NoticeBanner({ notice }: { notice: NonNullable<Notice> }) {
 
 function Metric({ label, value }: { label: string; value: number }) {
   return (
-    <div style={{ minWidth: 65 }}>
+    <div className="admin-static-167dc8c135">
       <strong className="block text-primary text-lg">{value}</strong>
       <span className="text-muted text-label">{label}</span>
     </div>
@@ -2787,13 +2702,13 @@ function Metric({ label, value }: { label: string; value: number }) {
 
 function InfoGrid({ items }: { items: [string, string | null | undefined][] }) {
   return (
-    <div style={formGridStyle}>
+    <div className="company-form-grid">
       {items.map(([label, value]) => (
         <div key={label} className="min-w-0">
           <div className="text-muted text-label mb-tight">{label}</div>
           <div
-            className="text-primary text-body-lg"
-            style={{ overflowWrap: "anywhere" }}
+            className={"admin-static-408df8584c text-primary text-body-lg"}
+
           >
             {value || "—"}
           </div>
@@ -2814,8 +2729,8 @@ function FormActions({
 }) {
   return (
     <div
-      className="flex justify-end gap-medium"
-      style={{ marginTop: "0.3rem" }}
+      className={"admin-static-f10b735af5 flex justify-end gap-medium"}
+
     >
       <Button
         type="button"
@@ -2887,8 +2802,8 @@ function ActiveCheckbox({
 }) {
   return (
     <label
-      className="flex items-center text-secondary text-body-md"
-      style={{ gap: "0.55rem" }}
+      className={"admin-static-50720645e8 flex items-center text-secondary text-body-md"}
+
     >
       <input
         type="checkbox"

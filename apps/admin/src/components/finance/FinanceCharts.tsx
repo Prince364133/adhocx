@@ -42,8 +42,8 @@ export const FinanceSparkline: React.FC<{
     <svg
       width={width}
       height={height}
-      className="flex-shrink-0"
-      style={{ overflow: "visible" }}
+      className={"admin-static-cd4bdba145 flex-shrink-0"}
+
     >
       <defs>
         <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
@@ -159,23 +159,23 @@ export const FinanceAreaChart: React.FC<{
 
   return (
     <div
-      className="bg-card border border-subtle rounded-lg shadow-card flex flex-col"
-      style={{ padding: "1.2rem 1.2rem 1rem", gap: "0.8rem" }}
+      className={"admin-static-d61abfda49 bg-card border border-subtle rounded-lg shadow-card flex flex-col"}
+
     >
       <div
-        className="flex justify-between items-center flex-wrap"
-        style={{ gap: "0.65rem" }}
+        className={"admin-static-9a63ec18c7 flex justify-between items-center flex-wrap"}
+
       >
         <div>
           <h3
-            className="font-bold text-primary m-0"
-            style={{ fontSize: "1.06rem" }}
+            className={"admin-static-619c1d3afe font-bold text-primary m-0"}
+
           >
             {title}
           </h3>
           <p
-            className="text-muted"
-            style={{ fontSize: "0.73rem", margin: "0.15rem 0 0 0" }}
+            className={"admin-static-9a422cf5bc text-muted"}
+
           >
             Interactive view of booking revenue and rate-card driver payouts
           </p>
@@ -183,8 +183,8 @@ export const FinanceAreaChart: React.FC<{
 
         {onMetricChange && (
           <div
-            className="flex bg-base rounded-md border border-subtle"
-            style={{ gap: "0.28rem", padding: "0.16rem" }}
+            className={"admin-static-d0d042682f flex bg-base rounded-md border border-subtle"}
+
           >
             {(
               [
@@ -197,22 +197,15 @@ export const FinanceAreaChart: React.FC<{
                 key={btn.id}
                 type="button"
                 onClick={() => onMetricChange(btn.id)}
-                className="rounded-sm text-caption border-0 cursor-pointer"
-                style={{
-                  padding: "0.24rem 0.56rem",
-                  fontWeight: selectedMetric === btn.id ? 700 : 500,
-                  background:
+                className={"admin-static-67d2ec5c61 rounded-sm text-caption border-0 cursor-pointer"}
+                style={{fontWeight: selectedMetric === btn.id ? 700 : 500, background:
                     selectedMetric === btn.id
                       ? "var(--bg-card)"
-                      : "transparent",
-                  color:
+                      : "transparent", color:
                     selectedMetric === btn.id
                       ? "var(--text-brand)"
-                      : "var(--text-muted)",
-                  boxShadow:
-                    selectedMetric === btn.id ? "var(--shadow-sm)" : "none",
-                  transition: "all 0.15s ease",
-                }}
+                      : "var(--text-muted)", boxShadow:
+                    selectedMetric === btn.id ? "var(--shadow-sm)" : "none"}}
               >
                 {btn.label}
               </button>
@@ -224,8 +217,8 @@ export const FinanceAreaChart: React.FC<{
       <div className="relative w-full overflow-x-auto">
         <svg
           viewBox={`0 0 ${width} ${height}`}
-          className="w-full block"
-          style={{ height: "auto", minWidth: "600px" }}
+          className={"admin-static-9e3bde2332 w-full block"}
+
           onMouseLeave={() => setHoverIndex(null)}
         >
           <defs>
@@ -378,22 +371,14 @@ export const FinanceAreaChart: React.FC<{
         {/* Hover Tooltip Overlay */}
         {hoveredPoint && hoverIndex !== null && (
           <div
-            className="absolute bg-card border rounded-md shadow-elevated pointer-events-none flex flex-col"
-            style={{
-              top: "12px",
-              left: `${Math.min(75, Math.max(15, (revCoords[hoverIndex].x / width) * 100))}%`,
-              transform: "translateX(-50%)",
-              padding: "0.65rem 0.85rem",
-              zIndex: 10,
-              gap: "0.3rem",
-              minWidth: "180px",
-            }}
+            className={"admin-static-9f00fa2c60 absolute bg-card border rounded-md shadow-elevated pointer-events-none flex flex-col"}
+            style={{left: `${Math.min(75, Math.max(15, (revCoords[hoverIndex].x / width) * 100))}%`}}
           >
             <div className="text-compact font-bold text-primary border-b border-subtle pb-1">
               {hoveredPoint.label}
             </div>
             <div className="flex justify-between text-sm gap-2">
-              <span className="font-semibold" style={{ color: "#2563EB" }}>
+              <span className={"admin-static-4957b28e9a font-semibold"} >
                 ● Gross Revenue:
               </span>
               <span className="font-bold text-primary">
@@ -401,7 +386,7 @@ export const FinanceAreaChart: React.FC<{
               </span>
             </div>
             <div className="flex justify-between text-sm gap-2">
-              <span className="font-semibold" style={{ color: "#16A34A" }}>
+              <span className={"admin-static-167f514f05 font-semibold"} >
                 ● Driver Payouts:
               </span>
               <span className="font-bold text-success">
@@ -410,8 +395,8 @@ export const FinanceAreaChart: React.FC<{
             </div>
             {hoveredPoint.transactions > 0 && (
               <div
-                className="flex justify-between text-caption text-muted"
-                style={{ paddingTop: "0.15rem" }}
+                className={"admin-static-32145e17af flex justify-between text-caption text-muted"}
+
               >
                 <span>Trips / Invoices:</span>
                 <span className="font-semibold">
@@ -427,15 +412,15 @@ export const FinanceAreaChart: React.FC<{
       <div className="flex gap-6 justify-center items-center pt-2 border-t border-subtle flex-wrap">
         <div className="flex items-center gap-compact text-compact text-secondary">
           <span
-            className="rounded-full inline-block"
-            style={{ width: "10px", height: "10px", background: "#2563EB" }}
+            className={"admin-static-2e71bd62d7 rounded-full inline-block"}
+
           />
           <span>Gross Booking Value (GMV)</span>
         </div>
         <div className="flex items-center gap-compact text-compact text-secondary">
           <span
-            className="rounded-full inline-block"
-            style={{ width: "10px", height: "10px", background: "#16A34A" }}
+            className={"admin-static-07b6047a51 rounded-full inline-block"}
+
           />
           <span>Driver Net Disbursements</span>
         </div>
@@ -477,19 +462,19 @@ export const FinanceBarComparisonChart: React.FC<{
 
   return (
     <div
-      className="bg-card border border-subtle rounded-lg shadow-card flex flex-col"
-      style={{ padding: "1.2rem 1.2rem 1rem", gap: "0.72rem" }}
+      className={"admin-static-17b55762d7 bg-card border border-subtle rounded-lg shadow-card flex flex-col"}
+
     >
       <div>
         <h3
-          className="font-bold text-primary m-0"
-          style={{ fontSize: "1.06rem" }}
+          className={"admin-static-619c1d3afe font-bold text-primary m-0"}
+
         >
           {title}
         </h3>
         <p
-          className="text-muted"
-          style={{ fontSize: "0.73rem", margin: "0.15rem 0 0 0" }}
+          className={"admin-static-9a422cf5bc text-muted"}
+
         >
           Side-by-side booking revenue and rate-card driver payouts
         </p>
@@ -498,8 +483,8 @@ export const FinanceBarComparisonChart: React.FC<{
       <div className="relative w-full overflow-x-auto">
         <svg
           viewBox={`0 0 ${width} ${height}`}
-          className="w-full block"
-          style={{ height: "auto", minWidth: "600px" }}
+          className={"admin-static-9e3bde2332 w-full block"}
+
           onMouseLeave={() => setHoverIndex(null)}
         >
           {/* Y Grid lines */}
@@ -590,13 +575,13 @@ export const FinanceBarComparisonChart: React.FC<{
 
         {hoverIndex !== null && safePoints[hoverIndex] && (
           <div
-            className="absolute bg-card border rounded-md shadow-elevated text-sm flex gap-4 items-center"
-            style={{ top: "8px", right: "24px", padding: "0.5rem 0.85rem" }}
+            className={"admin-static-13e73505c5 absolute bg-card border rounded-md shadow-elevated text-sm flex gap-4 items-center"}
+
           >
             <span className="font-bold text-primary">
               {safePoints[hoverIndex].label}:
             </span>
-            <span className="font-semibold" style={{ color: "#2563EB" }}>
+            <span className={"admin-static-4957b28e9a font-semibold"} >
               Revenue: {formatINR(safePoints[hoverIndex].revenue)}
             </span>
             <span className="text-success font-semibold">
@@ -609,25 +594,15 @@ export const FinanceBarComparisonChart: React.FC<{
       <div className="flex gap-6 justify-center items-center border-t border-subtle pt-2">
         <div className="flex items-center gap-compact text-control-lg text-secondary">
           <span
-            className="inline-block"
-            style={{
-              width: "10px",
-              height: "10px",
-              borderRadius: "2px",
-              background: "#2563EB",
-            }}
+            className={"admin-static-334e72d451 inline-block"}
+
           />
           <span>Booking Revenue</span>
         </div>
         <div className="flex items-center gap-compact text-control-lg text-secondary">
           <span
-            className="inline-block"
-            style={{
-              width: "10px",
-              height: "10px",
-              borderRadius: "2px",
-              background: "var(--color-success)",
-            }}
+            className={"admin-static-9860ac760e inline-block"}
+
           />
           <span>Driver Earnings Settled</span>
         </div>
@@ -642,19 +617,19 @@ export const RevenueCategoryBreakdownCard: React.FC<{
 }> = ({ categories = [], totalRevenue = 0 }) => {
   return (
     <div
-      className="bg-card border border-subtle rounded-lg shadow-card flex flex-col"
-      style={{ padding: "1.2rem 1.2rem 1rem", gap: "0.8rem" }}
+      className={"admin-static-d61abfda49 bg-card border border-subtle rounded-lg shadow-card flex flex-col"}
+
     >
       <div>
         <h3
-          className="font-bold text-primary m-0"
-          style={{ fontSize: "1.06rem" }}
+          className={"admin-static-619c1d3afe font-bold text-primary m-0"}
+
         >
           Vehicle Fleet & Category Revenue Breakdown
         </h3>
         <p
-          className="text-muted"
-          style={{ fontSize: "0.73rem", margin: "0.15rem 0 0 0" }}
+          className={"admin-static-9a422cf5bc text-muted"}
+
         >
           Contribution of each vehicle class to platform gross bookings and
           fulfilled volume
@@ -663,13 +638,13 @@ export const RevenueCategoryBreakdownCard: React.FC<{
 
       {categories.length === 0 ? (
         <div
-          className="text-center text-muted"
-          style={{ padding: "1.4rem 1rem", fontSize: "0.775rem" }}
+          className={"admin-static-ae18d6c626 text-center text-muted"}
+
         >
           No category booking records available for this timeframe
         </div>
       ) : (
-        <div className="flex flex-col" style={{ gap: "0.8rem" }}>
+        <div className={"admin-static-54366280be flex flex-col"} >
           {categories.map((cat, idx) => {
             const pct =
               totalRevenue > 0
@@ -678,12 +653,12 @@ export const RevenueCategoryBreakdownCard: React.FC<{
             return (
               <div
                 key={idx}
-                className="flex flex-col"
-                style={{ gap: "0.3rem" }}
+                className={"admin-static-48b783bb7b flex flex-col"}
+
               >
                 <div
-                  className="flex justify-between items-center"
-                  style={{ fontSize: "0.775rem" }}
+                  className={"admin-static-1e57894f16 flex justify-between items-center"}
+
                 >
                   <div className="flex items-center gap-snug">
                     <span className="font-bold text-primary">
@@ -693,29 +668,25 @@ export const RevenueCategoryBreakdownCard: React.FC<{
                       ({cat.count} fulfilled trips)
                     </span>
                   </div>
-                  <div className="flex items-center" style={{ gap: "0.55rem" }}>
+                  <div className={"admin-static-50720645e8 flex items-center"} >
                     <span className="font-bold text-primary">
                       {formatINR(cat.revenue)}
                     </span>
                     <span
-                      className="text-caption font-semibold text-brand text-right"
-                      style={{ minWidth: "34px" }}
+                      className={"admin-static-f03540fd46 text-caption font-semibold text-brand text-right"}
+
                     >
                       {pct}%
                     </span>
                   </div>
                 </div>
                 <div
-                  className="w-full bg-base rounded-full overflow-hidden"
-                  style={{ height: "8px" }}
+                  className={"admin-static-6f30f75c6a w-full bg-base rounded-full overflow-hidden"}
+
                 >
                   <div
-                    className="h-full rounded-full"
-                    style={{
-                      width: `${Math.max(2, Math.min(100, pct))}%`,
-                      background: "var(--brand-primary-gradient)",
-                      transition: "width 0.4s ease",
-                    }}
+                    className={"admin-static-82dff0db11 h-full rounded-full"}
+                    style={{width: `${Math.max(2, Math.min(100, pct))}%`}}
                   />
                 </div>
               </div>

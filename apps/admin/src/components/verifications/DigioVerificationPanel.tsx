@@ -183,8 +183,8 @@ export const DigioVerificationPanel: React.FC<DigioVerificationPanelProps> = ({
     if (rec.verified && rec.complianceOk !== false) {
       return (
         <span
-          className="inline-flex items-center gap-1 text-caption font-bold"
-          style={{ color: "#10b981" }}
+          className={"admin-static-4303eeffcd inline-flex items-center gap-1 text-caption font-bold"}
+
         >
           <CheckCircle2 size={12} /> Verified
           {rec.matchScore !== null && rec.matchScore !== undefined
@@ -196,8 +196,8 @@ export const DigioVerificationPanel: React.FC<DigioVerificationPanelProps> = ({
     if (rec.verified && rec.complianceOk === false) {
       return (
         <span
-          className="inline-flex items-center gap-1 text-caption font-bold"
-          style={{ color: "#f59e0b" }}
+          className={"admin-static-c42b225626 inline-flex items-center gap-1 text-caption font-bold"}
+
         >
           <AlertTriangle size={12} /> Warning
         </span>
@@ -205,8 +205,8 @@ export const DigioVerificationPanel: React.FC<DigioVerificationPanelProps> = ({
     }
     return (
       <span
-        className="inline-flex items-center gap-1 text-caption font-bold"
-        style={{ color: "#f43f5e" }}
+        className={"admin-static-c25ef4e2f1 inline-flex items-center gap-1 text-caption font-bold"}
+
       >
         <XCircle size={12} /> Failed
       </span>
@@ -247,24 +247,19 @@ export const DigioVerificationPanel: React.FC<DigioVerificationPanelProps> = ({
 
   return (
     <div
-      className="mt-5"
-      style={{
-        padding: "1.1rem",
-        borderRadius: "12px",
-        background: "rgba(var(--brand-primary-rgb), 0.04)",
-        border: "1px solid rgba(var(--brand-primary-rgb), 0.22)",
-      }}
+      className={"admin-static-6c6bec125c mt-5"}
+
     >
       <div
-        className="flex justify-between items-center gap-3 flex-wrap"
-        style={{ paddingTop: "0.15rem", marginBottom: "0.9rem" }}
+        className={"admin-static-663c94b35a flex justify-between items-center gap-3 flex-wrap"}
+
       >
-        <div className="flex items-center" style={{ gap: "0.625rem" }}>
-          <ShieldCheck size={18} style={{ color: "var(--text-brand)" }} />
+        <div className={"admin-static-860c669137 flex items-center"} >
+          <ShieldCheck size={18} className="admin-static-5c7a419d2c" />
           <div>
             <h3
-              className="m-0 font-bold text-primary"
-              style={{ fontSize: "1.06rem" }}
+              className={"admin-static-619c1d3afe m-0 font-bold text-primary"}
+
             >
               Digio Driver Identity, DL & Vehicle RC Engine
             </h3>
@@ -280,12 +275,8 @@ export const DigioVerificationPanel: React.FC<DigioVerificationPanelProps> = ({
             type="button"
             onClick={loadVerifications}
             disabled={loading || running}
-            className="bg-surface border text-secondary text-sm font-semibold cursor-pointer flex items-center gap-tight"
-            style={{
-              padding: "0.45rem 0.75rem",
-              borderRadius: "8px",
-              transition: "all 0.15s ease",
-            }}
+            className={"admin-static-dd90df07ea bg-surface border text-secondary text-sm font-semibold cursor-pointer flex items-center gap-tight"}
+
           >
             <RefreshCw size={13} /> Refresh
           </button>
@@ -299,19 +290,12 @@ export const DigioVerificationPanel: React.FC<DigioVerificationPanelProps> = ({
                 ? "Applicant has not submitted documents yet"
                 : undefined
             }
-            className="bg-brand border-0 text-sm font-semibold flex items-center gap-compact shadow-sm"
-            style={{
-              padding: "0.45rem 0.9rem",
-              borderRadius: "8px",
-              color: "#ffffff",
-              cursor: running
+            className={"admin-static-d61ce0b1c5 bg-brand border-0 text-sm font-semibold flex items-center gap-compact shadow-sm"}
+            style={{cursor: running
                 ? "wait"
                 : item.verificationStatus === "PENDING"
                   ? "not-allowed"
-                  : "pointer",
-              opacity: item.verificationStatus === "PENDING" ? 0.6 : 1,
-              transition: "all 0.15s ease",
-            }}
+                  : "pointer", opacity: item.verificationStatus === "PENDING" ? 0.6 : 1}}
           >
             {running ? (
               <Loader2 size={13} className="animate-spin" />
@@ -325,15 +309,8 @@ export const DigioVerificationPanel: React.FC<DigioVerificationPanelProps> = ({
 
       {item.verificationStatus === "PENDING" && (
         <div
-          className="text-sm font-medium flex items-center gap-2"
-          style={{
-            padding: "0.55rem 0.85rem",
-            borderRadius: "8px",
-            background: "rgba(100, 116, 139, 0.1)",
-            border: "1px solid rgba(100, 116, 139, 0.25)",
-            color: "var(--text-secondary)",
-            marginBottom: "0.85rem",
-          }}
+          className={"admin-static-047a998268 text-sm font-medium flex items-center gap-2"}
+
         >
           <Info size={15} className="flex-shrink-0" />
           <span>Automated Digio suite will activate once the applicant completes onboarding and submits their documents.</span>
@@ -343,24 +320,18 @@ export const DigioVerificationPanel: React.FC<DigioVerificationPanelProps> = ({
       {/* Compliance Blockers & Warnings */}
       {item.verificationStatus !== "PENDING" && alerts.length > 0 && (
         <div
-          className="flex flex-col gap-compact"
-          style={{ marginBottom: "0.85rem" }}
+          className={"admin-static-6d6ac12cf0 flex flex-col gap-compact"}
+
         >
           {alerts.map((al, i) => {
             const isBlocker = al.severity === "BLOCKER";
             return (
               <div
                 key={`${al.code}-${i}`}
-                className="text-sm font-semibold flex items-center gap-snug"
-                style={{
-                  padding: "0.55rem 0.85rem",
-                  borderRadius: "8px",
-                  background: isBlocker
+                className={"admin-static-8f0aa687c0 text-sm font-semibold flex items-center gap-snug"}
+                style={{background: isBlocker
                     ? "rgba(244, 63, 94, 0.12)"
-                    : "rgba(245, 158, 11, 0.12)",
-                  border: `1px solid ${isBlocker ? "rgba(244, 63, 94, 0.35)" : "rgba(245, 158, 11, 0.35)"}`,
-                  color: isBlocker ? "#f43f5e" : "#d97706",
-                }}
+                    : "rgba(245, 158, 11, 0.12)", border: `1px solid ${isBlocker ? "rgba(244, 63, 94, 0.35)" : "rgba(245, 158, 11, 0.35)"}`, color: isBlocker ? "#f43f5e" : "#d97706"}}
               >
                 <ShieldAlert size={14} />
                 <span>
@@ -374,12 +345,8 @@ export const DigioVerificationPanel: React.FC<DigioVerificationPanelProps> = ({
 
       {statusBanner && (
         <div
-          className="animate-banner mb-3 bg-success-subtle text-success text-compact font-semibold"
-          style={{
-            padding: "0.6rem 0.85rem",
-            borderRadius: "8px",
-            border: "1px solid var(--color-success-border)",
-          }}
+          className={"admin-static-18521cce55 animate-banner mb-3 bg-success-subtle text-success text-compact font-semibold"}
+
         >
           {statusBanner}
         </div>
@@ -387,12 +354,8 @@ export const DigioVerificationPanel: React.FC<DigioVerificationPanelProps> = ({
 
       {errorMsg && (
         <div
-          className="animate-banner mb-3 bg-danger-subtle text-danger text-compact font-semibold"
-          style={{
-            padding: "0.6rem 0.85rem",
-            borderRadius: "8px",
-            border: "1px solid var(--color-danger-border)",
-          }}
+          className={"admin-static-a47103b402 animate-banner mb-3 bg-danger-subtle text-danger text-compact font-semibold"}
+
         >
           {errorMsg}
         </div>
@@ -405,11 +368,8 @@ export const DigioVerificationPanel: React.FC<DigioVerificationPanelProps> = ({
         </div>
       ) : (
         <div
-          className="grid mb-4"
-          style={{
-            gridTemplateColumns: "repeat(auto-fill, minmax(195px, 1fr))",
-            gap: "0.65rem",
-          }}
+          className={"admin-static-8c6040e090 grid mb-4"}
+
         >
           {DRIVER_CHECK_LABELS.filter((def) => {
             const rec = latest[def.key];
@@ -436,8 +396,8 @@ export const DigioVerificationPanel: React.FC<DigioVerificationPanelProps> = ({
             return (
               <div
                 key={def.key}
-                className="bg-surface border"
-                style={{ padding: "0.7rem 0.85rem", borderRadius: "8px" }}
+                className={"admin-static-a0f57095a5 bg-surface border"}
+
               >
                 <div className="flex justify-between items-center gap-2">
                   <span className="text-sm font-bold text-primary">
@@ -447,8 +407,8 @@ export const DigioVerificationPanel: React.FC<DigioVerificationPanelProps> = ({
                     renderBadge(rec)
                   ) : verifiedViaDigilocker ? (
                     <span
-                      className="inline-flex items-center gap-1 text-caption font-bold"
-                      style={{ color: "#10b981" }}
+                      className={"admin-static-4303eeffcd inline-flex items-center gap-1 text-caption font-bold"}
+
                     >
                       <CheckCircle2 size={12} /> Verified by DigiLocker
                     </span>
@@ -504,12 +464,12 @@ export const DigioVerificationPanel: React.FC<DigioVerificationPanelProps> = ({
       {/* Pulled DigiLocker Data (User, Aadhaar & PAN) */}
       {digilockerRec?.verified && (
         <div
-          className="bg-surface border rounded-lg mb-4"
-          style={{ padding: "0.85rem 1rem" }}
+          className={"admin-static-3105550eab bg-surface border rounded-lg mb-4"}
+
         >
           <div className="flex items-center justify-between gap-2 flex-wrap mb-2">
             <div className="flex items-center gap-2">
-              <CheckCircle2 size={15} style={{ color: "#10b981" }} />
+              <CheckCircle2 size={15} className="admin-static-4303eeffcd" />
               <span className="font-bold text-primary text-sm">
                 Verified by DigiLocker — Pulled Identity Data
               </span>
@@ -524,8 +484,8 @@ export const DigioVerificationPanel: React.FC<DigioVerificationPanelProps> = ({
                     return adminApi.syncDigilockerMediaDigio(digilockerReqId);
                   })
                 }
-                className="border bg-surface-elevated text-primary text-caption font-semibold cursor-pointer inline-flex items-center gap-1"
-                style={{ padding: "0.3rem 0.6rem", borderRadius: "6px" }}
+                className={"admin-static-6f574d69b6 border bg-surface-elevated text-primary text-caption font-semibold cursor-pointer inline-flex items-center gap-1"}
+
               >
                 <DownloadCloud size={12} /> Pull Aadhaar & PAN Media
               </button>
@@ -533,21 +493,18 @@ export const DigioVerificationPanel: React.FC<DigioVerificationPanelProps> = ({
           </div>
 
           <div
-            className="grid gap-3"
-            style={{
-              gridTemplateColumns: "repeat(auto-fit, minmax(230px, 1fr))",
-              fontSize: "0.75rem",
-            }}
+            className={"admin-static-a5e9b6a1e9 grid gap-3"}
+
           >
             {/* Aadhaar Data (strictly Aadhaar fields only) */}
             <div
-              className="bg-surface-elevated border rounded-md"
-              style={{ padding: "0.65rem 0.8rem" }}
+              className={"admin-static-54e5e0e5fe bg-surface-elevated border rounded-md"}
+
             >
               <div className="flex items-center justify-between gap-2 mb-1">
                 <span className="font-bold text-primary">Aadhaar Card</span>
                 {digilockerVerifiedDocs.aadhaar || digilockerAadhaar || digilockerSummary?.maskedAadhaar ? (
-                  <span className="text-caption font-bold" style={{ color: "#10b981" }}>
+                  <span className={"admin-static-4303eeffcd text-caption font-bold"} >
                     Verified by DigiLocker
                   </span>
                 ) : (
@@ -566,7 +523,7 @@ export const DigioVerificationPanel: React.FC<DigioVerificationPanelProps> = ({
                 </div>
               )}
               {digilockerAadhaar?.address && (
-                <div className="text-muted mt-1" style={{ lineHeight: 1.35 }}>
+                <div className={"admin-static-1ef4cd5b70 text-muted mt-1"} >
                   Address: {digilockerAadhaar.address}
                 </div>
               )}
@@ -584,13 +541,13 @@ export const DigioVerificationPanel: React.FC<DigioVerificationPanelProps> = ({
 
             {/* PAN Data (strictly PAN fields only) */}
             <div
-              className="bg-surface-elevated border rounded-md"
-              style={{ padding: "0.65rem 0.8rem" }}
+              className={"admin-static-54e5e0e5fe bg-surface-elevated border rounded-md"}
+
             >
               <div className="flex items-center justify-between gap-2 mb-1">
                 <span className="font-bold text-primary">PAN Card</span>
                 {digilockerVerifiedDocs.pan || digilockerPan || digilockerSummary?.extractedPan || latest["PAN"]?.verified ? (
-                  <span className="text-caption font-bold" style={{ color: "#10b981" }}>
+                  <span className={"admin-static-4303eeffcd text-caption font-bold"} >
                     {digilockerVerifiedDocs.pan ? "Verified by DigiLocker" : "Verified"}
                   </span>
                 ) : (
@@ -624,19 +581,13 @@ export const DigioVerificationPanel: React.FC<DigioVerificationPanelProps> = ({
       {/* Verified Vahan RC / Commercial DL Compliance Breakdown */}
       {(rcRec?.summary || dlRec?.summary) && (
         <div
-          className="grid gap-3 mb-4"
-          style={{
-            gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))",
-          }}
+          className={"admin-static-fa8d880ade grid gap-3 mb-4"}
+
         >
           {rcRec?.summary && (
             <div
-              className="bg-surface border text-secondary"
-              style={{
-                padding: "0.75rem 0.9rem",
-                borderRadius: "8px",
-                fontSize: "0.73rem",
-              }}
+              className={"admin-static-ab35388bb1 bg-surface border text-secondary"}
+
             >
               <div className="font-bold text-primary mb-tight">
                 Vahan RC Breakdown ({rcRec.summary.rcNumber || rcRec.identifier}
@@ -671,12 +622,8 @@ export const DigioVerificationPanel: React.FC<DigioVerificationPanelProps> = ({
 
           {dlRec?.summary && (
             <div
-              className="bg-surface border text-secondary"
-              style={{
-                padding: "0.75rem 0.9rem",
-                borderRadius: "8px",
-                fontSize: "0.73rem",
-              }}
+              className={"admin-static-ab35388bb1 bg-surface border text-secondary"}
+
             >
               <div className="font-bold text-primary mb-tight">
                 Driving License Details (
@@ -707,12 +654,8 @@ export const DigioVerificationPanel: React.FC<DigioVerificationPanelProps> = ({
         <button
           type="button"
           onClick={() => setIsManualDrawerOpen(true)}
-          className="bg-brand border-0 text-label font-semibold cursor-pointer flex items-center gap-1"
-          style={{
-            padding: "0.45rem 0.85rem",
-            borderRadius: "6px",
-            color: "#ffffff",
-          }}
+          className={"admin-static-b1737cfba6 bg-brand border-0 text-label font-semibold cursor-pointer flex items-center gap-1"}
+
         >
           <FileCheck2 size={13} /> Verify Other Documents (DL / RC / Bank / PAN)
         </button>
@@ -935,11 +878,8 @@ export const DigioVerificationPanel: React.FC<DigioVerificationPanelProps> = ({
 
           {statusBanner && (
             <div
-              className="bg-success-subtle text-success text-compact font-semibold rounded-md"
-              style={{
-                padding: "0.6rem 0.85rem",
-                border: "1px solid var(--color-success-border)",
-              }}
+              className={"admin-static-b859da5937 bg-success-subtle text-success text-compact font-semibold rounded-md"}
+
             >
               {statusBanner}
             </div>
@@ -947,11 +887,8 @@ export const DigioVerificationPanel: React.FC<DigioVerificationPanelProps> = ({
 
           {errorMsg && (
             <div
-              className="bg-danger-subtle text-danger text-compact font-semibold rounded-md"
-              style={{
-                padding: "0.6rem 0.85rem",
-                border: "1px solid var(--color-danger-border)",
-              }}
+              className={"admin-static-94465a17eb bg-danger-subtle text-danger text-compact font-semibold rounded-md"}
+
             >
               {errorMsg}
             </div>

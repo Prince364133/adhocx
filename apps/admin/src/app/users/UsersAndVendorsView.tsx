@@ -674,8 +674,8 @@ export default function UsersAndVendorsView({
           />
 
           <div
-            className="grid gap-relaxed"
-            style={{ gridTemplateColumns: "repeat(2, 1fr)" }}
+            className={"admin-static-c3dbc40c14 grid gap-relaxed"}
+
           >
             <Input
               label="Contact Person (SPOC) *"
@@ -699,8 +699,8 @@ export default function UsersAndVendorsView({
           </div>
 
           <div
-            className="grid gap-relaxed"
-            style={{ gridTemplateColumns: "repeat(2, 1fr)" }}
+            className={"admin-static-c3dbc40c14 grid gap-relaxed"}
+
           >
             <Input
               label="Email Address"
@@ -726,8 +726,8 @@ export default function UsersAndVendorsView({
           </div>
 
           <div
-            className="grid gap-relaxed"
-            style={{ gridTemplateColumns: "repeat(2, 1fr)" }}
+            className={"admin-static-c3dbc40c14 grid gap-relaxed"}
+
           >
             <Input
               label="City / Operating Hub"
@@ -765,39 +765,28 @@ export default function UsersAndVendorsView({
           />
 
           <div
-            className="grid gap-relaxed"
-            style={{ gridTemplateColumns: "repeat(2, 1fr)" }}
+            className={"admin-static-c3dbc40c14 grid gap-relaxed"}
+
           >
             <div>
               <label className="form-label">Portal Password (Optional)</label>
-              <div style={{ position: "relative" }}>
+              <div className="admin-static-2a9495ecbb">
                 <input
                   type={showOnboardPassword ? "text" : "password"}
                   minLength={6}
-                  className="form-input"
+                  className={"admin-static-a95c643945 form-input"}
                   placeholder="Min 6 characters"
                   value={onboardData.password}
                   onChange={(e) =>
                     setOnboardData({ ...onboardData, password: e.target.value })
                   }
-                  style={{ paddingRight: "2.1rem" }}
+
                 />
                 <button
                   type="button"
                   aria-label={showOnboardPassword ? "Hide password" : "Show password"}
                   onClick={() => setShowOnboardPassword((prev) => !prev)}
-                  style={{
-                    position: "absolute",
-                    right: "8px",
-                    top: "50%",
-                    transform: "translateY(-50%)",
-                    background: "transparent",
-                    border: "none",
-                    color: "var(--text-muted)",
-                    cursor: "pointer",
-                    display: "inline-flex",
-                    alignItems: "center",
-                  }}
+                  className="admin-static-cfed6eb734"
                 >
                   {showOnboardPassword ? <EyeOff size={14} /> : <Eye size={14} />}
                 </button>
@@ -940,8 +929,8 @@ export default function UsersAndVendorsView({
           />
 
           <div
-            className="grid gap-relaxed"
-            style={{ gridTemplateColumns: "repeat(2, 1fr)" }}
+            className={"admin-static-c3dbc40c14 grid gap-relaxed"}
+
           >
             <Input
               label="Contact Person"
@@ -964,8 +953,8 @@ export default function UsersAndVendorsView({
           </div>
 
           <div
-            className="grid gap-relaxed"
-            style={{ gridTemplateColumns: "repeat(2, 1fr)" }}
+            className={"admin-static-c3dbc40c14 grid gap-relaxed"}
+
           >
             <Input
               label="Email Address"
@@ -1085,12 +1074,12 @@ export default function UsersAndVendorsView({
       <div className="w-full pb-2">
         {/* Top Navigation Bar with Back Button and Quick Actions */}
         <div
-          className="module-bar justify-between mt-snug"
-          style={{ marginBottom: "1.15rem", padding: "0.68rem 1rem" }}
+          className={"admin-static-37553fe997 module-bar justify-between mt-snug"}
+
         >
           <div
-            className="flex items-center flex-wrap"
-            style={{ gap: "0.65rem" }}
+            className={"admin-static-9a63ec18c7 flex items-center flex-wrap"}
+
           >
             <Button
               variant="outline"
@@ -1186,7 +1175,7 @@ export default function UsersAndVendorsView({
             type={alert.type}
             message={alert.message}
             onDismiss={() => setAlert(null)}
-            style={{ marginBottom: "1.15rem" }}
+            className="admin-static-31aec51fce"
           />
         )}
 
@@ -1248,28 +1237,21 @@ export default function UsersAndVendorsView({
 
         {/* 1. TOP PROFILE DETAILS HEADER CARD */}
         <div
-          className="bg-surface border rounded-xl mb-6 shadow-sm flex flex-row items-center justify-between flex-wrap gap-6"
-          style={{ padding: "1.5rem 1.75rem" }}
+          className={"admin-static-e1cbdff406 bg-surface border rounded-xl mb-6 shadow-sm flex flex-row items-center justify-between flex-wrap gap-6"}
+
         >
           {/* Company identity & Logo */}
           <div className="flex items-center gap-5 flex-wrap">
             <div
-              className="rounded-lg flex items-center justify-center text-brand flex-shrink-0 shadow-sm font-black"
-              style={{
-                width: "68px",
-                height: "68px",
-                background:
-                  "linear-gradient(135deg, rgba(var(--brand-primary-rgb), 0.18), rgba(var(--brand-accent-rgb), 0.08))",
-                border: "1.5px solid rgba(var(--brand-primary-rgb), 0.3)",
-                fontSize: "1.5rem",
-              }}
+              className={"admin-static-f017e46eb9 rounded-lg flex items-center justify-center text-brand flex-shrink-0 shadow-sm font-black"}
+
             >
               {selectedVendor.companyLogoUrl ? (
                 <img
                   src={selectedVendor.companyLogoUrl}
                   alt={selectedVendor.companyName}
-                  className="w-full h-full object-cover"
-                  style={{ borderRadius: "inherit" }}
+                  className={"admin-static-c58bf52c6b w-full h-full object-cover"}
+
                 />
               ) : (
                 <Building2 size={32} />
@@ -1278,12 +1260,12 @@ export default function UsersAndVendorsView({
 
             <div>
               <div
-                className="flex items-center flex-wrap"
-                style={{ gap: "0.65rem" }}
+                className={"admin-static-9a63ec18c7 flex items-center flex-wrap"}
+
               >
                 <h2
-                  className="font-extrabold text-primary m-0"
-                  style={{ fontSize: "1.5rem" }}
+                  className={"admin-static-41a4df5eab font-extrabold text-primary m-0"}
+
                 >
                   {selectedVendor.companyName}
                 </h2>
@@ -1292,30 +1274,21 @@ export default function UsersAndVendorsView({
                   size="sm"
                 />
                 <span
-                  className="inline-flex items-center rounded-full text-sm font-bold gap-tight"
-                  style={{
-                    padding: "0.2rem 0.6rem",
-                    background:
+                  className={"admin-static-f7a2e47b2c inline-flex items-center rounded-full text-sm font-bold gap-tight"}
+                  style={{background:
                       selectedVendor.accountStatus === "ACTIVE"
                         ? "var(--color-success-bg)"
-                        : "var(--bg-surface-elevated)",
-                    border: `1px solid ${selectedVendor.accountStatus === "ACTIVE" ? "var(--color-success-border)" : "var(--border)"}`,
-                    color:
+                        : "var(--bg-surface-elevated)", border: `1px solid ${selectedVendor.accountStatus === "ACTIVE" ? "var(--color-success-border)" : "var(--border)"}`, color:
                       selectedVendor.accountStatus === "ACTIVE"
                         ? "var(--color-success)"
-                        : "var(--text-muted)",
-                  }}
+                        : "var(--text-muted)"}}
                 >
                   <span
-                    className="rounded-full"
-                    style={{
-                      width: "7px",
-                      height: "7px",
-                      background:
+                    className={"admin-static-c8067e34ce rounded-full"}
+                    style={{background:
                         selectedVendor.accountStatus === "ACTIVE"
                           ? "var(--color-success)"
-                          : "var(--text-muted)",
-                    }}
+                          : "var(--text-muted)"}}
                   />
                   {selectedVendor.accountStatus}
                 </span>
@@ -1345,8 +1318,8 @@ export default function UsersAndVendorsView({
           <div className="flex items-center gap-6 flex-wrap border-l pl-6">
             <div className="text-left">
               <div
-                className="text-muted uppercase font-bold text-label"
-                style={{ letterSpacing: "0.05em" }}
+                className={"admin-static-2379e06f70 text-muted uppercase font-bold text-label"}
+
               >
                 Vendor ID
               </div>
@@ -1358,8 +1331,8 @@ export default function UsersAndVendorsView({
                   onClick={() =>
                     copyToClipboard(selectedVendor.id, "vendor-id")
                   }
-                  className="border-0 cursor-pointer text-muted"
-                  style={{ background: "none", padding: "0.15rem" }}
+                  className={"admin-static-6f418f52ad border-0 cursor-pointer text-muted"}
+
                   title="Copy Full Vendor ID"
                 >
                   {copiedId === "vendor-id" ? (
@@ -1373,8 +1346,8 @@ export default function UsersAndVendorsView({
 
             <div className="text-left">
               <div
-                className="text-muted uppercase font-bold text-label"
-                style={{ letterSpacing: "0.05em" }}
+                className={"admin-static-2379e06f70 text-muted uppercase font-bold text-label"}
+
               >
                 Registration Date
               </div>
@@ -1391,8 +1364,8 @@ export default function UsersAndVendorsView({
 
             <div className="text-left">
               <div
-                className="text-muted uppercase font-bold text-label"
-                style={{ letterSpacing: "0.05em" }}
+                className={"admin-static-2379e06f70 text-muted uppercase font-bold text-label"}
+
               >
                 Escrow Balance
               </div>
@@ -1411,7 +1384,7 @@ export default function UsersAndVendorsView({
                     setWalletModalOpen(true);
                   }}
                 >
-                  <Wallet size={13} style={{ marginRight: "0.3rem" }} />
+                  <Wallet size={13} className="admin-static-e64b92bd3c" />
                   Adjust / Top Up Wallet
                 </Button>
               </div>
@@ -1421,10 +1394,8 @@ export default function UsersAndVendorsView({
 
         {/* Corporate Profile Extended Grid (Address, GST, City & State) */}
         <div
-          className="bg-surface-elevated border rounded-lg py-4 px-5 mb-6 grid gap-5"
-          style={{
-            gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-          }}
+          className={"admin-static-d01271723e bg-surface-elevated border rounded-lg py-4 px-5 mb-6 grid gap-5"}
+
         >
           <div>
             <div className="text-muted uppercase font-bold text-label">
@@ -1434,7 +1405,7 @@ export default function UsersAndVendorsView({
               <MapPin
                 size={15}
                 color="var(--text-brand)"
-                style={{ flexShrink: 0, marginTop: "0.15rem" }}
+                className="admin-static-643d9f9a55"
               />
               <span>{selectedVendor.companyAddress}</span>
             </div>
@@ -1480,10 +1451,8 @@ export default function UsersAndVendorsView({
 
         {/* 2. VENDOR SUMMARY CARDS (5 Cards) */}
         <div
-          className="grid gap-4 mb-6"
-          style={{
-            gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))",
-          }}
+          className={"admin-static-fd030dc260 grid gap-4 mb-6"}
+
         >
           <MetricCard
             label="Total Orders Received"
@@ -1544,8 +1513,8 @@ export default function UsersAndVendorsView({
         {/* 3. PERFORMANCE & ANALYTICS GRAPH (Interactive Month-Wise Analytics) */}
         <div className="bg-surface border rounded-xl p-6 mb-6 shadow-sm">
           <div
-            className="flex items-center justify-between flex-wrap gap-4 mb-5"
-            style={{ paddingTop: "0.15rem" }}
+            className={"admin-static-32145e17af flex items-center justify-between flex-wrap gap-4 mb-5"}
+
           >
             <div>
               <div className="flex items-center gap-2">
@@ -1574,19 +1543,14 @@ export default function UsersAndVendorsView({
                     setAnalyticsMetric(m.id as any);
                     setHoveredMonthIndex(null);
                   }}
-                  className="border-0 rounded-sm text-sm font-bold cursor-pointer"
-                  style={{
-                    background:
+                  className={"admin-static-b3858220b1 border-0 rounded-sm text-sm font-bold cursor-pointer"}
+                  style={{background:
                       analyticsMetric === m.id
                         ? "var(--brand-primary)"
-                        : "transparent",
-                    color:
+                        : "transparent", color:
                       analyticsMetric === m.id
                         ? "#ffffff"
-                        : "var(--text-secondary)",
-                    padding: "0.4rem 0.85rem",
-                    transition: "all 0.15s ease",
-                  }}
+                        : "var(--text-secondary)"}}
                 >
                   {m.label}
                 </button>
@@ -1598,8 +1562,8 @@ export default function UsersAndVendorsView({
           <div className="w-full overflow-x-auto pb-2">
             <svg
               viewBox={`0 0 ${chartWidth} ${chartHeight}`}
-              className="w-full block my-0 mx-auto"
-              style={{ maxWidth: "900px", height: "195px" }}
+              className={"admin-static-6ee8d48478 w-full block my-0 mx-auto"}
+
             >
               <defs>
                 <linearGradient id="vendorBarGrad" x1="0" y1="0" x2="0" y2="1">
@@ -1693,7 +1657,7 @@ export default function UsersAndVendorsView({
                       }
                       stroke={isHovered ? "#10B981" : "var(--text-brand)"}
                       strokeWidth={isHovered ? "2" : "1"}
-                      style={{ transition: "all 0.2s ease" }}
+                      className="admin-static-75ee1feb75"
                     />
 
                     {/* Month label at bottom */}
@@ -1734,12 +1698,8 @@ export default function UsersAndVendorsView({
           {/* Interactive Tooltip Card */}
           {hoveredMonthIndex !== null && analytics[hoveredMonthIndex] && (
             <div
-              className="mt-4 bg-surface-elevated rounded-md flex items-center flex-wrap gap-4"
-              style={{
-                padding: "0.85rem 1.25rem",
-                border: "1px solid var(--border-light)",
-                justifyContent: "space-around",
-              }}
+              className={"admin-static-a977f1bf5b mt-4 bg-surface-elevated rounded-md flex items-center flex-wrap gap-4"}
+
             >
               <div>
                 <span className="text-muted uppercase text-label">Period</span>
@@ -1786,8 +1746,8 @@ export default function UsersAndVendorsView({
         {/* 4. VENDOR ORDER HISTORY TABLE */}
         <div className="bg-surface border rounded-xl p-6 mb-6 shadow-sm">
           <div
-            className="flex items-center justify-between flex-wrap gap-4 mb-5"
-            style={{ paddingTop: "0.15rem" }}
+            className={"admin-static-32145e17af flex items-center justify-between flex-wrap gap-4 mb-5"}
+
           >
             <div>
               <div className="flex items-center gap-2">
@@ -1814,18 +1774,14 @@ export default function UsersAndVendorsView({
                   <button
                     key={tf.id}
                     onClick={() => setOrderTimeframe(tf.id as any)}
-                    className="border-0 rounded-sm text-sm font-bold cursor-pointer"
-                    style={{
-                      background:
+                    className={"admin-static-1924146945 border-0 rounded-sm text-sm font-bold cursor-pointer"}
+                    style={{background:
                         orderTimeframe === tf.id
                           ? "var(--brand-primary)"
-                          : "transparent",
-                      color:
+                          : "transparent", color:
                         orderTimeframe === tf.id
                           ? "#ffffff"
-                          : "var(--text-secondary)",
-                      padding: "0.35rem 0.75rem",
-                    }}
+                          : "var(--text-secondary)"}}
                   >
                     {tf.label}
                   </button>
@@ -1836,8 +1792,8 @@ export default function UsersAndVendorsView({
               <select
                 value={orderStatusFilter}
                 onChange={(e) => setOrderStatusFilter(e.target.value)}
-                className="rounded-md border bg-surface-elevated text-primary text-base font-semibold"
-                style={{ padding: "0.4rem 0.75rem" }}
+                className={"admin-static-920797c7c6 rounded-md border bg-surface-elevated text-primary text-base font-semibold"}
+
               >
                 <option value="ALL">All Statuses</option>
                 <option value="POSTED">POSTED</option>
@@ -1852,24 +1808,15 @@ export default function UsersAndVendorsView({
               <div className="relative">
                 <Search
                   size={14}
-                  style={{
-                    position: "absolute",
-                    left: "0.75rem",
-                    top: "50%",
-                    transform: "translateY(-50%)",
-                    color: "var(--text-muted)",
-                  }}
+                  className="admin-static-00d46c1bf7"
                 />
                 <input
                   type="text"
                   placeholder="Filter orders..."
                   value={orderSearchQuery}
                   onChange={(e) => setOrderSearchQuery(e.target.value)}
-                  className="rounded-md border bg-surface-elevated text-primary text-base"
-                  style={{
-                    padding: "0.4rem 0.75rem 0.4rem 2.2rem",
-                    width: "180px",
-                  }}
+                  className={"admin-static-f99fb16b06 rounded-md border bg-surface-elevated text-primary text-base"}
+
                 />
               </div>
             </div>
@@ -1928,8 +1875,8 @@ export default function UsersAndVendorsView({
                 label: "Pickup Location",
                 render: (o: VendorOrderItem) => (
                   <div
-                    className="text-base text-secondary whitespace-nowrap overflow-hidden text-ellipsis"
-                    style={{ maxWidth: "200px" }}
+                    className={"admin-static-2a551eb8eb text-base text-secondary whitespace-nowrap overflow-hidden text-ellipsis"}
+
                     title={o.pickupLocation}
                   >
                     {o.pickupLocation}
@@ -1941,8 +1888,8 @@ export default function UsersAndVendorsView({
                 label: "Delivery Location",
                 render: (o: VendorOrderItem) => (
                   <div
-                    className="text-base text-secondary whitespace-nowrap overflow-hidden text-ellipsis"
-                    style={{ maxWidth: "200px" }}
+                    className={"admin-static-2a551eb8eb text-base text-secondary whitespace-nowrap overflow-hidden text-ellipsis"}
+
                     title={o.deliveryLocation}
                   >
                     {o.deliveryLocation}
@@ -2021,12 +1968,8 @@ export default function UsersAndVendorsView({
       render: (u) => (
         <div className="flex items-center gap-3">
           <div
-            className="rounded-md bg-brand-subtle flex items-center justify-center text-brand flex-shrink-0"
-            style={{
-              width: "38px",
-              height: "38px",
-              border: "1px solid rgba(var(--brand-primary-rgb), 0.25)",
-            }}
+            className={"admin-static-bb71a9a98a rounded-md bg-brand-subtle flex items-center justify-center text-brand flex-shrink-0"}
+
           >
             <Building2 size={18} />
           </div>
@@ -2109,9 +2052,9 @@ export default function UsersAndVendorsView({
               handleOpenEditVendor(u);
             }}
             title="Edit Vendor Details"
-            style={{ padding: "0.35rem 0.65rem" }}
+            className="admin-static-7e034d0a22"
           >
-            <Edit3 size={13} style={{ marginRight: "0.25rem" }} /> Edit
+            <Edit3 size={13} className="admin-static-d1108d0c1b" /> Edit
           </Button>
 
           <Button
@@ -2126,9 +2069,9 @@ export default function UsersAndVendorsView({
               });
             }}
             title="Permanently Delete Vendor from Database"
-            style={{ padding: "0.35rem 0.65rem" }}
+            className="admin-static-7e034d0a22"
           >
-            <Trash2 size={13} style={{ marginRight: "0.25rem" }} /> Delete
+            <Trash2 size={13} className="admin-static-d1108d0c1b" /> Delete
           </Button>
         </div>
       ),
@@ -2143,12 +2086,8 @@ export default function UsersAndVendorsView({
       render: (u) => (
         <div className="flex items-center gap-3">
           <div
-            className="rounded-md bg-brand-subtle flex items-center justify-center text-brand flex-shrink-0"
-            style={{
-              width: "38px",
-              height: "38px",
-              border: "1px solid rgba(var(--brand-primary-rgb), 0.25)",
-            }}
+            className={"admin-static-bb71a9a98a rounded-md bg-brand-subtle flex items-center justify-center text-brand flex-shrink-0"}
+
           >
             <Users size={18} />
           </div>
@@ -2213,9 +2152,9 @@ export default function UsersAndVendorsView({
                 setSelectedUser360Id(u.id);
               }}
               title="Inspect User 360° telemetry (Devices, Notifications, Coupons, Disputes, Logins)"
-              style={{ padding: "0.35rem 0.65rem" }}
+              className="admin-static-7e034d0a22"
             >
-              <Eye size={13} style={{ marginRight: "0.25rem" }} /> 360°
+              <Eye size={13} className="admin-static-d1108d0c1b" /> 360°
             </Button>
             <Button
               variant="danger"
@@ -2236,9 +2175,9 @@ export default function UsersAndVendorsView({
                   ? "Administrator accounts cannot be deleted"
                   : "Permanently Delete User from Database"
               }
-              style={{ padding: "0.35rem 0.65rem" }}
+              className="admin-static-7e034d0a22"
             >
-              <Trash2 size={13} style={{ marginRight: "0.25rem" }} /> Delete
+              <Trash2 size={13} className="admin-static-d1108d0c1b" /> Delete
             </Button>
           </div>
         );
@@ -2341,9 +2280,9 @@ export default function UsersAndVendorsView({
 
       {/* CORPORATE VENDORS TABLE */}
       <div>
-        <Card padding="md" style={{ marginBottom: "1rem" }}>
+        <Card padding="md" className="admin-static-992b7d83bd">
           <div className="flex items-center gap-3 flex-wrap">
-            <div className="min-w-0" style={{ flex: "1 1 280px" }}>
+            <div className={"admin-static-d69425bc7f min-w-0"} >
               <Input
                 aria-label="Search vendors"
                 placeholder="Search by company name, contact, phone, or email..."
@@ -2356,7 +2295,7 @@ export default function UsersAndVendorsView({
                 wrapperClassName="!mb-0"
               />
             </div>
-            <div style={{ width: "auto", minWidth: 170 }}>
+            <div className="admin-static-4168414e6e">
               <Select
                 aria-label="Filter vendors by status"
                 value={vendorTab}

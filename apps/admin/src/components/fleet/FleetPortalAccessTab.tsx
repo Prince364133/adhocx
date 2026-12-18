@@ -158,9 +158,9 @@ export const FleetPortalAccessTab: React.FC<Props> = ({
   };
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "13px", fontWeight: 600, color: "var(--text-secondary)" }}>
+    <div className="admin-static-022625b12b">
+      <div className="admin-static-99ebfe3d87">
+        <div className="admin-static-57a1f478d3">
           <Shield size={14} /> Portal Admin Accounts ({users.length})
         </div>
         <Button
@@ -181,7 +181,7 @@ export const FleetPortalAccessTab: React.FC<Props> = ({
             setShowForm((prev) => !prev);
           }}
         >
-          <UserPlus size={13} style={{ marginRight: "4px" }} />
+          <UserPlus size={13} className="admin-static-1ac2df864b" />
           {showForm ? "Cancel" : "Provision User"}
         </Button>
       </div>
@@ -189,17 +189,9 @@ export const FleetPortalAccessTab: React.FC<Props> = ({
       {showForm && (
         <form
           onSubmit={handleCreateUser}
-          style={{
-            padding: "14px",
-            backgroundColor: "var(--bg-surface)",
-            border: "1px solid var(--border-subtle)",
-            borderRadius: "8px",
-            display: "flex",
-            flexDirection: "column",
-            gap: "10px",
-          }}
+          className="admin-static-def9a617d4"
         >
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
+          <div className="admin-static-7165868144">
             <input
               type="text"
               placeholder="Full Name *"
@@ -217,7 +209,7 @@ export const FleetPortalAccessTab: React.FC<Props> = ({
               className="form-input"
             />
           </div>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
+          <div className="admin-static-7165868144">
             <input
               type="email"
               placeholder="Email (optional)"
@@ -235,7 +227,7 @@ export const FleetPortalAccessTab: React.FC<Props> = ({
             </select>
           </div>
           {role === "FLEET_MANAGER" && (
-            <div style={{ display: "flex", flexWrap: "wrap", gap: "10px", fontSize: "12px", color: "var(--text-secondary)" }}>
+            <div className="admin-static-3833081cf9">
               {[
                 { key: "VIEW_EARNINGS", label: "View Earnings" },
                 { key: "MANAGE_DRIVERS", label: "Manage Drivers" },
@@ -243,7 +235,7 @@ export const FleetPortalAccessTab: React.FC<Props> = ({
               ].map((p) => {
                 const checked = permissions.includes(p.key);
                 return (
-                  <label key={p.key} style={{ display: "flex", alignItems: "center", gap: "4px", cursor: "pointer" }}>
+                  <label key={p.key} className="admin-static-3e6bbe1530">
                     <input
                       type="checkbox"
                       checked={checked}
@@ -268,7 +260,7 @@ export const FleetPortalAccessTab: React.FC<Props> = ({
             onChange={(e) => setPassword(e.target.value)}
             className="form-input"
           />
-          <div style={{ display: "flex", justifyContent: "flex-end" }}>
+          <div className="admin-static-406e13d184">
             <Button type="submit" variant="primary" size="sm" isLoading={submitting}>
               Create Portal Credentials
             </Button>
@@ -277,49 +269,35 @@ export const FleetPortalAccessTab: React.FC<Props> = ({
       )}
 
       {loading ? (
-        <div style={{ padding: "24px", textAlign: "center", color: "var(--text-muted)" }}>
+        <div className="admin-static-3dcdcc7210">
           Loading Portal users...
         </div>
       ) : users.length === 0 ? (
         <div
-          style={{
-            padding: "28px",
-            textAlign: "center",
-            color: "var(--text-muted)",
-            backgroundColor: "var(--bg-surface)",
-            borderRadius: "8px",
-          }}
+          className="admin-static-b080903c23"
         >
           No Fleet Portal users have been provisioned yet. Click &quot;Provision User&quot; to grant Fleet Owner login access.
         </div>
       ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+        <div className="admin-static-89086d4ee3">
           {users.map((u) => (
             <div
               key={u.id}
-              style={{
-                padding: "12px 14px",
-                backgroundColor: "var(--bg-surface)",
-                border: "1px solid var(--border-subtle)",
-                borderRadius: "8px",
-                display: "flex",
-                flexDirection: "column",
-                gap: "8px",
-              }}
+              className="admin-static-be773af139"
             >
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "10px" }}>
+              <div className="admin-static-c98fe9f1ab">
                 <div>
-                  <div style={{ fontWeight: 600, fontSize: "13.5px", color: "var(--text-primary)" }}>
-                    {u.fullName} · <span style={{ fontSize: "11.5px", color: "var(--brand-primary)" }}>{u.role}</span>
+                  <div className="admin-static-d636ca0586">
+                    {u.fullName} · <span className="admin-static-6350d3f665">{u.role}</span>
                   </div>
-                  <div style={{ fontSize: "12px", color: "var(--text-secondary)", marginTop: "2px" }}>
+                  <div className="admin-static-04bbaf154f">
                     {u.phone} {u.email ? `· ${u.email}` : ""}
                   </div>
-                  <div style={{ fontSize: "11px", color: "var(--text-muted)", marginTop: "2px" }}>
+                  <div className="admin-static-6af2c1359a">
                     Last login: {u.lastLoginAt ? new Date(u.lastLoginAt).toLocaleString("en-IN") : "Never signed in"}
                   </div>
                   {u.role === "FLEET_MANAGER" && (
-                    <div style={{ fontSize: "11px", color: "var(--text-secondary)", marginTop: "4px" }}>
+                    <div className="admin-static-da6f7e00bf">
                       Permissions: {(u.permissions || []).length > 0 ? u.permissions.join(", ") : "Standard ops only"}
                     </div>
                   )}
@@ -327,7 +305,7 @@ export const FleetPortalAccessTab: React.FC<Props> = ({
                 <StatusBadge status={u.status} size="sm" />
               </div>
 
-              <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }}>
+              <div className="admin-static-d0cb022ba4">
                 {u.role === "FLEET_MANAGER" && (
                   <Button
                     variant="outline"
@@ -382,7 +360,7 @@ export const FleetPortalAccessTab: React.FC<Props> = ({
                     setResetPassword("");
                   }}
                 >
-                  <KeyRound size={12} style={{ marginRight: "4px" }} />
+                  <KeyRound size={12} className="admin-static-1ac2df864b" />
                   Reset Password
                 </Button>
                 <Button
@@ -391,25 +369,16 @@ export const FleetPortalAccessTab: React.FC<Props> = ({
                   onClick={() => setDeleteTargetUser(u)}
                   title="Permanently delete Fleet Portal user from database"
                 >
-                  <Trash2 size={12} style={{ marginRight: "4px" }} />
+                  <Trash2 size={12} className="admin-static-1ac2df864b" />
                   Delete
                 </Button>
               </div>
 
               {editTargetId === u.id && (
                 <div
-                  style={{
-                    marginTop: "6px",
-                    padding: "10px",
-                    borderRadius: "6px",
-                    border: "1px solid var(--border-subtle)",
-                    backgroundColor: "var(--bg-elevated)",
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: "8px",
-                  }}
+                  className="admin-static-b64acc4e79"
                 >
-                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px" }}>
+                  <div className="admin-static-daca1bce76">
                     <input
                       type="text"
                       value={editFullName}
@@ -427,7 +396,7 @@ export const FleetPortalAccessTab: React.FC<Props> = ({
                     </select>
                   </div>
                   {editRole === "FLEET_MANAGER" && (
-                    <div style={{ display: "flex", flexWrap: "wrap", gap: "10px", fontSize: "12px" }}>
+                    <div className="admin-static-a0e3896822">
                       {[
                         { key: "VIEW_EARNINGS", label: "View Earnings" },
                         { key: "MANAGE_DRIVERS", label: "Manage Drivers" },
@@ -435,7 +404,7 @@ export const FleetPortalAccessTab: React.FC<Props> = ({
                       ].map((p) => {
                         const checked = editPermissions.includes(p.key);
                         return (
-                          <label key={p.key} style={{ display: "flex", alignItems: "center", gap: "4px", cursor: "pointer" }}>
+                          <label key={p.key} className="admin-static-3e6bbe1530">
                             <input
                               type="checkbox"
                               checked={checked}
@@ -451,7 +420,7 @@ export const FleetPortalAccessTab: React.FC<Props> = ({
                       })}
                     </div>
                   )}
-                  <div style={{ display: "flex", justifyContent: "flex-end", gap: "6px" }}>
+                  <div className="admin-static-86a19e91f5">
                     <Button variant="ghost" size="sm" onClick={() => setEditTargetId(null)}>
                       Cancel
                     </Button>
@@ -484,15 +453,15 @@ export const FleetPortalAccessTab: React.FC<Props> = ({
               )}
 
               {resetTargetId === u.id && (
-                <div style={{ display: "flex", gap: "8px", marginTop: "4px" }}>
+                <div className="admin-static-cc158a9aad">
                   <input
                     type="password"
                     placeholder="New password (min 8 chars)"
                     minLength={8}
                     value={resetPassword}
                     onChange={(e) => setResetPassword(e.target.value)}
-                    className="form-input"
-                    style={{ flex: 1 }}
+                    className={"admin-static-83725d2c6e form-input"}
+
                   />
                   <Button
                     variant="primary"

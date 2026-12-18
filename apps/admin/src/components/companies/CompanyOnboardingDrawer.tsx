@@ -270,7 +270,7 @@ export function CompanyOnboardingDrawer({
       width="680px"
       footer={
         createdResult ? (
-          <div className="flex justify-end" style={{ gap: 8 }}>
+          <div className={"admin-static-491198ddb7 flex justify-end"} >
             <Button
               type="button"
               variant="outline"
@@ -290,7 +290,7 @@ export function CompanyOnboardingDrawer({
             </Button>
           </div>
         ) : (
-          <div className="flex justify-end" style={{ gap: 8 }}>
+          <div className={"admin-static-491198ddb7 flex justify-end"} >
             <Button
               type="button"
               variant="outline"
@@ -311,26 +311,22 @@ export function CompanyOnboardingDrawer({
       }
     >
       {createdResult ? (
-        <div className="flex flex-col" style={{ gap: 16 }}>
+        <div className={"admin-static-c3289449b4 flex flex-col"} >
           <div
             role="status"
-            className="bg-success-subtle text-success"
-            style={{
-              padding: 16,
-              border: "1px solid var(--color-success-border)",
-              borderRadius: 10,
-            }}
+            className={"admin-static-d785904185 bg-success-subtle text-success"}
+
           >
-            <div className="flex items-start" style={{ gap: 10 }}>
-              <CheckCircle2 size={20} style={{ flexShrink: 0, marginTop: 2 }} />
+            <div className={"admin-static-297096a428 flex items-start"} >
+              <CheckCircle2 size={20} className="admin-static-186ea76ca5" />
               <div>
-                <div className="font-bold text-primary" style={{ fontSize: 15 }}>
+                <div className={"admin-static-a3970b9f8a font-bold text-primary"} >
                   {createdResult.companyName} ({createdResult.companyCode}) is
                   active
                 </div>
                 <p
-                  className="text-secondary"
-                  style={{ margin: "6px 0 0", fontSize: 13, lineHeight: 1.5 }}
+                  className={"admin-static-ab72ea4cfa text-secondary"}
+
                 >
                   {createdResult.portalAccessCreated
                     ? createdResult.portalPasswordConfigured
@@ -344,14 +340,14 @@ export function CompanyOnboardingDrawer({
 
           {createdResult.portalAccessCreated && (
             <div
-              className="border border-subtle bg-surface-elevated"
-              style={{ padding: 14, borderRadius: 10 }}
+              className={"admin-static-f41a904f22 border border-subtle bg-surface-elevated"}
+
             >
               <div
-                className="flex items-center justify-between font-semibold text-primary"
-                style={{ gap: 8, fontSize: 13, marginBottom: 6 }}
+                className={"admin-static-2e996e0676 flex items-center justify-between font-semibold text-primary"}
+
               >
-                <span className="flex items-center" style={{ gap: 8 }}>
+                <span className={"admin-static-491198ddb7 flex items-center"} >
                   <Phone size={15} />
                   Corporate Portal Credentials &amp; Login Readiness
                 </span>
@@ -377,8 +373,8 @@ export function CompanyOnboardingDrawer({
                 </Button>
               </div>
               <p
-                className="text-secondary"
-                style={{ margin: 0, fontSize: 13, lineHeight: 1.6 }}
+                className={"admin-static-4f00831915 text-secondary"}
+
               >
                 {createdResult.portalLoginEmail && (
                   <>
@@ -411,30 +407,18 @@ export function CompanyOnboardingDrawer({
           {createdResult.hqOfficeWarning && (
             <div
               role="alert"
-              style={{
-                padding: 14,
-                borderRadius: 10,
-                background: "rgba(245, 158, 11, 0.12)",
-                border: "1px solid var(--color-warning)",
-                color: "var(--text-primary)",
-                fontSize: 13,
-                lineHeight: 1.5,
-              }}
+              className="admin-static-5fb6e035a4"
             >
               <div
-                className="flex items-start"
-                style={{ gap: 10 }}
+                className={"admin-static-297096a428 flex items-start"}
+
               >
                 <AlertTriangle
                   size={18}
-                  style={{
-                    flexShrink: 0,
-                    marginTop: 2,
-                    color: "var(--color-warning)",
-                  }}
+                  className="admin-static-690366a2fa"
                 />
                 <div>
-                  <div className="font-bold" style={{ marginBottom: 4 }}>
+                  <div className={"admin-static-0d248ae75a font-bold"} >
                     HQ office geocoding requires attention
                   </div>
                   <div>{createdResult.hqOfficeWarning}</div>
@@ -446,13 +430,8 @@ export function CompanyOnboardingDrawer({
           {createdResult.logoUploadFailed && (
             <div
               role="alert"
-              className="text-danger bg-danger-subtle"
-              style={{
-                padding: 12,
-                border: "1px solid var(--color-danger-border)",
-                borderRadius: 8,
-                fontSize: 13,
-              }}
+              className={"admin-static-f16f1c625d text-danger bg-danger-subtle"}
+
             >
               The company logo could not be uploaded. You can upload a JPEG,
               PNG, or WebP logo (up to 2 MB) in Organization details.
@@ -463,19 +442,14 @@ export function CompanyOnboardingDrawer({
       <form
         id="company-onboarding-form"
         onSubmit={submit}
-        className="flex flex-col"
-        style={{ gap: 20 }}
+        className={"admin-static-0f1133b9a9 flex flex-col"}
+
       >
         {error && (
           <div
             role="alert"
-            className="text-danger bg-danger-subtle"
-            style={{
-              padding: 11,
-              border: "1px solid var(--color-danger-border)",
-              borderRadius: 8,
-              fontSize: 13,
-            }}
+            className={"admin-static-da5520e2fd text-danger bg-danger-subtle"}
+
           >
             {error}
           </div>
@@ -487,24 +461,16 @@ export function CompanyOnboardingDrawer({
             description="Company identity and primary contact information."
           />
           <div
-            className="grid"
-            style={{
-              gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-              gap: 12,
-            }}
+            className={"admin-static-c6b8f6f1d5 grid"}
+
           >
             <label
-              className="flex items-center text-secondary font-semibold"
-              style={{ gridColumn: "1 / -1", gap: 12, fontSize: 12 }}
+              className={"admin-static-0321ee32fc flex items-center text-secondary font-semibold"}
+
             >
               <span
-                className="grid border border-subtle bg-surface-elevated overflow-hidden"
-                style={{
-                  placeItems: "center",
-                  width: 52,
-                  height: 52,
-                  borderRadius: 10,
-                }}
+                className={"admin-static-a2d0b783bf grid border border-subtle bg-surface-elevated overflow-hidden"}
+
               >
                 {logoPreview ? (
                   <Image
@@ -513,7 +479,7 @@ export function CompanyOnboardingDrawer({
                     width={52}
                     height={52}
                     unoptimized
-                    style={{ objectFit: "cover" }}
+                    className="admin-static-27daa250db"
                   />
                 ) : (
                   <Building2 size={22} />
@@ -522,8 +488,8 @@ export function CompanyOnboardingDrawer({
               <span>
                 Company logo
                 <span
-                  className="block font-regular text-muted"
-                  style={{ marginTop: 4 }}
+                  className={"admin-static-eb2cdaa55e block font-regular text-muted"}
+
                 >
                   JPEG, PNG or WebP · up to 2 MB
                 </span>
@@ -533,7 +499,7 @@ export function CompanyOnboardingDrawer({
                 accept="image/jpeg,image/png,image/webp"
                 aria-label="Upload company logo"
                 onChange={(event) => setLogo(event.target.files?.[0] ?? null)}
-                style={{ marginLeft: "auto", maxWidth: 240 }}
+                className="admin-static-d0d3fd625a"
               />
               <Upload size={15} />
             </label>
@@ -660,11 +626,8 @@ export function CompanyOnboardingDrawer({
             description="GSTIN and CIN are optional and validated when provided."
           />
           <div
-            className="grid"
-            style={{
-              gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-              gap: 12,
-            }}
+            className={"admin-static-c6b8f6f1d5 grid"}
+
           >
             <Field
               label="Legal business name"
@@ -693,8 +656,8 @@ export function CompanyOnboardingDrawer({
               placeholder="Optional"
             />
             <label
-              className="flex items-center text-secondary"
-              style={{ gridColumn: "1 / -1", gap: 8, fontSize: 13 }}
+              className={"admin-static-d3dff8f3c5 flex items-center text-secondary"}
+
             >
               <input
                 type="checkbox"
@@ -709,7 +672,7 @@ export function CompanyOnboardingDrawer({
               Billing address is the same as the registered address
             </label>
             {!draft.billingSameAsRegistered && (
-              <div style={{ gridColumn: "1 / -1" }}>
+              <div className="admin-static-75be3216d0">
                 <Field
                   label="Billing address"
                   name="billingAddress"
@@ -737,11 +700,11 @@ function SectionTitle({
   description: string;
 }) {
   return (
-    <div style={{ marginBottom: 12 }}>
-      <h3 className="m-0 text-primary" style={{ fontSize: 14 }}>
+    <div className="admin-static-b56987dbcb">
+      <h3 className={"admin-static-226444d366 m-0 text-primary"} >
         {title}
       </h3>
-      <p className="text-muted" style={{ margin: "4px 0 0", fontSize: 12 }}>
+      <p className={"admin-static-d5bd60850c text-muted"} >
         {description}
       </p>
     </div>

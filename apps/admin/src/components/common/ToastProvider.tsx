@@ -125,41 +125,20 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({
       {toasts.length > 0 && (
         <div
           aria-live="polite"
-          className="fixed flex flex-col gap-2 pointer-events-none"
-          style={{
-            top: "68px",
-            right: "1.25rem",
-            zIndex: 200,
-            maxWidth: "380px",
-            width: "calc(100vw - 2rem)",
-          }}
+          className={"admin-static-c0abed08c6 fixed flex flex-col gap-2 pointer-events-none"}
+
         >
           {toasts.map((t) => {
             const st = toneStyle[t.tone];
             return (
               <div
                 key={t.id}
-                className={t.closing ? "animate-toast-out" : "animate-toast"}
-                style={{
-                  pointerEvents: "auto",
-                  background: "var(--bg-surface)",
-                  border: `1px solid ${st.border}`,
-                  borderRadius: "var(--radius-lg)",
-                  boxShadow: "var(--shadow-elevated)",
-                  padding: "0.75rem 0.9rem",
-                  display: "flex",
-                  alignItems: "flex-start",
-                  gap: "0.65rem",
-                }}
+                className={"admin-static-d355dece57 " + (t.closing ? "animate-toast-out" : "animate-toast")}
+                style={{border: `1px solid ${st.border}`}}
               >
                 <span
-                  className="rounded-md inline-flex items-center justify-center flex-shrink-0"
-                  style={{
-                    width: "26px",
-                    height: "26px",
-                    background: st.bg,
-                    color: st.accent,
-                  }}
+                  className={"admin-static-08b7f8b6e0 rounded-md inline-flex items-center justify-center flex-shrink-0"}
+                  style={{background: st.bg, color: st.accent}}
                 >
                   {st.icon}
                 </span>
@@ -170,8 +149,8 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({
                     </div>
                   )}
                   <div
-                    className="text-compact text-secondary"
-                    style={{ lineHeight: 1.4 }}
+                    className={"admin-static-e838da691d text-compact text-secondary"}
+
                   >
                     {t.message}
                   </div>
@@ -180,8 +159,8 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({
                   type="button"
                   onClick={() => dismiss(t.id)}
                   aria-label="Close toast"
-                  className="bg-transparent border-0 text-muted cursor-pointer inline-flex"
-                  style={{ padding: "0.15rem" }}
+                  className={"admin-static-4b5ee83e40 bg-transparent border-0 text-muted cursor-pointer inline-flex"}
+
                 >
                   <X size={14} />
                 </button>

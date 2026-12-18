@@ -36,8 +36,8 @@ export function SegmentedTabs<T extends string = string>({
           {title && <div className="module-bar-title">{title}</div>}
           {subtitle && (
             <div
-              className="text-control text-muted"
-              style={{ marginTop: "0.1rem" }}
+              className={"admin-static-94e4fbc11b text-control text-muted"}
+
             >
               {subtitle}
             </div>
@@ -68,29 +68,20 @@ export function SegmentedTabs<T extends string = string>({
               <span>{tab.label}</span>
               {tab.count !== undefined && (
                 <span
-                  className="text-caption font-bold rounded-full"
-                  style={{
-                    padding: "0.05rem 0.42rem",
-                    background: isActive
+                  className={"admin-static-ad1e0746d3 text-caption font-bold rounded-full"}
+                  style={{background: isActive
                       ? "rgba(255, 255, 255, 0.22)"
-                      : "var(--bg-surface-elevated)",
-                    color: isActive ? "#ffffff" : "var(--text-secondary)",
-                  }}
+                      : "var(--bg-surface-elevated)", color: isActive ? "#ffffff" : "var(--text-secondary)"}}
                 >
                   {tab.count}
                 </span>
               )}
               {tab.badge && (
                 <span
-                  className="font-bold rounded-full"
-                  style={{
-                    fontSize: "0.65rem",
-                    padding: "0.05rem 0.35rem",
-                    background: isActive
+                  className={"admin-static-69c5b5c77e font-bold rounded-full"}
+                  style={{background: isActive
                       ? "rgba(255, 255, 255, 0.22)"
-                      : "var(--brand-primary-subtle)",
-                    color: isActive ? "#ffffff" : "var(--text-brand)",
-                  }}
+                      : "var(--brand-primary-subtle)", color: isActive ? "#ffffff" : "var(--text-brand)"}}
                 >
                   {tab.badge}
                 </span>

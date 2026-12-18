@@ -521,16 +521,16 @@ export default function FinanceDashboardPage() {
         }
         actions={
           <div
-            className="flex items-center flex-wrap"
-            style={{ gap: "0.65rem" }}
+            className={"admin-static-9a63ec18c7 flex items-center flex-wrap"}
+
           >
             {/* Quick Presets Dropdown */}
             <div className="relative">
               <select
                 value={dateRange}
                 onChange={(e) => handleRangeChange(e.target.value)}
-                className="rounded-md bg-card border border-subtle text-primary font-semibold cursor-pointer shadow-sm text-control-lg"
-                style={{ padding: "0.38rem 0.72rem" }}
+                className={"admin-static-5ad35d7720 rounded-md bg-card border border-subtle text-primary font-semibold cursor-pointer shadow-sm text-control-lg"}
+
               >
                 <option value="7D">Last 7 Days</option>
                 <option value="30D">Last 30 Days (Current Month)</option>
@@ -572,21 +572,15 @@ export default function FinanceDashboardPage() {
 
               {showExportMenu && (
                 <div
-                  className="absolute right-0 bg-card border rounded-md shadow-elevated flex flex-col mt-tight"
-                  style={{
-                    top: "100%",
-                    zIndex: 50,
-                    minWidth: "240px",
-                    padding: "0.4rem",
-                    gap: "0.2rem",
-                  }}
+                  className={"admin-static-c47d91e52d absolute right-0 bg-card border rounded-md shadow-elevated flex flex-col mt-tight"}
+
                   onMouseLeave={() => setShowExportMenu(false)}
                 >
                   <button
                     type="button"
                     onClick={handleExportTransactions}
-                    className="flex items-center gap-2 rounded-sm border-0 bg-transparent text-primary text-base text-left cursor-pointer w-full"
-                    style={{ padding: "0.55rem 0.75rem" }}
+                    className={"admin-static-a8621e0277 flex items-center gap-2 rounded-sm border-0 bg-transparent text-primary text-base text-left cursor-pointer w-full"}
+
                     onMouseEnter={(e) =>
                       (e.currentTarget.style.backgroundColor = "var(--bg-base)")
                     }
@@ -601,8 +595,8 @@ export default function FinanceDashboardPage() {
                   <button
                     type="button"
                     onClick={handleExportDrivers}
-                    className="flex items-center gap-2 rounded-sm border-0 bg-transparent text-primary text-base text-left cursor-pointer w-full"
-                    style={{ padding: "0.55rem 0.75rem" }}
+                    className={"admin-static-a8621e0277 flex items-center gap-2 rounded-sm border-0 bg-transparent text-primary text-base text-left cursor-pointer w-full"}
+
                     onMouseEnter={(e) =>
                       (e.currentTarget.style.backgroundColor = "var(--bg-base)")
                     }
@@ -617,8 +611,8 @@ export default function FinanceDashboardPage() {
                   <button
                     type="button"
                     onClick={handleExportSettlements}
-                    className="flex items-center gap-2 rounded-sm border-0 bg-transparent text-primary text-base text-left cursor-pointer w-full"
-                    style={{ padding: "0.55rem 0.75rem" }}
+                    className={"admin-static-a8621e0277 flex items-center gap-2 rounded-sm border-0 bg-transparent text-primary text-base text-left cursor-pointer w-full"}
+
                     onMouseEnter={(e) =>
                       (e.currentTarget.style.backgroundColor = "var(--bg-base)")
                     }
@@ -631,18 +625,14 @@ export default function FinanceDashboardPage() {
                   </button>
 
                   <div
-                    style={{
-                      height: "1px",
-                      background: "var(--border-subtle)",
-                      margin: "0.2rem 0",
-                    }}
+                    className="admin-static-937c8cf619"
                   />
 
                   <button
                     type="button"
                     onClick={handleExportExecutiveSummary}
-                    className="flex items-center gap-2 rounded-sm border-0 bg-transparent text-brand font-semibold text-base text-left cursor-pointer w-full"
-                    style={{ padding: "0.55rem 0.75rem" }}
+                    className={"admin-static-a8621e0277 flex items-center gap-2 rounded-sm border-0 bg-transparent text-brand font-semibold text-base text-left cursor-pointer w-full"}
+
                     onMouseEnter={(e) =>
                       (e.currentTarget.style.backgroundColor = "var(--bg-base)")
                     }
@@ -703,21 +693,11 @@ export default function FinanceDashboardPage() {
           <div className="flex items-start justify-between flex-wrap gap-3">
             <div className="flex items-start gap-3">
               <div
-                style={{
-                  width: 36,
-                  height: 36,
-                  borderRadius: "var(--radius-sm)",
-                  background: gatewayHealth.connected
+                className="admin-static-5112c36f8f" style={{background: gatewayHealth.connected
                     ? "var(--success-soft)"
-                    : "var(--error-soft)",
-                  color: gatewayHealth.connected
+                    : "var(--error-soft)", color: gatewayHealth.connected
                     ? "var(--text-success)"
-                    : "var(--text-danger)",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  flexShrink: 0,
-                }}
+                    : "var(--text-danger)"}}
               >
                 {gatewayHealth.connected ? (
                   <ShieldCheck size={18} />
@@ -757,7 +737,7 @@ export default function FinanceDashboardPage() {
                   size="sm"
                   onClick={() => (window.location.href = "/users")}
                 >
-                  <Wallet size={13} style={{ marginRight: 5 }} />
+                  <Wallet size={13} className="admin-static-e89fb59922" />
                   Manual Vendor Top-Up
                 </Button>
               )}
@@ -767,7 +747,7 @@ export default function FinanceDashboardPage() {
                 isLoading={checkingGateway}
                 onClick={handleRecheckGateway}
               >
-                <RotateCcw size={13} style={{ marginRight: 5 }} />
+                <RotateCcw size={13} className="admin-static-e89fb59922" />
                 Recheck Gateway
               </Button>
             </div>
@@ -779,17 +759,7 @@ export default function FinanceDashboardPage() {
       {showCustomRange && (
         <Form
           onSubmit={handleApplyCustomRange}
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "0.75rem",
-            background: "var(--bg-card)",
-            border: "1px solid var(--border-subtle)",
-            borderRadius: "var(--radius-md)",
-            padding: "0.75rem 1rem",
-            boxShadow: "var(--shadow-sm)",
-            flexWrap: "wrap",
-          }}
+          className="admin-static-cec9124e0a"
         >
           <div className="flex items-center font-semibold text-primary gap-compact text-body-md">
             <Calendar size={16} color="var(--text-brand)" />
@@ -803,8 +773,8 @@ export default function FinanceDashboardPage() {
               value={customStart}
               onChange={(e) => setCustomStart(e.target.value)}
               required
-              className="rounded-sm border border-subtle bg-base text-primary text-base"
-              style={{ padding: "0.4rem 0.6rem" }}
+              className={"admin-static-ae0dd6a459 rounded-sm border border-subtle bg-base text-primary text-base"}
+
             />
           </div>
 
@@ -814,8 +784,8 @@ export default function FinanceDashboardPage() {
               type="date"
               value={customEnd}
               onChange={(e) => setCustomEnd(e.target.value)}
-              className="rounded-sm border border-subtle bg-base text-primary text-base"
-              style={{ padding: "0.4rem 0.6rem" }}
+              className={"admin-static-ae0dd6a459 rounded-sm border border-subtle bg-base text-primary text-base"}
+
             />
           </div>
 
@@ -840,63 +810,53 @@ export default function FinanceDashboardPage() {
        * Top 6 Summary Cards (All 6 in One Single Line)
        * ───────────────────────────────────────────────────────────── */}
       <div
-        className="grid gap-3 w-full"
-        style={{ gridTemplateColumns: "repeat(6, minmax(0, 1fr))" }}
+        className={"admin-static-c3eb05ec6c grid gap-3 w-full"}
+
       >
         {/* Card 1: Total Revenue Generated */}
         <div
-          className="bg-card border border-subtle rounded-lg shadow-card flex flex-col justify-between relative overflow-hidden min-w-0"
-          style={{ padding: "0.78rem 0.8rem" }}
+          className={"admin-static-936f3f03ae bg-card border border-subtle rounded-lg shadow-card flex flex-col justify-between relative overflow-hidden min-w-0"}
+
         >
           <div
-            className="absolute top-0 left-0 right-0"
-            style={{ height: "3px", background: "var(--text-brand)" }}
+            className={"admin-static-efe95c3f72 absolute top-0 left-0 right-0"}
+
           />
           <div>
             <div className="flex justify-between items-center gap-1 mb-compact">
               <span
-                className="font-bold text-muted uppercase whitespace-nowrap overflow-hidden text-ellipsis text-caption"
-                style={{ letterSpacing: "0.03em" }}
+                className={"admin-static-060c1e613e font-bold text-muted uppercase whitespace-nowrap overflow-hidden text-ellipsis text-caption"}
+
               >
                 Total Revenue
               </span>
               <div
-                className="rounded-full flex items-center justify-center flex-shrink-0 bg-brand-subtle"
-                style={{ width: "24px", height: "24px" }}
+                className={"admin-static-aa2c680e1e rounded-full flex items-center justify-center flex-shrink-0 bg-brand-subtle"}
+
               >
-                <TrendingUp size={15} style={{ color: "var(--text-brand)" }} />
+                <TrendingUp size={15} className="admin-static-5c7a419d2c" />
               </div>
             </div>
             <div
-              className="font-extrabold text-primary whitespace-nowrap overflow-hidden text-ellipsis"
-              style={{
-                fontSize: "clamp(1.02rem, 1.15vw, 1.28rem)",
-                letterSpacing: "-0.02em",
-              }}
+              className={"admin-static-64a9e61fbb font-extrabold text-primary whitespace-nowrap overflow-hidden text-ellipsis"}
+
             >
               {loading ? "..." : formatINR(metrics.totalRevenue)}
             </div>
             <p
-              className="text-muted overflow-hidden text-micro"
-              style={{
-                margin: "0.2rem 0 0 0",
-                lineHeight: 1.25,
-                height: "2.5em",
-                display: "-webkit-box",
-                WebkitLineClamp: 2,
-                WebkitBoxOrient: "vertical",
-              }}
+              className={"admin-static-11dc3e8699 text-muted overflow-hidden text-micro"}
+
             >
               Gross booking value (GMV) of completed orders
             </p>
           </div>
           <div
-            className="flex justify-between items-end border-t border-subtle gap-1"
-            style={{ marginTop: "0.65rem", paddingTop: "0.45rem" }}
+            className={"admin-static-ddf0c4d5e7 flex justify-between items-end border-t border-subtle gap-1"}
+
           >
             <span
-              className="font-semibold whitespace-nowrap overflow-hidden text-ellipsis text-micro tabular-nums"
-              style={{ color: "var(--text-brand)" }}
+              className={"admin-static-5c7a419d2c font-semibold whitespace-nowrap overflow-hidden text-ellipsis text-micro tabular-nums"}
+
             >
               {metrics.totalTransactions} Invoiced
             </span>
@@ -911,56 +871,46 @@ export default function FinanceDashboardPage() {
 
         {/* Card 2: Driver Earnings */}
         <div
-          className="bg-card border border-subtle rounded-lg shadow-card flex flex-col justify-between relative overflow-hidden min-w-0"
-          style={{ padding: "0.78rem 0.8rem" }}
+          className={"admin-static-936f3f03ae bg-card border border-subtle rounded-lg shadow-card flex flex-col justify-between relative overflow-hidden min-w-0"}
+
         >
           <div
-            className="absolute top-0 left-0 right-0 bg-brand"
-            style={{ height: "3px" }}
+            className={"admin-static-8fa4d4e302 absolute top-0 left-0 right-0 bg-brand"}
+
           />
           <div>
             <div className="flex justify-between items-center gap-1 mb-compact">
               <span
-                className="font-bold text-muted uppercase whitespace-nowrap overflow-hidden text-ellipsis text-caption"
-                style={{ letterSpacing: "0.03em" }}
+                className={"admin-static-060c1e613e font-bold text-muted uppercase whitespace-nowrap overflow-hidden text-ellipsis text-caption"}
+
               >
                 Driver Earnings
               </span>
               <div
-                className="rounded-full bg-brand-subtle flex items-center justify-center flex-shrink-0"
-                style={{ width: "24px", height: "24px" }}
+                className={"admin-static-aa2c680e1e rounded-full bg-brand-subtle flex items-center justify-center flex-shrink-0"}
+
               >
                 <DollarSign size={15} color="var(--text-brand)" />
               </div>
             </div>
             <div
-              className="font-extrabold text-brand whitespace-nowrap overflow-hidden text-ellipsis"
-              style={{
-                fontSize: "clamp(1.02rem, 1.15vw, 1.28rem)",
-                letterSpacing: "-0.02em",
-              }}
+              className={"admin-static-64a9e61fbb font-extrabold text-brand whitespace-nowrap overflow-hidden text-ellipsis"}
+
             >
               {loading
                 ? "..."
                 : formatINR(data?.driverSummary?.totalDriverEarnings)}
             </div>
             <p
-              className="text-muted overflow-hidden text-micro"
-              style={{
-                margin: "0.2rem 0 0 0",
-                lineHeight: 1.25,
-                height: "2.5em",
-                display: "-webkit-box",
-                WebkitLineClamp: 2,
-                WebkitBoxOrient: "vertical",
-              }}
+              className={"admin-static-11dc3e8699 text-muted overflow-hidden text-micro"}
+
             >
               Payouts based on the agreed rate card
             </p>
           </div>
           <div
-            className="flex justify-between items-end border-t border-subtle gap-1"
-            style={{ marginTop: "0.65rem", paddingTop: "0.45rem" }}
+            className={"admin-static-ddf0c4d5e7 flex justify-between items-end border-t border-subtle gap-1"}
+
           >
             <span className="text-brand font-semibold whitespace-nowrap overflow-hidden text-ellipsis text-micro">
               Rate-card payout
@@ -976,54 +926,44 @@ export default function FinanceDashboardPage() {
 
         {/* Card 3: Total Amount Paid to Drivers */}
         <div
-          className="bg-card border border-subtle rounded-lg shadow-card flex flex-col justify-between relative overflow-hidden min-w-0"
-          style={{ padding: "0.78rem 0.8rem" }}
+          className={"admin-static-936f3f03ae bg-card border border-subtle rounded-lg shadow-card flex flex-col justify-between relative overflow-hidden min-w-0"}
+
         >
           <div
-            className="absolute top-0 left-0 right-0"
-            style={{ height: "3px", background: "var(--color-success)" }}
+            className={"admin-static-5eb8daa188 absolute top-0 left-0 right-0"}
+
           />
           <div>
             <div className="flex justify-between items-center gap-1 mb-compact">
               <span
-                className="font-bold text-muted uppercase whitespace-nowrap overflow-hidden text-ellipsis text-caption"
-                style={{ letterSpacing: "0.03em" }}
+                className={"admin-static-060c1e613e font-bold text-muted uppercase whitespace-nowrap overflow-hidden text-ellipsis text-caption"}
+
               >
                 Paid to Drivers
               </span>
               <div
-                className="rounded-full bg-success-subtle flex items-center justify-center flex-shrink-0"
-                style={{ width: "24px", height: "24px" }}
+                className={"admin-static-aa2c680e1e rounded-full bg-success-subtle flex items-center justify-center flex-shrink-0"}
+
               >
                 <CheckCircle2 size={15} color="var(--color-success)" />
               </div>
             </div>
             <div
-              className="font-extrabold text-success whitespace-nowrap overflow-hidden text-ellipsis"
-              style={{
-                fontSize: "clamp(1.02rem, 1.15vw, 1.28rem)",
-                letterSpacing: "-0.02em",
-              }}
+              className={"admin-static-64a9e61fbb font-extrabold text-success whitespace-nowrap overflow-hidden text-ellipsis"}
+
             >
               {loading ? "..." : formatINR(metrics.totalPaidToDrivers)}
             </div>
             <p
-              className="text-muted overflow-hidden text-micro"
-              style={{
-                margin: "0.2rem 0 0 0",
-                lineHeight: 1.25,
-                height: "2.5em",
-                display: "-webkit-box",
-                WebkitLineClamp: 2,
-                WebkitBoxOrient: "vertical",
-              }}
+              className={"admin-static-11dc3e8699 text-muted overflow-hidden text-micro"}
+
             >
               Disbursed to driver bank accounts (SETTLED)
             </p>
           </div>
           <div
-            className="flex justify-between items-end border-t border-subtle gap-1"
-            style={{ marginTop: "0.65rem", paddingTop: "0.45rem" }}
+            className={"admin-static-ddf0c4d5e7 flex justify-between items-end border-t border-subtle gap-1"}
+
           >
             <span className="text-success font-semibold whitespace-nowrap overflow-hidden text-ellipsis text-micro">
               Wire Settled
@@ -1039,54 +979,44 @@ export default function FinanceDashboardPage() {
 
         {/* Card 4: Pending Driver Payments */}
         <div
-          className="bg-card border border-subtle rounded-lg shadow-card flex flex-col justify-between relative overflow-hidden min-w-0"
-          style={{ padding: "0.78rem 0.8rem" }}
+          className={"admin-static-936f3f03ae bg-card border border-subtle rounded-lg shadow-card flex flex-col justify-between relative overflow-hidden min-w-0"}
+
         >
           <div
-            className="absolute top-0 left-0 right-0"
-            style={{ height: "3px", background: "var(--color-warning)" }}
+            className={"admin-static-24d378a9b1 absolute top-0 left-0 right-0"}
+
           />
           <div>
             <div className="flex justify-between items-center gap-1 mb-compact">
               <span
-                className="font-bold text-muted uppercase whitespace-nowrap overflow-hidden text-ellipsis text-caption"
-                style={{ letterSpacing: "0.03em" }}
+                className={"admin-static-060c1e613e font-bold text-muted uppercase whitespace-nowrap overflow-hidden text-ellipsis text-caption"}
+
               >
                 Pending Payments
               </span>
               <div
-                className="rounded-full bg-warning-subtle flex items-center justify-center flex-shrink-0"
-                style={{ width: "24px", height: "24px" }}
+                className={"admin-static-aa2c680e1e rounded-full bg-warning-subtle flex items-center justify-center flex-shrink-0"}
+
               >
                 <Clock size={15} color="var(--color-warning)" />
               </div>
             </div>
             <div
-              className="font-extrabold text-warning whitespace-nowrap overflow-hidden text-ellipsis"
-              style={{
-                fontSize: "clamp(1.02rem, 1.15vw, 1.28rem)",
-                letterSpacing: "-0.02em",
-              }}
+              className={"admin-static-64a9e61fbb font-extrabold text-warning whitespace-nowrap overflow-hidden text-ellipsis"}
+
             >
               {loading ? "..." : formatINR(metrics.pendingDriverPayments)}
             </div>
             <p
-              className="text-muted overflow-hidden text-micro"
-              style={{
-                margin: "0.2rem 0 0 0",
-                lineHeight: 1.25,
-                height: "2.5em",
-                display: "-webkit-box",
-                WebkitLineClamp: 2,
-                WebkitBoxOrient: "vertical",
-              }}
+              className={"admin-static-11dc3e8699 text-muted overflow-hidden text-micro"}
+
             >
               Queued withdrawals & unsettled wallet balances
             </p>
           </div>
           <div
-            className="flex justify-between items-end border-t border-subtle gap-1"
-            style={{ marginTop: "0.65rem", paddingTop: "0.45rem" }}
+            className={"admin-static-ddf0c4d5e7 flex justify-between items-end border-t border-subtle gap-1"}
+
           >
             <span className="text-warning font-semibold whitespace-nowrap overflow-hidden text-ellipsis text-micro">
               Ready for Payout
@@ -1101,64 +1031,50 @@ export default function FinanceDashboardPage() {
 
         {/* Card 5: Total Transactions */}
         <div
-          className="bg-card border border-subtle rounded-lg shadow-card flex flex-col justify-between relative overflow-hidden min-w-0"
-          style={{ padding: "0.78rem 0.8rem" }}
+          className={"admin-static-936f3f03ae bg-card border border-subtle rounded-lg shadow-card flex flex-col justify-between relative overflow-hidden min-w-0"}
+
         >
           <div
-            className="absolute top-0 left-0 right-0"
-            style={{ height: "3px", background: "var(--brand-violet-text)" }}
+            className={"admin-static-2fbc58f6b7 absolute top-0 left-0 right-0"}
+
           />
           <div>
             <div className="flex justify-between items-center gap-1 mb-compact">
               <span
-                className="font-bold text-muted uppercase whitespace-nowrap overflow-hidden text-ellipsis text-caption"
-                style={{ letterSpacing: "0.03em" }}
+                className={"admin-static-060c1e613e font-bold text-muted uppercase whitespace-nowrap overflow-hidden text-ellipsis text-caption"}
+
               >
                 Transactions
               </span>
               <div
-                className="rounded-full flex items-center justify-center flex-shrink-0"
-                style={{
-                  width: "24px",
-                  height: "24px",
-                  background: "rgba(var(--brand-violet-rgb), 0.1)",
-                }}
+                className={"admin-static-ccde3dd297 rounded-full flex items-center justify-center flex-shrink-0"}
+
               >
                 <CreditCard size={15} color="var(--brand-violet-text)" />
               </div>
             </div>
             <div
-              className="font-extrabold text-primary whitespace-nowrap overflow-hidden text-ellipsis"
-              style={{
-                fontSize: "clamp(1.02rem, 1.15vw, 1.28rem)",
-                letterSpacing: "-0.02em",
-              }}
+              className={"admin-static-64a9e61fbb font-extrabold text-primary whitespace-nowrap overflow-hidden text-ellipsis"}
+
             >
               {loading
                 ? "..."
                 : (metrics.totalTransactions || 0).toLocaleString("en-IN")}
             </div>
             <p
-              className="text-muted overflow-hidden text-micro"
-              style={{
-                margin: "0.2rem 0 0 0",
-                lineHeight: 1.25,
-                height: "2.5em",
-                display: "-webkit-box",
-                WebkitLineClamp: 2,
-                WebkitBoxOrient: "vertical",
-              }}
+              className={"admin-static-11dc3e8699 text-muted overflow-hidden text-micro"}
+
             >
               Fulfilled ride orders and customer payments
             </p>
           </div>
           <div
-            className="flex justify-between items-end border-t border-subtle gap-1"
-            style={{ marginTop: "0.65rem", paddingTop: "0.45rem" }}
+            className={"admin-static-ddf0c4d5e7 flex justify-between items-end border-t border-subtle gap-1"}
+
           >
             <span
-              className="font-semibold whitespace-nowrap overflow-hidden text-ellipsis text-micro"
-              style={{ color: "var(--brand-violet-text)" }}
+              className={"admin-static-217cca1839 font-semibold whitespace-nowrap overflow-hidden text-ellipsis text-micro"}
+
             >
               Dual-Ledger
             </span>
@@ -1170,63 +1086,48 @@ export default function FinanceDashboardPage() {
 
         {/* Card 6: Refunds */}
         <div
-          className="bg-card border border-subtle rounded-lg shadow-card flex flex-col justify-between relative overflow-hidden min-w-0"
-          style={{ padding: "0.78rem 0.8rem" }}
+          className={"admin-static-936f3f03ae bg-card border border-subtle rounded-lg shadow-card flex flex-col justify-between relative overflow-hidden min-w-0"}
+
         >
           <div
-            className="absolute top-0 left-0 right-0"
-            style={{ height: "3px", background: "var(--color-info)" }}
+            className={"admin-static-aca4bacd56 absolute top-0 left-0 right-0"}
+
           />
           <div>
             <div className="flex justify-between items-center gap-1 mb-compact">
               <span
-                className="font-bold text-muted uppercase whitespace-nowrap overflow-hidden text-ellipsis text-caption"
-                style={{ letterSpacing: "0.03em" }}
+                className={"admin-static-060c1e613e font-bold text-muted uppercase whitespace-nowrap overflow-hidden text-ellipsis text-caption"}
+
               >
                 Refunds
               </span>
               <div
-                className="rounded-full flex items-center justify-center flex-shrink-0"
-                style={{
-                  width: "24px",
-                  height: "24px",
-                  background: "var(--color-info-bg)",
-                }}
+                className={"admin-static-16807c17a5 rounded-full flex items-center justify-center flex-shrink-0"}
+
               >
-                <ShieldCheck size={15} style={{ color: "var(--color-info)" }} />
+                <ShieldCheck size={15} className="admin-static-9338d923d7" />
               </div>
             </div>
             <div
-              className="font-extrabold whitespace-nowrap overflow-hidden text-ellipsis tabular-nums"
-              style={{
-                fontSize: "clamp(1.02rem, 1.15vw, 1.28rem)",
-                color: "var(--color-info)",
-                letterSpacing: "-0.02em",
-              }}
+              className={"admin-static-ee2f266e61 font-extrabold whitespace-nowrap overflow-hidden text-ellipsis tabular-nums"}
+
             >
               {loading ? "..." : formatINR(metrics.totalRefunds || 0)}
             </div>
             <p
-              className="text-muted overflow-hidden text-micro"
-              style={{
-                margin: "0.2rem 0 0 0",
-                lineHeight: 1.25,
-                height: "2.5em",
-                display: "-webkit-box",
-                WebkitLineClamp: 2,
-                WebkitBoxOrient: "vertical",
-              }}
+              className={"admin-static-11dc3e8699 text-muted overflow-hidden text-micro"}
+
             >
               Refunded customer payments
             </p>
           </div>
           <div
-            className="flex justify-between items-end border-t border-subtle gap-1"
-            style={{ marginTop: "0.65rem", paddingTop: "0.45rem" }}
+            className={"admin-static-ddf0c4d5e7 flex justify-between items-end border-t border-subtle gap-1"}
+
           >
             <span
-              className="font-semibold whitespace-nowrap overflow-hidden text-ellipsis text-micro"
-              style={{ color: "var(--color-info)" }}
+              className={"admin-static-9338d923d7 font-semibold whitespace-nowrap overflow-hidden text-ellipsis text-micro"}
+
             >
               Refunds recorded
             </span>
@@ -1284,10 +1185,8 @@ export default function FinanceDashboardPage() {
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id as SubTab)}
-              className={`btn btn-sm ${isActive ? "btn-primary" : "btn-ghost"} whitespace-nowrap`}
-              style={{
-                padding: "0.65rem 1rem",
-              }}
+              className={"admin-static-4987e28388 " + (`btn btn-sm ${isActive ? "btn-primary" : "btn-ghost"} whitespace-nowrap`)}
+
             >
               <tab.icon size={16} />
               <span>{tab.label}</span>
@@ -1308,8 +1207,8 @@ export default function FinanceDashboardPage() {
                 Aggregation Period:
               </span>
               <div
-                className="flex gap-1 bg-base rounded-md border border-subtle"
-                style={{ padding: "0.2rem" }}
+                className={"admin-static-8a6cc9fa27 flex gap-1 bg-base rounded-md border border-subtle"}
+
               >
                 {(
                   [
@@ -1324,20 +1223,14 @@ export default function FinanceDashboardPage() {
                     key={t.id}
                     type="button"
                     onClick={() => setChartTimeframe(t.id)}
-                    className="rounded-sm border-0 cursor-pointer text-compact"
-                    style={{
-                      padding: "0.35rem 0.75rem",
-                      fontWeight: chartTimeframe === t.id ? 700 : 500,
-                      background:
+                    className={"admin-static-988e88e474 rounded-sm border-0 cursor-pointer text-compact"}
+                    style={{fontWeight: chartTimeframe === t.id ? 700 : 500, background:
                         chartTimeframe === t.id
                           ? "var(--brand-primary)"
-                          : "transparent",
-                      color:
+                          : "transparent", color:
                         chartTimeframe === t.id
                           ? "#ffffff"
-                          : "var(--text-secondary)",
-                      transition: "all 0.15s ease",
-                    }}
+                          : "var(--text-secondary)"}}
                   >
                     {t.label}
                   </button>
@@ -1367,13 +1260,13 @@ export default function FinanceDashboardPage() {
       {activeTab === "TRANSACTIONS" && (
         <Card>
           <div
-            className="flex justify-between items-center mb-5 flex-wrap gap-4"
-            style={{ paddingTop: "0.15rem" }}
+            className={"admin-static-32145e17af flex justify-between items-center mb-5 flex-wrap gap-4"}
+
           >
             <div>
               <h3
-                className="font-bold text-primary m-0"
-                style={{ fontSize: "1.06rem" }}
+                className={"admin-static-619c1d3afe font-bold text-primary m-0"}
+
               >
                 Unified Transactions Ledger
               </h3>
@@ -1385,24 +1278,18 @@ export default function FinanceDashboardPage() {
             {/* Filter toolbar */}
             <div className="flex gap-3 items-center flex-wrap">
               {/* Search box */}
-              <div className="relative" style={{ minWidth: "240px" }}>
+              <div className={"admin-static-096c6a52e4 relative"} >
                 <Search
                   size={15}
-                  style={{
-                    position: "absolute",
-                    left: "10px",
-                    top: "50%",
-                    transform: "translateY(-50%)",
-                    color: "var(--text-muted)",
-                  }}
+                  className="admin-static-a7b025501c"
                 />
                 <input
                   type="text"
                   placeholder="Search by ID, driver, client..."
                   value={transactionSearch}
                   onChange={(e) => setTransactionSearch(e.target.value)}
-                  className="rounded-md border border-subtle bg-base text-primary text-base w-full box-border"
-                  style={{ padding: "0.5rem 0.75rem 0.5rem 2.2rem" }}
+                  className={"admin-static-301f81710c rounded-md border border-subtle bg-base text-primary text-base w-full box-border"}
+
                 />
               </div>
 
@@ -1410,8 +1297,8 @@ export default function FinanceDashboardPage() {
               <select
                 value={transactionStatus}
                 onChange={(e) => setTransactionStatus(e.target.value)}
-                className="rounded-md border border-subtle bg-base text-primary text-base font-semibold cursor-pointer"
-                style={{ padding: "0.5rem 0.85rem" }}
+                className={"admin-static-15589a5014 rounded-md border border-subtle bg-base text-primary text-base font-semibold cursor-pointer"}
+
               >
                 <option value="ALL">All Payment Statuses</option>
                 <option value="PAID">PAID / CAPTURED</option>
@@ -1450,8 +1337,8 @@ export default function FinanceDashboardPage() {
                         e.stopPropagation();
                         handleCopy(t.transactionId);
                       }}
-                      className="border-0 bg-transparent cursor-pointer text-muted"
-                      style={{ padding: "2px" }}
+                      className={"admin-static-0981e697a2 border-0 bg-transparent cursor-pointer text-muted"}
+
                       title="Copy Transaction ID"
                     >
                       {copiedId === t.transactionId ? (
@@ -1561,18 +1448,16 @@ export default function FinanceDashboardPage() {
         <div className="flex flex-col gap-6">
           {/* Driver Fleet Metric Overview Banner */}
           <div
-            className="grid gap-4"
-            style={{
-              gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-            }}
+            className={"admin-static-d01271723e grid gap-4"}
+
           >
             <div className="bg-card py-4 px-5 rounded-lg border border-subtle shadow-card">
               <div className="text-sm font-semibold text-muted uppercase">
                 Total Driver Gross Earnings
               </div>
               <div
-                className="font-extrabold text-primary"
-                style={{ fontSize: "1.45rem", marginTop: "0.3rem" }}
+                className={"admin-static-9d2f9c9625 font-extrabold text-primary"}
+
               >
                 {formatINR(data?.driverSummary?.totalDriverEarnings)}
               </div>
@@ -1586,8 +1471,8 @@ export default function FinanceDashboardPage() {
                 Total Amount Paid (Disbursed)
               </div>
               <div
-                className="font-extrabold text-success"
-                style={{ fontSize: "1.45rem", marginTop: "0.3rem" }}
+                className={"admin-static-9d2f9c9625 font-extrabold text-success"}
+
               >
                 {formatINR(data?.driverSummary?.amountPaidToDrivers)}
               </div>
@@ -1601,8 +1486,8 @@ export default function FinanceDashboardPage() {
                 Total Pending Payments
               </div>
               <div
-                className="font-extrabold text-warning"
-                style={{ fontSize: "1.45rem", marginTop: "0.3rem" }}
+                className={"admin-static-9d2f9c9625 font-extrabold text-warning"}
+
               >
                 {formatINR(data?.driverSummary?.pendingDriverPayments)}
               </div>
@@ -1615,13 +1500,13 @@ export default function FinanceDashboardPage() {
           {/* Driver Fleet Table */}
           <Card>
             <div
-              className="flex justify-between items-center mb-5 flex-wrap gap-3"
-              style={{ paddingTop: "0.15rem" }}
+              className={"admin-static-32145e17af flex justify-between items-center mb-5 flex-wrap gap-3"}
+
             >
               <div>
                 <h3
-                  className="font-bold text-primary m-0"
-                  style={{ fontSize: "1.06rem" }}
+                  className={"admin-static-619c1d3afe font-bold text-primary m-0"}
+
                 >
                   Driver Fleet Financial Accounts & Settlements
                 </h3>
@@ -1632,24 +1517,18 @@ export default function FinanceDashboardPage() {
               </div>
 
               <div className="flex gap-3 items-center flex-wrap">
-                <div className="relative" style={{ minWidth: "220px" }}>
+                <div className={"admin-static-b7e63b9b81 relative"} >
                   <Search
                     size={15}
-                    style={{
-                      position: "absolute",
-                      left: "10px",
-                      top: "50%",
-                      transform: "translateY(-50%)",
-                      color: "var(--text-muted)",
-                    }}
+                    className="admin-static-a7b025501c"
                   />
                   <input
                     type="text"
                     placeholder="Search by driver name, phone, plate..."
                     value={driverSearch}
                     onChange={(e) => setDriverSearch(e.target.value)}
-                    className="rounded-md border border-subtle bg-base text-primary text-base w-full box-border"
-                    style={{ padding: "0.5rem 0.75rem 0.5rem 2.2rem" }}
+                    className={"admin-static-301f81710c rounded-md border border-subtle bg-base text-primary text-base w-full box-border"}
+
                   />
                 </div>
 
@@ -1674,17 +1553,12 @@ export default function FinanceDashboardPage() {
                   header: "DRIVER DETAILS",
                   accessor: (d: FinanceDriverItem) => (
                     <div
-                      className="flex items-center"
-                      style={{ gap: "0.65rem" }}
+                      className={"admin-static-9a63ec18c7 flex items-center"}
+
                     >
                       <div
-                        className="rounded-full flex items-center justify-center font-bold flex-shrink-0 text-body-sm"
-                        style={{
-                          width: "36px",
-                          height: "36px",
-                          background: "var(--brand-primary-gradient)",
-                          color: "#ffffff",
-                        }}
+                        className={"admin-static-952b175ac1 rounded-full flex items-center justify-center font-bold flex-shrink-0 text-body-sm"}
+
                       >
                         {d.driverName.slice(0, 2).toUpperCase()}
                       </div>
@@ -1790,13 +1664,13 @@ export default function FinanceDashboardPage() {
       {activeTab === "SETTLEMENTS" && (
         <Card>
           <div
-            className="flex justify-between items-center mb-5 flex-wrap gap-3"
-            style={{ paddingTop: "0.15rem" }}
+            className={"admin-static-32145e17af flex justify-between items-center mb-5 flex-wrap gap-3"}
+
           >
             <div>
               <h3
-                className="font-bold text-primary m-0"
-                style={{ fontSize: "1.06rem" }}
+                className={"admin-static-619c1d3afe font-bold text-primary m-0"}
+
               >
                 Driver Bank Settlements & Disbursement Reports
               </h3>
@@ -1810,8 +1684,8 @@ export default function FinanceDashboardPage() {
               <select
                 value={settlementStatus}
                 onChange={(e) => setSettlementStatus(e.target.value)}
-                className="rounded-md border border-subtle bg-base text-primary text-base font-semibold cursor-pointer"
-                style={{ padding: "0.5rem 0.85rem" }}
+                className={"admin-static-15589a5014 rounded-md border border-subtle bg-base text-primary text-base font-semibold cursor-pointer"}
+
               >
                 <option value="ALL">All Settlement Statuses</option>
                 <option value="SETTLED">SETTLED (Bank Disbursed)</option>
@@ -1914,8 +1788,8 @@ export default function FinanceDashboardPage() {
        * ───────────────────────────────────────────────────────────── */}
       {activeTab === "CANCELLATIONS" && (
         <Card>
-          <div className="mb-5" style={{ paddingTop: "0.15rem" }}>
-            <h3 className="font-bold text-primary m-0" style={{ fontSize: "1.06rem" }}>
+          <div className={"admin-static-32145e17af mb-5"} >
+            <h3 className={"admin-static-619c1d3afe font-bold text-primary m-0"} >
               Vendor Cancellation Charges
             </h3>
             <p className="text-muted text-compact mt-compact">
@@ -1935,12 +1809,8 @@ export default function FinanceDashboardPage() {
           {cancellationCharges && (
             <>
               <div
-                className="mb-5"
-                style={{
-                  display: "grid",
-                  gridTemplateColumns: "repeat(auto-fit, minmax(155px, 1fr))",
-                  gap: "0.75rem",
-                }}
+                className={"admin-static-a1bd4ba9b2 mb-5"}
+
               >
                 {[
                   ["Vendor charged", cancellationCharges.totals.totalChargedToVendors],
@@ -2033,10 +1903,10 @@ export default function FinanceDashboardPage() {
        * ───────────────────────────────────────────────────────────── */}
       {activeTab === "REFUNDS" && (
         <Card>
-          <div className="mb-5" style={{ paddingTop: "0.15rem" }}>
+          <div className={"admin-static-32145e17af mb-5"} >
             <h3
-              className="font-bold text-primary m-0"
-              style={{ fontSize: "1.06rem" }}
+              className={"admin-static-619c1d3afe font-bold text-primary m-0"}
+
             >
               Refunds, Deductions & SLA Penalties
             </h3>
@@ -2140,8 +2010,8 @@ export default function FinanceDashboardPage() {
       >
         {driverDetailLoading ? (
           <div
-            className="flex items-center justify-center"
-            style={{ minHeight: "300px" }}
+            className={"admin-static-f6c3b7ea48 flex items-center justify-center"}
+
           >
             <p className="text-muted text-body">
               Loading driver transactions...
@@ -2160,8 +2030,8 @@ export default function FinanceDashboardPage() {
                   Current Wallet Balance
                 </div>
                 <div
-                  className="font-extrabold text-brand mt-compact"
-                  style={{ fontSize: "1.65rem" }}
+                  className={"admin-static-7ec94c499d font-extrabold text-brand mt-compact"}
+
                 >
                   {formatINR(driverDetail.driver.walletBalance)}
                 </div>
@@ -2183,8 +2053,8 @@ export default function FinanceDashboardPage() {
             {/* Completed Trips Breakdown */}
             <div>
               <h4
-                className="font-bold text-primary mt-snug"
-                style={{ fontSize: "1.04rem", marginBottom: "0.65rem" }}
+                className={"admin-static-7f8528076a font-bold text-primary mt-snug"}
+
               >
                 Completed Trips & Earnings ({driverDetail.trips.length})
               </h4>
@@ -2194,14 +2064,14 @@ export default function FinanceDashboardPage() {
                 </div>
               ) : (
                 <div
-                  className="flex flex-col gap-2 overflow-y-auto"
-                  style={{ maxHeight: "220px" }}
+                  className={"admin-static-5672522a50 flex flex-col gap-2 overflow-y-auto"}
+
                 >
                   {driverDetail.trips.map((tr, idx) => (
                     <div
                       key={tr.id}
-                      className="bg-card border border-subtle rounded-sm flex justify-between items-center gap-2"
-                      style={{ padding: "0.65rem 0.85rem" }}
+                      className={"admin-static-790d1655cb bg-card border border-subtle rounded-sm flex justify-between items-center gap-2"}
+
                     >
                       <div className="min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
@@ -2238,8 +2108,8 @@ export default function FinanceDashboardPage() {
             {/* Settlement Payout History */}
             <div>
               <h4
-                className="font-bold text-primary mt-snug"
-                style={{ fontSize: "1.04rem", marginBottom: "0.65rem" }}
+                className={"admin-static-7f8528076a font-bold text-primary mt-snug"}
+
               >
                 Bank Payout History ({driverDetail.settlements.length})
               </h4>
@@ -2249,14 +2119,14 @@ export default function FinanceDashboardPage() {
                 </div>
               ) : (
                 <div
-                  className="flex flex-col gap-2 overflow-y-auto"
-                  style={{ maxHeight: "180px" }}
+                  className={"admin-static-bc33247ad9 flex flex-col gap-2 overflow-y-auto"}
+
                 >
                   {driverDetail.settlements.map((st) => (
                     <div
                       key={st.id}
-                      className="bg-card border border-subtle rounded-sm flex justify-between items-center"
-                      style={{ padding: "0.65rem 0.85rem" }}
+                      className={"admin-static-790d1655cb bg-card border border-subtle rounded-sm flex justify-between items-center"}
+
                     >
                       <div>
                         <div className="flex items-center gap-2">
@@ -2289,13 +2159,13 @@ export default function FinanceDashboardPage() {
        * ───────────────────────────────────────────────────────────── */}
       {selectedTransaction && (
         <div
-          className="top-0 left-0 right-0 bottom-0 flex items-center justify-center p-4 fixed"
-          style={{ background: "rgba(0, 0, 0, 0.45)", zIndex: 100 }}
+          className={"admin-static-d320271911 top-0 left-0 right-0 bottom-0 flex items-center justify-center p-4 fixed"}
+
           onClick={() => setSelectedTransaction(null)}
         >
           <div
-            className="bg-card border rounded-lg w-full p-6 shadow-elevated flex flex-col gap-4"
-            style={{ maxWidth: "520px" }}
+            className={"admin-static-9d8d717081 bg-card border rounded-lg w-full p-6 shadow-elevated flex flex-col gap-4"}
+
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex justify-between items-center border-b border-subtle pb-3">
@@ -2311,8 +2181,8 @@ export default function FinanceDashboardPage() {
             </div>
 
             <div
-              className="grid gap-relaxed text-body-md"
-              style={{ gridTemplateColumns: "1fr 1fr" }}
+              className={"admin-static-9430410d62 grid gap-relaxed text-body-md"}
+
             >
               <div>
                 <span className="text-muted text-sm">Order Reference:</span>

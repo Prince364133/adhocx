@@ -162,11 +162,7 @@ export const AppVersionManagerPanel: React.FC = () => {
       />
 
       <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))",
-          gap: "1rem",
-        }}
+        className="admin-static-2df4e006bf"
       >
         <Card padding="lg">
           <div className="flex items-center justify-between mb-4">
@@ -206,11 +202,7 @@ export const AppVersionManagerPanel: React.FC = () => {
             </div>
 
             <div
-              style={{
-                display: "grid",
-                gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
-                gap: "0.75rem",
-              }}
+              className="admin-static-d2fa52c97b"
             >
               <div>
                 <label className="form-label">Latest Version Name</label>

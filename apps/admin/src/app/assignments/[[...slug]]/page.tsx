@@ -113,7 +113,7 @@ export default function AssignmentsPage() {
       key: "pickupAddress",
       header: "ROUTE",
       render: (a) => (
-        <div className="text-xs text-secondary" style={{ maxWidth: "240px" }}>
+        <div className={"admin-static-5c6bfadc51 text-xs text-secondary"} >
           <div className="truncate">
             {(a.pickupAddress || "Pickup").split(",")[0]} →{" "}
             {(a.dropAddress || "Drop").split(",")[0]}

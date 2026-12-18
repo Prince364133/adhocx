@@ -540,28 +540,28 @@ export const NotificationDeliveryModal: React.FC<NotificationDeliveryModalProps>
               <img
                 src={campaign.imageUrl}
                 alt="Campaign banner"
-                className="w-full object-cover rounded-sm border border-subtle"
-                style={{ maxHeight: "180px", marginBottom: "0.8rem" }}
+                className={"admin-static-c989b5102b w-full object-cover rounded-sm border border-subtle"}
+
                 onError={(e) => {
                   (e.target as HTMLElement).style.display = "none";
                 }}
               />
             )}
             <h3
-              className="font-bold text-primary text-title-sm"
-              style={{ margin: "0 0 0.4rem 0" }}
+              className={"admin-static-5cdf602243 font-bold text-primary text-title-sm"}
+
             >
               {campaign.title || "Untitled Notification"}
             </h3>
             <p
-              className="m-0 text-secondary whitespace-pre-wrap text-body-lg"
-              style={{ lineHeight: 1.5 }}
+              className={"admin-static-1dac370ff8 m-0 text-secondary whitespace-pre-wrap text-body-lg"}
+
             >
               {campaign.body || "No message content."}
             </p>
             <div
-              className="flex items-center gap-4 mt-compact pt-compact border-t border-subtle text-caption text-muted"
-              style={{ marginTop: "0.75rem", paddingTop: "0.6rem" }}
+              className={"admin-static-98c206e348 flex items-center gap-4 mt-compact pt-compact border-t border-subtle text-caption text-muted"}
+
             >
               <span>
                 Target Audience: <strong className="text-primary">{audienceLabel}</strong>
@@ -708,8 +708,8 @@ export const NotificationDeliveryModal: React.FC<NotificationDeliveryModalProps>
             placeholder="Search name, user ID, phone, device..."
             value={searchQuery}
             onChange={(event) => setSearchQuery(event.target.value)}
-            className="form-input"
-            style={{ maxWidth: "340px", fontSize: "0.8125rem", padding: "0.45rem 0.75rem" }}
+            className={"admin-static-04b90ac15a form-input"}
+
           />
         </div>
 

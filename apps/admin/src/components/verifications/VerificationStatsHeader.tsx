@@ -118,7 +118,7 @@ export const VerificationStatsHeader: React.FC<StatsProps> = ({
   return (
     <KpiStrip
       columns={4}
-      style={{ marginBottom: "1rem" }}
+      className="admin-static-992b7d83bd"
       items={[
         {
           id: "under-review",

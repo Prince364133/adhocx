@@ -80,8 +80,8 @@ export const DeclineReasonModal: React.FC<DeclineModalProps> = ({
         <div className="flex flex-col gap-wide">
           {/* Target summary banner */}
           <div
-            className="bg-card-elevated rounded-md border flex justify-between items-center text-base"
-            style={{ padding: "0.7rem 0.9rem" }}
+            className={"admin-static-d73ab07029 bg-card-elevated rounded-md border flex justify-between items-center text-base"}
+
           >
             <div>
               <span className="text-muted">Target: </span>
@@ -120,21 +120,14 @@ export const DeclineReasonModal: React.FC<DeclineModalProps> = ({
                     key={r}
                     type="button"
                     onClick={() => onPresetReasonChange(r)}
-                    className="rounded-sm text-control text-left cursor-pointer"
-                    style={{
-                      padding: "0.35rem 0.62rem",
-                      fontWeight: isSelected ? 600 : 500,
-                      transition: "all 0.14s ease",
-                      background: isSelected
+                    className={"admin-static-8141159538 rounded-sm text-control text-left cursor-pointer"}
+                    style={{fontWeight: isSelected ? 600 : 500, background: isSelected
                         ? "var(--color-danger-bg)"
-                        : "var(--bg-card-elevated)",
-                      color: isSelected
+                        : "var(--bg-card-elevated)", color: isSelected
                         ? "var(--color-danger)"
-                        : "var(--text-secondary)",
-                      border: isSelected
+                        : "var(--text-secondary)", border: isSelected
                         ? "1px solid var(--color-danger)"
-                        : "1px solid var(--border)",
-                    }}
+                        : "1px solid var(--border)"}}
                   >
                     {r}
                   </button>

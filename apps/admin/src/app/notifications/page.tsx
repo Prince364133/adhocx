@@ -72,6 +72,19 @@ const BLUE_HOVER = "var(--brand-primary-hover)";
 const BLUE_SUBTLE = "var(--brand-primary-subtle)";
 const BLUE_BORDER = "var(--brand-primary-border)";
 
+const inputBaseStyle: React.CSSProperties = {
+  width: "100%",
+  padding: "0.48rem 0.72rem",
+  borderRadius: "var(--radius-md)",
+  border: "1px solid var(--border-light, #CBD5E1)",
+  fontSize: "0.78rem",
+  background: "var(--bg-card, #FFFFFF)",
+  color: "var(--text-primary)",
+  outline: "none",
+  fontFamily: "inherit",
+  transition: "border-color 0.15s ease, box-shadow 0.15s ease",
+};
+
 type AudienceMode = "ALL" | "DRIVER" | "VENDOR" | "EMPLOYEE" | "SPECIFIC";
 type DevicePlatformFilter = "ALL" | "ANDROID" | "IOS" | "WEB";
 type DeliveryStatusKey =
@@ -240,33 +253,6 @@ async function fetchAllCampaigns() {
   }
 
   return { campaigns, total: firstPage.total };
-}
-
-const inputBaseStyle: React.CSSProperties = {
-  width: "100%",
-  padding: "0.48rem 0.72rem",
-  borderRadius: "var(--radius-md)",
-  border: "1px solid var(--border-light, #CBD5E1)",
-  fontSize: "0.78rem",
-  background: "var(--bg-card, #FFFFFF)",
-  color: "var(--text-primary)",
-  outline: "none",
-  fontFamily: "inherit",
-  transition: "border-color 0.15s ease, box-shadow 0.15s ease",
-};
-
-function applyBlueFocus(
-  e: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement>,
-) {
-  e.currentTarget.style.borderColor = BLUE_FOCUS;
-  e.currentTarget.style.boxShadow = "0 0 0 3px var(--brand-primary-subtle)";
-}
-
-function clearBlueFocus(
-  e: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement>,
-) {
-  e.currentTarget.style.borderColor = "var(--border-light, #CBD5E1)";
-  e.currentTarget.style.boxShadow = "none";
 }
 
 export default function NotificationsPage() {
@@ -1214,13 +1200,8 @@ export default function NotificationsPage() {
     if (phones && phones.length > 0) {
       return (
         <span
-          className="inline-flex items-center rounded-full text-sm font-semibold whitespace-nowrap gap-tight"
-          style={{
-            padding: "0.25rem 0.625rem",
-            background: "rgba(217, 119, 6, 0.1)",
-            color: "#B45309",
-            border: "1px solid rgba(217, 119, 6, 0.25)",
-          }}
+          className={"admin-static-ff314c2112 inline-flex items-center rounded-full text-sm font-semibold whitespace-nowrap gap-tight"}
+
         >
           <UserCheck size={12} />
           {phones.length === 1
@@ -1233,13 +1214,8 @@ export default function NotificationsPage() {
     if (userIds && userIds.length > 0) {
       return (
         <span
-          className="inline-flex items-center rounded-full text-sm font-semibold whitespace-nowrap gap-tight"
-          style={{
-            padding: "0.25rem 0.625rem",
-            background: "rgba(217, 119, 6, 0.1)",
-            color: "#B45309",
-            border: "1px solid rgba(217, 119, 6, 0.25)",
-          }}
+          className={"admin-static-ff314c2112 inline-flex items-center rounded-full text-sm font-semibold whitespace-nowrap gap-tight"}
+
         >
           <UserCheck size={12} />
           Specific Users ({userIds.length})
@@ -1251,13 +1227,8 @@ export default function NotificationsPage() {
     if (role === "DRIVER" || role === "DRIVER_APP") {
       return (
         <span
-          className="inline-flex items-center rounded-full text-sm font-semibold whitespace-nowrap gap-tight"
-          style={{
-            padding: "0.25rem 0.625rem",
-            background: "rgba(22, 163, 74, 0.1)",
-            color: "#15803D",
-            border: "1px solid rgba(22, 163, 74, 0.25)",
-          }}
+          className={"admin-static-b4eb4a0a48 inline-flex items-center rounded-full text-sm font-semibold whitespace-nowrap gap-tight"}
+
         >
           <Car size={12} />
           Driver App
@@ -1268,13 +1239,8 @@ export default function NotificationsPage() {
     if (role === "VENDOR" || role === "VENDOR_APP") {
       return (
         <span
-          className="inline-flex items-center rounded-full text-sm font-semibold whitespace-nowrap gap-tight"
-          style={{
-            padding: "0.25rem 0.625rem",
-            background: "rgba(2, 132, 199, 0.1)",
-            color: "#0369A1",
-            border: "1px solid rgba(2, 132, 199, 0.25)",
-          }}
+          className={"admin-static-cba2e7ce05 inline-flex items-center rounded-full text-sm font-semibold whitespace-nowrap gap-tight"}
+
         >
           <Building2 size={12} />
           Vendor App
@@ -1301,13 +1267,7 @@ export default function NotificationsPage() {
 
     return (
       <span
-        className="inline-flex items-center rounded-full text-sm font-semibold whitespace-nowrap gap-tight"
-        style={{
-          padding: "0.25rem 0.625rem",
-          background: BLUE_SUBTLE,
-          color: BLUE_HOVER,
-          border: `1px solid ${BLUE_BORDER}`,
-        }}
+        className={"admin-static-28d4e6a7a3 notification-audience-badge inline-flex items-center rounded-full text-sm font-semibold whitespace-nowrap gap-tight"}
       >
         <Users size={12} />
         All Users
@@ -1325,45 +1285,27 @@ export default function NotificationsPage() {
       DeliveryStatusKey,
       {
         label: string;
-        bg: string;
-        color: string;
-        border: string;
         icon: React.ReactNode;
       }
     > = {
       DELIVERED: {
         label: "Delivered",
-        bg: "var(--color-success-bg)",
-        color: "var(--color-success)",
-        border: "var(--color-success-border)",
         icon: <CheckCircle2 size={13} />,
       },
       FAILED: {
         label: "Failed",
-        bg: "var(--color-danger-bg)",
-        color: "var(--color-danger)",
-        border: "var(--color-danger-border)",
         icon: <XCircle size={13} />,
       },
       PENDING: {
         label: "Pending",
-        bg: "var(--color-warning-bg)",
-        color: "var(--color-warning)",
-        border: "var(--color-warning-border)",
         icon: <Clock3 size={12} />,
       },
       PARTIAL: {
         label: "Partial",
-        bg: "var(--color-warning-bg)",
-        color: "var(--color-warning)",
-        border: "var(--color-warning-border)",
         icon: <Clock3 size={12} />,
       },
       SENT: {
         label: "Sent",
-        bg: BLUE_SUBTLE,
-        color: BLUE_TEXT,
-        border: BLUE_BORDER,
         icon: <Send size={12} />,
       },
     };
@@ -1378,17 +1320,11 @@ export default function NotificationsPage() {
 
     return (
       <div
-        className="inline-flex flex-col items-start"
-        style={{ gap: "0.2rem" }}
+        className={"admin-static-7b6baf332a inline-flex flex-col items-start"}
+
       >
         <span
-          className="inline-flex items-center rounded-full text-sm font-bold whitespace-nowrap gap-tight"
-          style={{
-            padding: "0.25rem 0.65rem",
-            background: cfg.bg,
-            color: cfg.color,
-            border: `1px solid ${cfg.border}`,
-          }}
+          className={`admin-static-4cd09be8fe notification-status-badge notification-status-badge--${status} inline-flex items-center rounded-full text-sm font-bold whitespace-nowrap gap-tight`}
         >
           {cfg.icon}
           {cfg.label}
@@ -1445,13 +1381,13 @@ export default function NotificationsPage() {
     {
       header: "Campaign Name",
       accessor: (c) => (
-        <div className="flex items-center gap-3" style={{ maxWidth: "340px" }}>
+        <div className={"admin-static-75c5924920 flex items-center gap-3"} >
           {c.imageUrl && (
             <img
               src={c.imageUrl}
               alt=""
-              className="rounded-sm object-cover border border-subtle flex-shrink-0"
-              style={{ width: "36px", height: "36px" }}
+              className={"admin-static-f3f32a7fcc rounded-sm object-cover border border-subtle flex-shrink-0"}
+
               onError={(e) => {
                 (e.target as HTMLElement).style.display = "none";
               }}
@@ -1511,16 +1447,12 @@ export default function NotificationsPage() {
         <Button
           variant="outline"
           size="sm"
-          leftIcon={<Eye size={13} color={BLUE_TEXT} />}
+          leftIcon={<Eye size={13} className="text-brand" />}
           onClick={(e) => {
             e.stopPropagation();
             setSelectedCampaign(c);
           }}
-          style={{
-            borderColor: BLUE_BORDER,
-            color: BLUE_HOVER,
-            background: "var(--bg-card)",
-          }}
+          className="admin-static-d2943729e1 notification-outline-action"
         >
           View Details
         </Button>
@@ -1685,8 +1617,8 @@ export default function NotificationsPage() {
       {/* 1. CAMPAIGN OVERVIEW */}
       <section
         aria-label="Campaign Overview"
-        className="w-full"
-        style={{ marginTop: "0.1rem" }}
+        className={"admin-static-94e4fbc11b w-full"}
+
       >
         <KpiStrip
           columns={4}
@@ -1726,11 +1658,7 @@ export default function NotificationsPage() {
       {/* 1B. ENGAGEMENT CONVERSION & DEVICE OS/VERSION MATRIX */}
       <section aria-label="Notification Engagement & Device Matrix" className="w-full mt-compact">
         <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))",
-            gap: "1rem",
-          }}
+          className="admin-static-2df4e006bf"
         >
           <Card padding="md">
             <div className="flex items-center justify-between mb-3">
@@ -1747,11 +1675,7 @@ export default function NotificationsPage() {
               </span>
             </div>
             <div
-              style={{
-                display: "grid",
-                gridTemplateColumns: "repeat(4, minmax(0, 1fr))",
-                gap: "0.75rem",
-              }}
+              className="admin-static-0565d36102"
             >
               <div className="rounded-md border border-subtle bg-card-elevated p-2.5">
                 <div className="text-2xs text-muted uppercase font-semibold">Read Rate</div>
@@ -1804,7 +1728,7 @@ export default function NotificationsPage() {
                     <tr>
                       <th>OS Platform</th>
                       <th>App Version</th>
-                      <th style={{ textAlign: "right" }}>Active Tokens</th>
+                      <th className="admin-static-5f326564a5">Active Tokens</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1817,8 +1741,8 @@ export default function NotificationsPage() {
                           {row.appVersion}
                         </td>
                         <td
-                          className="font-semibold text-primary tabular-nums"
-                          style={{ textAlign: "right" }}
+                          className={"admin-static-5f326564a5 font-semibold text-primary tabular-nums"}
+
                         >
                           {row.count}
                         </td>
@@ -1839,36 +1763,30 @@ export default function NotificationsPage() {
         aria-label="Create Notification and Audience Selection"
         className="w-full mt-compact"
       >
-        <Card padding="lg" style={{ width: "100%" }}>
+        <Card padding="lg" className="admin-static-b7aa1ec004">
           <div className="flex flex-col gap-6">
             {/* Section Header */}
             <div
-              className="flex items-center justify-between flex-wrap gap-3 pb-4 border-b border-subtle"
-              style={{ paddingTop: "0.15rem" }}
+              className={"admin-static-32145e17af flex items-center justify-between flex-wrap gap-3 pb-4 border-b border-subtle"}
+
             >
               <div>
                 <h2
-                  className="font-bold text-primary m-0 text-title-md"
-                  style={{ letterSpacing: "-0.015em" }}
+                  className={"admin-static-e0d4ae66dc font-bold text-primary m-0 text-title-md"}
+
                 >
                   Create Notification
                 </h2>
                 <p
-                  className="text-base text-secondary"
-                  style={{ margin: "0.2rem 0 0 0" }}
+                  className={"admin-static-afec14e667 text-base text-secondary"}
+
                 >
                   Compose your push message, select the target audience, and
                   send via Firebase Cloud Messaging.
                 </p>
               </div>
               <div
-                className="inline-flex items-center rounded-full font-semibold gap-snug text-body-sm"
-                style={{
-                  padding: "0.35rem 0.75rem",
-                  background: BLUE_SUBTLE,
-                  color: BLUE_HOVER,
-                  border: `1px solid ${BLUE_BORDER}`,
-                }}
+                className={"admin-static-1924146945 notification-audience-badge inline-flex items-center rounded-full font-semibold gap-snug text-body-sm"}
               >
                 <Users size={14} />
                 <span>
@@ -1882,13 +1800,10 @@ export default function NotificationsPage() {
             </div>
 
             {/* Notification Content Fields */}
-            <div className="flex flex-col" style={{ gap: "1.15rem" }}>
+            <div className={"admin-static-1b599bb3b7 flex flex-col"} >
               <div
-                className="grid"
-                style={{
-                  gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
-                  gap: "1.15rem",
-                }}
+                className={"admin-static-971379bb11 grid"}
+
               >
                 {/* Notification Title */}
                 <div>
@@ -1898,7 +1813,7 @@ export default function NotificationsPage() {
                       className="font-semibold text-primary text-body-lg"
                     >
                       Notification Title{" "}
-                      <span style={{ color: "#DC2626" }}>*</span>
+                      <span className="admin-static-c7bff90490">*</span>
                     </label>
                     <span className="text-muted text-label">
                       {title.length} / 65
@@ -1911,9 +1826,7 @@ export default function NotificationsPage() {
                     placeholder="e.g. Weekend Fleet Incentive Bonus"
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
-                    onFocus={applyBlueFocus}
-                    onBlur={clearBlueFocus}
-                    style={inputBaseStyle}
+                    className="notification-form-input"
                   />
                 </div>
 
@@ -2065,7 +1978,7 @@ export default function NotificationsPage() {
                     className="font-semibold text-primary text-body-lg"
                   >
                     Notification Message{" "}
-                    <span style={{ color: "#DC2626" }}>*</span>
+                    <span className="admin-static-c7bff90490">*</span>
                   </label>
                   <span className="text-muted text-label">
                     {body.length} / 240
@@ -2078,40 +1991,31 @@ export default function NotificationsPage() {
                   placeholder="Write a clear message for the notification recipients..."
                   value={body}
                   onChange={(e) => setBody(e.target.value)}
-                  onFocus={applyBlueFocus}
-                  onBlur={clearBlueFocus}
-                  style={{
-                    ...inputBaseStyle,
-                    resize: "vertical",
-                    lineHeight: 1.5,
-                  }}
+                  className="notification-form-input notification-form-input--textarea"
                 />
               </div>
             </div>
 
             {/* 3. AUDIENCE SELECTION */}
             <div
-              className="border-t border-subtle"
-              style={{ paddingTop: "1.45rem" }}
+              className={"admin-static-cefacb3f87 border-t border-subtle"}
+
             >
-              <div style={{ marginBottom: "0.85rem" }}>
+              <div className="admin-static-6d6ac12cf0">
                 <h3 className="font-bold text-primary m-0 text-title-sm">
                   Audience Selection
                 </h3>
                 <p
-                  className="text-secondary text-body-sm"
-                  style={{ margin: "0.15rem 0 0 0" }}
+                  className={"admin-static-dee597fa8a text-secondary text-body-sm"}
+
                 >
                   Choose who should receive this notification.
                 </p>
               </div>
 
               <div
-                className="grid"
-                style={{
-                  gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))",
-                  gap: "0.875rem",
-                }}
+                className={"admin-static-ff53512312 grid"}
+
               >
                 {AUDIENCE_OPTIONS.map((option) => {
                   const Icon = option.icon;
@@ -2121,30 +2025,10 @@ export default function NotificationsPage() {
                       key={option.id}
                       type="button"
                       onClick={() => setAudienceMode(option.id)}
-                      className="text-left rounded-lg cursor-pointer flex items-start gap-3"
-                      style={{
-                        padding: "0.95rem 1.05rem",
-                        border: isSelected
-                          ? `2px solid ${BLUE_FOCUS}`
-                          : "1px solid var(--border-subtle)",
-                        background: isSelected ? BLUE_SUBTLE : "var(--bg-card)",
-                        transition: "all 0.16s ease",
-                        fontFamily: "inherit",
-                      }}
+                      className={`admin-static-efa5302360 notification-option-card text-left rounded-lg cursor-pointer flex items-start gap-3${isSelected ? " is-selected" : ""}`}
                     >
                       <div
-                        className="flex items-center justify-center flex-shrink-0"
-                        style={{
-                          width: "34px",
-                          height: "34px",
-                          borderRadius: "8px",
-                          background: isSelected
-                            ? BLUE_PRIMARY
-                            : "var(--bg-card-elevated)",
-                          color: isSelected
-                            ? "#FFFFFF"
-                            : "var(--text-secondary)",
-                        }}
+                        className={`admin-static-ce67b792c2 notification-option-icon flex items-center justify-center flex-shrink-0${isSelected ? " is-selected" : ""}`}
                       >
                         <Icon size={17} />
                       </div>
@@ -2154,28 +2038,18 @@ export default function NotificationsPage() {
                             {option.label}
                           </span>
                           <span
-                            className="rounded-full inline-flex items-center justify-center flex-shrink-0"
-                            style={{
-                              width: "16px",
-                              height: "16px",
-                              border: `2px solid ${isSelected ? BLUE_FOCUS : "var(--border-light)"}`,
-                            }}
+                            className={`admin-static-3e32597019 notification-option-radio rounded-full inline-flex items-center justify-center flex-shrink-0${isSelected ? " is-selected" : ""}`}
                           >
                             {isSelected && (
                               <span
-                                className="rounded-full"
-                                style={{
-                                  width: "8px",
-                                  height: "8px",
-                                  background: BLUE_PRIMARY,
-                                }}
+                                className={"admin-static-4f00ffce62 notification-option-radio-dot rounded-full"}
                               />
                             )}
                           </span>
                         </div>
                         <p
-                          className="mt-1 mr-0 mb-0 ml-0 text-secondary"
-                          style={{ fontSize: "0.775rem", lineHeight: 1.35 }}
+                          className={"admin-static-33260ed56d mt-1 mr-0 mb-0 ml-0 text-secondary"}
+
                         >
                           {option.description}
                         </p>
@@ -2399,19 +2273,14 @@ export default function NotificationsPage() {
               {/* Specific Users Picker */}
               {audienceMode === "SPECIFIC" && (
                 <div
-                  className="mt-4 rounded-md bg-card-elevated flex flex-col gap-relaxed"
-                  style={{
-                    padding: "1rem 1.15rem",
-                    border: `1px solid ${BLUE_BORDER}`,
-                  }}
+                  className={"admin-static-15911f38c9 notification-recipient-panel mt-4 rounded-md bg-card-elevated flex flex-col gap-relaxed"}
                 >
                   <div className="flex items-center justify-between flex-wrap gap-2">
                     <span className="font-bold text-primary text-body-lg">
                       Select Specific Users Across Apps
                     </span>
                     <span
-                      className="font-semibold text-compact"
-                      style={{ color: BLUE_HOVER }}
+                      className="notification-recipient-count font-semibold text-compact"
                     >
                       {specificCount} {specificCount === 1 ? "user" : "users"}{" "}
                       selected
@@ -2448,12 +2317,7 @@ export default function NotificationsPage() {
                       {selectedUsers.map((u) => (
                         <span
                           key={u.id}
-                          className="inline-flex items-center rounded-full bg-card font-semibold gap-compact text-compact"
-                          style={{
-                            padding: "0.25rem 0.6rem",
-                            border: `1px solid ${BLUE_BORDER}`,
-                            color: BLUE_HOVER,
-                          }}
+                          className={"admin-static-bf691dd451 notification-recipient-chip inline-flex items-center rounded-full bg-card font-semibold gap-compact text-compact"}
                         >
                           <span>{u.fullName || u.phone}</span>
                           {u.phone && u.fullName && (
@@ -2465,8 +2329,8 @@ export default function NotificationsPage() {
                             type="button"
                             onClick={() => toggleSpecificUser(u)}
                             aria-label={`Remove ${u.fullName || u.phone}`}
-                            className="border-0 cursor-pointer text-muted inline-flex p-0"
-                            style={{ background: "none" }}
+                            className={"admin-static-b0e873b422 border-0 cursor-pointer text-muted inline-flex p-0"}
+
                           >
                             <X size={13} />
                           </button>
@@ -2475,12 +2339,7 @@ export default function NotificationsPage() {
                       {manualPhones.map((phone) => (
                         <span
                           key={phone}
-                          className="inline-flex items-center rounded-full bg-card font-semibold gap-compact text-compact"
-                          style={{
-                            padding: "0.25rem 0.6rem",
-                            border: `1px solid ${BLUE_BORDER}`,
-                            color: BLUE_HOVER,
-                          }}
+                          className={"admin-static-bf691dd451 notification-recipient-chip inline-flex items-center rounded-full bg-card font-semibold gap-compact text-compact"}
                         >
                           <Smartphone size={12} />
                           <span>{phone}</span>
@@ -2492,8 +2351,8 @@ export default function NotificationsPage() {
                               )
                             }
                             aria-label={`Remove ${phone}`}
-                            className="border-0 cursor-pointer text-muted inline-flex p-0"
-                            style={{ background: "none" }}
+                            className={"admin-static-b0e873b422 border-0 cursor-pointer text-muted inline-flex p-0"}
+
                           >
                             <X size={13} />
                           </button>
@@ -2503,21 +2362,14 @@ export default function NotificationsPage() {
                   )}
 
                   {/* Search & Add Phone Row */}
-                  <div className="flex flex-wrap" style={{ gap: "0.65rem" }}>
+                  <div className={"admin-static-9a63ec18c7 flex flex-wrap"} >
                     <div
-                      className="relative flex-1"
-                      style={{ minWidth: "220px" }}
+                      className={"admin-static-b7e63b9b81 relative flex-1"}
+
                     >
                       <Search
                         size={15}
-                        style={{
-                          position: "absolute",
-                          left: "0.75rem",
-                          top: "50%",
-                          transform: "translateY(-50%)",
-                          color: "var(--text-muted)",
-                          pointerEvents: "none",
-                        }}
+                        className="admin-static-5190f8d97e"
                       />
                       <input
                         type="text"
@@ -2530,14 +2382,7 @@ export default function NotificationsPage() {
                             handleAddManualPhone();
                           }
                         }}
-                        onFocus={applyBlueFocus}
-                        onBlur={clearBlueFocus}
-                        style={{
-                          ...inputBaseStyle,
-                          paddingLeft: "2.2rem",
-                          paddingTop: "0.5rem",
-                          paddingBottom: "0.5rem",
-                        }}
+                        className="notification-form-input notification-form-input--with-icon"
                       />
                     </div>
                     {searchLooksLikePhone && (
@@ -2547,11 +2392,7 @@ export default function NotificationsPage() {
                         size="sm"
                         leftIcon={<Plus size={14} />}
                         onClick={handleAddManualPhone}
-                        style={{
-                          borderColor: BLUE_FOCUS,
-                          color: BLUE_TEXT,
-                          background: "var(--bg-card)",
-                        }}
+                        className="admin-static-d2943729e1 notification-add-phone"
                       >
                         Add Phone
                       </Button>
@@ -2560,20 +2401,20 @@ export default function NotificationsPage() {
 
                   {/* User Directory List */}
                   <div
-                    className="overflow-y-auto rounded-md border border-subtle bg-card"
-                    style={{ maxHeight: "190px" }}
+                    className={"admin-static-d5c37e856a overflow-y-auto rounded-md border border-subtle bg-card"}
+
                   >
                     {loadingUsers ? (
                       <div
-                        className="text-center text-muted text-body-sm"
-                        style={{ padding: "1.1rem" }}
+                        className={"admin-static-d26b6b47f6 text-center text-muted text-body-sm"}
+
                       >
                         Loading active users...
                       </div>
                     ) : availableUsers.length === 0 ? (
                       <div
-                        className="text-center text-muted text-body-sm"
-                        style={{ padding: "1.1rem" }}
+                        className={"admin-static-d26b6b47f6 text-center text-muted text-body-sm"}
+
                       >
                         No matching users found. You can enter a phone number
                         above and click &ldquo;Add Phone&rdquo;.
@@ -2588,36 +2429,21 @@ export default function NotificationsPage() {
                             key={user.id}
                             type="button"
                             onClick={() => toggleSpecificUser(user)}
-                            className="w-full flex items-center justify-between gap-3 border-0 border-b border-subtle cursor-pointer text-left"
-                            style={{
-                              padding: "0.6rem 0.85rem",
-                              background: checked ? BLUE_SUBTLE : "transparent",
-                              fontFamily: "inherit",
-                            }}
+                            className={`admin-static-6f5bfbda6a notification-user-option w-full flex items-center justify-between gap-3 border-0 border-b border-subtle cursor-pointer text-left${checked ? " is-selected" : ""}`}
                           >
                             <div
-                              className="flex items-center min-w-0"
-                              style={{ gap: "0.65rem" }}
+                              className={"admin-static-9a63ec18c7 flex items-center min-w-0"}
+
                             >
                               <span
-                                className="inline-flex items-center justify-center flex-shrink-0"
-                                style={{
-                                  width: "16px",
-                                  height: "16px",
-                                  borderRadius: "4px",
-                                  border: `1.5px solid ${checked ? BLUE_FOCUS : "var(--border-light)"}`,
-                                  background: checked
-                                    ? BLUE_PRIMARY
-                                    : "var(--bg-card)",
-                                  color: "#FFFFFF",
-                                }}
+                                className={`admin-static-4e3d3a0727 notification-user-checkbox inline-flex items-center justify-center flex-shrink-0${checked ? " is-selected" : ""}`}
                               >
                                 {checked && <Check size={11} strokeWidth={3} />}
                               </span>
                               <div className="min-w-0">
                                 <div
-                                  className="font-semibold text-primary overflow-hidden text-ellipsis whitespace-nowrap"
-                                  style={{ fontSize: "0.825rem" }}
+                                  className={"admin-static-d0a85d1e47 font-semibold text-primary overflow-hidden text-ellipsis whitespace-nowrap"}
+
                                 >
                                   {user.fullName || "Unnamed User"}
                                 </div>
@@ -2627,8 +2453,8 @@ export default function NotificationsPage() {
                               </div>
                             </div>
                             <span
-                              className="text-xs font-bold uppercase rounded-full bg-card-elevated text-secondary border border-subtle flex-shrink-0"
-                              style={{ padding: "0.15rem 0.5rem" }}
+                              className={"admin-static-3e1e63febb text-xs font-bold uppercase rounded-full bg-card-elevated text-secondary border border-subtle flex-shrink-0"}
+
                             >
                               {user.role || "USER"}
                             </span>
@@ -2642,23 +2468,20 @@ export default function NotificationsPage() {
 
               {/* Device Platform Filter */}
               <div className="mt-5">
-                <div style={{ marginBottom: "0.85rem" }}>
+                <div className="admin-static-6d6ac12cf0">
                   <h4 className="font-bold text-primary m-0 text-title-xs">
                     Device Platform Filter
                   </h4>
                   <p
-                    className="text-secondary text-body-sm"
-                    style={{ margin: "0.15rem 0 0 0" }}
+                    className={"admin-static-dee597fa8a text-secondary text-body-sm"}
+
                   >
                     Target specific device operating systems or broadcast to all active endpoints.
                   </p>
                 </div>
                 <div
-                  className="grid"
-                  style={{
-                    gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))",
-                    gap: "0.875rem",
-                  }}
+                  className={"admin-static-ff53512312 grid"}
+
                 >
                   {DEVICE_PLATFORM_OPTIONS.map((option) => {
                     const Icon = option.icon;
@@ -2668,30 +2491,10 @@ export default function NotificationsPage() {
                         key={option.id}
                         type="button"
                         onClick={() => setDevicePlatform(option.id)}
-                        className="text-left rounded-lg cursor-pointer flex items-start gap-3"
-                        style={{
-                          padding: "0.85rem 1rem",
-                          border: isSelected
-                            ? `2px solid ${BLUE_FOCUS}`
-                            : "1px solid var(--border-subtle)",
-                          background: isSelected ? BLUE_SUBTLE : "var(--bg-card)",
-                          transition: "all 0.16s ease",
-                          fontFamily: "inherit",
-                        }}
+                        className={`admin-static-5225de2584 notification-option-card text-left rounded-lg cursor-pointer flex items-start gap-3${isSelected ? " is-selected" : ""}`}
                       >
                         <div
-                          className="flex items-center justify-center flex-shrink-0"
-                          style={{
-                            width: "32px",
-                            height: "32px",
-                            borderRadius: "8px",
-                            background: isSelected
-                              ? BLUE_PRIMARY
-                              : "var(--bg-card-elevated)",
-                            color: isSelected
-                              ? "#FFFFFF"
-                              : "var(--text-secondary)",
-                          }}
+                          className={`admin-static-0b757e0b0c notification-option-icon flex items-center justify-center flex-shrink-0${isSelected ? " is-selected" : ""}`}
                         >
                           <Icon size={16} />
                         </div>
@@ -2701,28 +2504,18 @@ export default function NotificationsPage() {
                               {option.label}
                             </span>
                             <span
-                              className="rounded-full inline-flex items-center justify-center flex-shrink-0"
-                              style={{
-                                width: "15px",
-                                height: "15px",
-                                border: `2px solid ${isSelected ? BLUE_FOCUS : "var(--border-light)"}`,
-                              }}
+                              className={`admin-static-e91715e2db notification-option-radio rounded-full inline-flex items-center justify-center flex-shrink-0${isSelected ? " is-selected" : ""}`}
                             >
                               {isSelected && (
                                 <span
-                                  className="rounded-full"
-                                  style={{
-                                    width: "7px",
-                                    height: "7px",
-                                    background: BLUE_PRIMARY,
-                                  }}
+                                  className={"admin-static-c8067e34ce notification-option-radio-dot rounded-full"}
                                 />
                               )}
                             </span>
                           </div>
                           <p
-                            className="mt-1 mr-0 mb-0 ml-0 text-secondary"
-                            style={{ fontSize: "0.75rem", lineHeight: 1.3 }}
+                            className={"admin-static-d7c31c45e7 mt-1 mr-0 mb-0 ml-0 text-secondary"}
+
                           >
                             {option.description}
                           </p>
@@ -2735,16 +2528,12 @@ export default function NotificationsPage() {
 
               {/* Live Audience Reach & Device Distribution Card */}
               <div
-                className="mt-5 p-4 rounded-lg border flex flex-col md:flex-row items-start md:items-center justify-between gap-4"
-                style={{
-                  background: "var(--bg-card-elevated)",
-                  borderColor: "var(--border-subtle)",
-                }}
+                className={"admin-static-c762c4e620 mt-5 p-4 rounded-lg border flex flex-col md:flex-row items-start md:items-center justify-between gap-4"}
+
               >
                 <div className="flex items-center gap-3">
                   <div
-                    className="w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0"
-                    style={{ background: BLUE_SUBTLE, color: BLUE_PRIMARY }}
+                    className="notification-audience-summary-icon"
                   >
                     <Radio size={20} className={estimating ? "animate-pulse" : ""} />
                   </div>
@@ -2765,23 +2554,14 @@ export default function NotificationsPage() {
 
                 <div className="flex items-center flex-wrap gap-2">
                   <span
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold"
-                    style={{
-                      background: "rgba(16, 185, 129, 0.12)",
-                      color: "#10B981",
-                      border: "1px solid rgba(16, 185, 129, 0.25)",
-                    }}
+                    className={"admin-static-e64acfacce inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold"}
+
                   >
                     <Users size={13} />
                     {audienceEstimate.matchingUsers} Target Users
                   </span>
                   <span
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold"
-                    style={{
-                      background: BLUE_SUBTLE,
-                      color: BLUE_PRIMARY,
-                      border: `1px solid ${BLUE_BORDER}`,
-                    }}
+                    className="notification-audience-badge inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold"
                   >
                     <Smartphone size={13} />
                     {audienceEstimate.matchingDevices} Push Devices
@@ -2807,13 +2587,9 @@ export default function NotificationsPage() {
                 type="button"
                 variant="outline"
                 size="md"
-                leftIcon={<Smartphone size={16} color={BLUE_TEXT} />}
+                leftIcon={<Smartphone size={16} className="text-brand" />}
                 onClick={openTestPushModal}
-                style={{
-                  borderColor: BLUE_BORDER,
-                  color: BLUE_HOVER,
-                  background: "var(--bg-card)",
-                }}
+                className="admin-static-d2943729e1 notification-outline-action"
               >
                 Send Test Notification
               </Button>
@@ -2871,19 +2647,19 @@ export default function NotificationsPage() {
 
           {/* History Header + Notification Status Filter Bar */}
           <div
-            className="flex items-center justify-between flex-wrap gap-relaxed"
-            style={{ paddingTop: "0.15rem" }}
+            className={"admin-static-32145e17af flex items-center justify-between flex-wrap gap-relaxed"}
+
           >
             <div>
               <h2
-                className="font-bold text-primary m-0 text-title-md"
-                style={{ letterSpacing: "-0.015em" }}
+                className={"admin-static-e0d4ae66dc font-bold text-primary m-0 text-title-md"}
+
               >
                 Campaign History
               </h2>
               <p
-                className="text-base text-secondary"
-                style={{ margin: "0.15rem 0 0 0" }}
+                className={"admin-static-dee597fa8a text-base text-secondary"}
+
               >
                 Sent, pending confirmation, delivered, and failed campaigns.
               </p>
@@ -2902,37 +2678,31 @@ export default function NotificationsPage() {
                       id: "ALL",
                       label: "All",
                       count: statusCounts.all,
-                      dotColor: null,
                     },
                     {
                       id: "SENT",
                       label: "Sent",
                       count: statusCounts.sent,
-                      dotColor: BLUE_TEXT,
                     },
                     {
                       id: "PENDING",
                       label: "Pending",
                       count: statusCounts.pending,
-                      dotColor: "var(--color-warning)",
                     },
                     {
                       id: "PARTIAL",
                       label: "Partial",
                       count: statusCounts.partial,
-                      dotColor: "var(--color-warning)",
                     },
                     {
                       id: "DELIVERED",
                       label: "Delivered",
                       count: statusCounts.delivered,
-                      dotColor: "var(--color-success)",
                     },
                     {
                       id: "FAILED",
                       label: "Failed",
                       count: statusCounts.failed,
-                      dotColor: "var(--color-danger)",
                     },
                   ] as const
                 ).map((tab) => {
@@ -2944,38 +2714,16 @@ export default function NotificationsPage() {
                       role="tab"
                       aria-selected={isActive}
                       onClick={() => setStatusFilter(tab.id)}
-                      className="rounded-sm border-0 cursor-pointer inline-flex items-center text-control-lg gap-tight"
-                      style={{
-                        padding: "0.3rem 0.65rem",
-                        fontWeight: isActive ? 600 : 500,
-                        color: isActive
-                          ? "var(--text-primary)"
-                          : "var(--text-secondary)",
-                        background: isActive
-                          ? "var(--bg-surface)"
-                          : "transparent",
-                        boxShadow: isActive ? "var(--shadow-sm)" : "none",
-                        fontFamily: "inherit",
-                      }}
+                      className={`admin-static-10c93caa29 notification-status-tab rounded-sm border-0 cursor-pointer inline-flex items-center text-control-lg gap-tight${isActive ? " is-active" : ""}`}
                     >
-                      {tab.dotColor && (
+                      {tab.id !== "ALL" && (
                         <span
-                          className="rounded-full inline-block"
-                          style={{
-                            width: "7px",
-                            height: "7px",
-                            background: tab.dotColor,
-                          }}
+                          className={`admin-static-c8067e34ce notification-status-dot notification-status-dot--${tab.id.toLowerCase()} rounded-full inline-block`}
                         />
                       )}
                       <span>{tab.label}</span>
                       <span
-                        className="rounded-full text-xs font-bold"
-                        style={{
-                          padding: "0.05rem 0.4rem",
-                          background: isActive ? BLUE_SUBTLE : "var(--bg-base)",
-                          color: isActive ? BLUE_TEXT : "var(--text-muted)",
-                        }}
+                        className={`admin-static-40a860a6ee notification-status-tab-count rounded-full text-xs font-bold${isActive ? " is-active" : ""}`}
                       >
                         {tab.count}
                       </span>
@@ -2986,44 +2734,27 @@ export default function NotificationsPage() {
 
               {/* Search Input */}
               <div
-                className="relative"
-                style={{ width: "240px", maxWidth: "100%" }}
+                className={"admin-static-ea19b9b4bb relative"}
+
               >
                 <Search
                   size={15}
-                  style={{
-                    position: "absolute",
-                    left: "0.75rem",
-                    top: "50%",
-                    transform: "translateY(-50%)",
-                    color: "var(--text-muted)",
-                    pointerEvents: "none",
-                  }}
+                  className="admin-static-5190f8d97e"
                 />
                 <input
                   type="text"
                   placeholder="Search title, message, audience..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  onFocus={applyBlueFocus}
-                  onBlur={clearBlueFocus}
-                  style={{
-                    ...inputBaseStyle,
-                    padding: "0.42rem 1.75rem 0.42rem 2.1rem",
-                    fontSize: "0.8rem",
-                  }}
+                  className="notification-form-input notification-form-input--search"
                 />
                 {searchQuery && (
                   <button
                     type="button"
                     onClick={() => setSearchQuery("")}
                     aria-label="Clear campaign search"
-                    className="absolute center-y border-0 text-muted cursor-pointer flex top-1/2"
-                    style={{
-                      right: "0.55rem",
-                      background: "none",
-                      padding: "0.15rem",
-                    }}
+                    className={"admin-static-5092e432f6 absolute center-y border-0 text-muted cursor-pointer flex top-1/2"}
+
                   >
                     <X size={13} />
                   </button>
@@ -3107,7 +2838,7 @@ export default function NotificationsPage() {
           </>
         }
       >
-        <div className="flex flex-col" style={{ gap: "0.9rem" }}>
+        <div className="admin-static-55a75f7d85 flex flex-col">
           {/* Target Mode Toggle */}
           <div className="flex gap-2">
             <button
@@ -3369,10 +3100,10 @@ export default function NotificationsPage() {
         variant="confirm"
         isLoading={submitting}
         details={
-          <div className="flex flex-col" style={{ gap: "0.38rem" }}>
+          <div className={"admin-static-52ca813ab0 flex flex-col"} >
             <div>
               <strong>Target Audience: </strong>
-              <span className="font-semibold" style={{ color: BLUE_TEXT }}>
+              <span className="font-semibold text-brand">
                 {getAudienceLabelForConfirm()}
               </span>
             </div>

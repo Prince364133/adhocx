@@ -21,6 +21,7 @@ export interface FilterBarProps {
   extraFilters?: React.ReactNode;
   rightSlot?: React.ReactNode;
   onReset?: () => void;
+  className?: string;
   style?: React.CSSProperties;
 }
 
@@ -36,60 +37,44 @@ export const FilterBar: React.FC<FilterBarProps> = ({
   extraFilters,
   rightSlot,
   onReset,
-  style = {},
+  className = "",
+  style,
 }) => {
   const effectiveSearch = search !== undefined ? search : searchQuery || "";
 
   return (
     <div
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        gap: "0.52rem",
-        marginBottom: "0.65rem",
-        ...style,
-      }}
+      className={`filter-bar ${className}`}
+      style={style}
     >
       <div
-        className="flex items-center justify-between flex-wrap"
-        style={{ gap: "0.65rem" }}
+        className={"admin-static-9a63ec18c7 flex items-center justify-between flex-wrap"}
+
       >
         {onSearchChange && (
           <div
-            className="relative"
-            style={{ flex: "1 1 230px", maxWidth: "300px" }}
+            className={"admin-static-2cb5c4fdd8 relative"}
+
           >
             <Search
               size={13}
-              style={{
-                position: "absolute",
-                left: "0.65rem",
-                top: "50%",
-                transform: "translateY(-50%)",
-                color: "var(--text-muted)",
-                pointerEvents: "none",
-              }}
+              className="admin-static-07d8d69805"
             />
             <input
               type="text"
               value={effectiveSearch}
               onChange={(e) => onSearchChange(e.target.value)}
               placeholder={searchPlaceholder}
-              className="form-input"
-              style={{
-                paddingLeft: "1.95rem",
-                paddingRight: effectiveSearch ? "1.85rem" : "0.65rem",
-                height: "32px",
-                fontSize: "0.775rem",
-              }}
+              className={"admin-static-4823ee144c form-input"}
+              style={{paddingRight: effectiveSearch ? "1.85rem" : "0.65rem"}}
             />
             {effectiveSearch && (
               <button
                 type="button"
                 onClick={() => onSearchChange("")}
                 aria-label="Clear search"
-                className="absolute right-2 top-1/2 center-y bg-transparent border-0 text-muted cursor-pointer inline-flex items-center"
-                style={{ padding: "0.15rem" }}
+                className={"admin-static-4b5ee83e40 absolute right-2 top-1/2 center-y bg-transparent border-0 text-muted cursor-pointer inline-flex items-center"}
+
               >
                 <X size={13} />
               </button>
@@ -118,16 +103,12 @@ export const FilterBar: React.FC<FilterBarProps> = ({
                       <span>{tab.label}</span>
                       {tab.count !== undefined && (
                         <span
-                          className="rounded-full text-caption font-bold"
-                          style={{
-                            padding: "0.05rem 0.4rem",
-                            background: isActive
+                          className={"admin-static-40a860a6ee rounded-full text-caption font-bold"}
+                          style={{background: isActive
                               ? "var(--brand-primary-subtle)"
-                              : "var(--bg-card)",
-                            color: isActive
+                              : "var(--bg-card)", color: isActive
                               ? "var(--text-brand)"
-                              : "var(--text-secondary)",
-                          }}
+                              : "var(--text-secondary)"}}
                         >
                           {tab.count}
                         </span>
@@ -151,14 +132,10 @@ export const FilterBar: React.FC<FilterBarProps> = ({
                       <span>{tab.label}</span>
                       {tab.count !== undefined && (
                         <span
-                          className="rounded-full text-micro font-bold"
-                          style={{
-                            padding: "0.02rem 0.38rem",
-                            background: isActive
+                          className={"admin-static-1da2094f82 rounded-full text-micro font-bold"}
+                          style={{background: isActive
                               ? "var(--brand-primary)"
-                              : "var(--bg-surface-elevated)",
-                            color: isActive ? "#ffffff" : "var(--text-muted)",
-                          }}
+                              : "var(--bg-surface-elevated)", color: isActive ? "#ffffff" : "var(--text-muted)"}}
                         >
                           {tab.count}
                         </span>

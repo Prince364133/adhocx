@@ -1315,18 +1315,18 @@ export default function PricingMatrixWorkspace({ initialRole = 'vendor' }: Prici
   return (
     <main className="admin-page flex flex-col gap-6">
       {/* Top Breadcrumb Navigation */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
+      <div className="admin-static-1e91d5076b">
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '0.25rem' }}>
-            <Link href="/pricing" style={{ color: 'var(--brand-primary)', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
+          <div className="admin-static-597021fcd7">
+            <Link href="/pricing" className="admin-static-da4bf2bce2">
               <ArrowLeft size={14} /> Pricing Studio Overview
             </Link>
             <ChevronRight size={13} />
-            <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
+            <span className="admin-static-9927d5d52a">
               {role === 'vendor' ? 'Vendor Rate Matrix' : role === 'driver' ? 'Driver Guaranteed Payouts' : 'Unified Rate Matrix'}
             </span>
           </div>
-          <h1 style={{ margin: 0, fontSize: '1.65rem', fontWeight: 800, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+          <h1 className="admin-static-b447e6705d">
             <Route size={24} color={role === 'driver' ? 'var(--color-success)' : 'var(--brand-primary)'} />
             {role === 'vendor' ? 'Vendor Rate Matrix (Client Billing)' : role === 'driver' ? 'Driver Guaranteed Payouts' : 'Unified Distance Slabs Matrix'}
             <StatusBadge status={activePlan?.status === 'ACTIVE' ? 'APPROVED' : 'PENDING'} label={activePlan?.status || 'DRAFT'} />
@@ -1334,7 +1334,7 @@ export default function PricingMatrixWorkspace({ initialRole = 'vendor' }: Prici
         </div>
 
         {/* Action CTAs */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+        <div className="admin-static-a083961d97">
           <Button
             variant="primary"
             leftIcon={<Sparkles size={15} />}
@@ -1397,7 +1397,7 @@ export default function PricingMatrixWorkspace({ initialRole = 'vendor' }: Prici
             loading={saving}
             disabled={!validation.valid}
             onClick={handleSaveMatrix}
-            style={{ background: '#10B981', borderColor: '#10B981' }}
+            className="admin-static-55a802ae8c"
           >
             Save Matrix Changes
           </Button>
@@ -1407,38 +1407,17 @@ export default function PricingMatrixWorkspace({ initialRole = 'vendor' }: Prici
       {/* Alert Banner */}
       {alert && (
         <div
-          style={{
-            padding: '0.85rem 1.25rem',
-            borderRadius: 'var(--radius-md)',
-            background: alert.type === 'error' ? 'rgba(239, 68, 68, 0.1)' : alert.type === 'warning' ? 'rgba(245, 158, 11, 0.1)' : 'rgba(16, 185, 129, 0.1)',
-            border: `1px solid ${alert.type === 'error' ? 'var(--color-error)' : alert.type === 'warning' ? 'var(--color-warning)' : 'var(--color-success)'}`,
-            color: alert.type === 'error' ? 'var(--color-error)' : alert.type === 'warning' ? 'var(--color-warning)' : 'var(--color-success)',
-            fontSize: '0.875rem',
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-          }}
+          className="admin-static-fff6be8bc7" style={{background: alert.type === 'error' ? 'rgba(239, 68, 68, 0.1)' : alert.type === 'warning' ? 'rgba(245, 158, 11, 0.1)' : 'rgba(16, 185, 129, 0.1)', border: `1px solid ${alert.type === 'error' ? 'var(--color-error)' : alert.type === 'warning' ? 'var(--color-warning)' : 'var(--color-success)'}`, color: alert.type === 'error' ? 'var(--color-error)' : alert.type === 'warning' ? 'var(--color-warning)' : 'var(--color-success)'}}
         >
           <span>{alert.message}</span>
-          <button onClick={() => setAlert(null)} style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', fontWeight: 700 }}>×</button>
+          <button onClick={() => setAlert(null)} className="admin-static-3867f508b7">×</button>
         </div>
       )}
 
       {/* Loss Prevention Validation Warning */}
       {!validation.valid && !validation.isUnconfigured && (
         <div
-          style={{
-            padding: '0.85rem 1.25rem',
-            borderRadius: 'var(--radius-md)',
-            background: 'rgba(239, 68, 68, 0.12)',
-            border: '1px solid var(--color-error)',
-            color: 'var(--color-error)',
-            fontSize: '0.875rem',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.5rem',
-            fontWeight: 600,
-          }}
+          className="admin-static-e4a604aa3a"
         >
           <AlertTriangle size={18} />
           <span>{validation.error} Saving is blocked until corrected.</span>
@@ -1446,9 +1425,9 @@ export default function PricingMatrixWorkspace({ initialRole = 'vendor' }: Prici
       )}
 
       {/* Vehicle Category Filter Chips */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '1rem', background: 'var(--bg-surface)', padding: '0.85rem 1.25rem', borderRadius: 'var(--radius-lg)', border: '1px solid var(--border)' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
-          <span style={{ fontSize: '0.825rem', fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase' }}>
+      <div className="admin-static-8cca6e980e">
+        <div className="admin-static-a083961d97">
+          <span className="admin-static-60db04934c">
             Vehicle Categories:
           </span>
           {availableVehicleChips.map((chip) => {
@@ -1458,21 +1437,7 @@ export default function PricingMatrixWorkspace({ initialRole = 'vendor' }: Prici
               <button
                 key={chip}
                 onClick={() => handleSelectVehicleChip(chip)}
-                style={{
-                  padding: '0.45rem 1rem',
-                  borderRadius: '999px',
-                  border: isSelected ? `1.5px solid ${themeColor}` : '1px solid var(--border)',
-                  background: isSelected ? themeColor : 'var(--bg-surface-elevated)',
-                  color: isSelected ? '#fff' : 'var(--text-primary)',
-                  fontWeight: 700,
-                  fontSize: '0.85rem',
-                  cursor: 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.35rem',
-                  transition: 'all 0.15s ease',
-                  boxShadow: isSelected ? '0 2px 8px rgba(0, 0, 0, 0.15)' : 'none',
-                }}
+                className="admin-static-e20b3b60d2" style={{border: isSelected ? `1.5px solid ${themeColor}` : '1px solid var(--border)', background: isSelected ? themeColor : 'var(--bg-surface-elevated)', color: isSelected ? '#fff' : 'var(--text-primary)', boxShadow: isSelected ? '0 2px 8px rgba(0, 0, 0, 0.15)' : 'none'}}
               >
                 <Car size={14} />
                 <span>{chip}</span>
@@ -1483,20 +1448,7 @@ export default function PricingMatrixWorkspace({ initialRole = 'vendor' }: Prici
           <button
             onClick={() => setIsCategoriesDrawerOpen(true)}
             title="Manage vehicle categories, fleet capacities, and add new vehicles"
-            style={{
-              padding: '0.45rem 0.85rem',
-              borderRadius: '999px',
-              border: '1px dashed var(--border)',
-              background: 'var(--bg-surface-elevated)',
-              color: 'var(--text-secondary)',
-              fontWeight: 600,
-              fontSize: '0.825rem',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.4rem',
-              transition: 'all 0.15s ease',
-            }}
+            className="admin-static-dd92ea583b"
           >
             <Settings size={13} />
             <span>Manage</span>
@@ -1504,64 +1456,56 @@ export default function PricingMatrixWorkspace({ initialRole = 'vendor' }: Prici
         </div>
 
         {/* Search Input */}
-        <div style={{ position: 'relative', minWidth: '220px' }}>
-          <Search size={15} style={{ position: 'absolute', left: '0.75rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-secondary)' }} />
+        <div className="admin-static-b29eba56a8">
+          <Search size={15} className="admin-static-68b90944c4" />
           <input
             type="text"
             placeholder="Search km or fare..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            style={{
-              width: '100%',
-              padding: '0.45rem 0.75rem 0.45rem 2.25rem',
-              borderRadius: 'var(--radius-md)',
-              border: '1px solid var(--border)',
-              background: 'var(--bg-surface-elevated)',
-              color: 'var(--text-primary)',
-              fontSize: '0.85rem',
-            }}
+            className="admin-static-33463fc118"
           />
         </div>
       </div>
 
       {/* Slabs Matrix Table */}
-      <Card style={{ padding: 0, overflow: 'hidden' }}>
-        <div style={{ overflowX: 'auto', maxHeight: '680px' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.875rem' }}>
+      <Card className="admin-static-6c5f0e8752">
+        <div className="admin-static-85135f4672">
+          <table className="admin-static-7654ed7957">
             <thead>
-              <tr style={{ background: 'var(--bg-surface-elevated)', borderBottom: '1px solid var(--border)', position: 'sticky', top: 0, zIndex: 10 }}>
-                <th style={{ padding: '0.85rem 1rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Distance Band</th>
+              <tr className="admin-static-85dcfa219f">
+                <th className="admin-static-6e8ade09b5">Distance Band</th>
 
                 {/* Vendor Columns (Shown ONLY in Vendor or Unified view) */}
                 {(role === 'vendor' || role === 'unified') && (
                   <>
-                    <th style={{ padding: '0.85rem 1rem', fontWeight: 700, color: 'var(--brand-primary)' }}>Vendor Std Fare (₹)</th>
-                    <th style={{ padding: '0.85rem 1rem', fontWeight: 700, color: 'var(--brand-primary)' }}>Peak Extra (+₹)</th>
-                    <th style={{ padding: '0.85rem 1rem', fontWeight: 700, color: 'var(--brand-primary)' }}>Total Peak (₹)</th>
-                    <th style={{ padding: '0.85rem 1rem', fontWeight: 700, color: '#3B82F6' }}>Security Escort (₹)</th>
+                    <th className="admin-static-905a4f99b1">Vendor Std Fare (₹)</th>
+                    <th className="admin-static-905a4f99b1">Peak Extra (+₹)</th>
+                    <th className="admin-static-905a4f99b1">Total Peak (₹)</th>
+                    <th className="admin-static-9d7e3b3545">Security Escort (₹)</th>
                   </>
                 )}
 
                 {/* Driver Columns (Shown ONLY in Driver or Unified view) */}
                 {(role === 'driver' || role === 'unified') && (
                   <>
-                    <th style={{ padding: '0.85rem 1rem', fontWeight: 700, color: 'var(--color-success)' }}>Driver Payout (₹)</th>
-                    <th style={{ padding: '0.85rem 1rem', fontWeight: 700, color: 'var(--color-success)' }}>Driver Peak (+₹)</th>
-                    <th style={{ padding: '0.85rem 1rem', fontWeight: 700, color: 'var(--color-success)' }}>Total Peak (₹)</th>
+                    <th className="admin-static-eed1ebc35f">Driver Payout (₹)</th>
+                    <th className="admin-static-eed1ebc35f">Driver Peak (+₹)</th>
+                    <th className="admin-static-eed1ebc35f">Total Peak (₹)</th>
                   </>
                 )}
 
                 {role === 'unified' && (
-                  <th style={{ padding: '0.85rem 1rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Platform Net Margin</th>
+                  <th className="admin-static-6e8ade09b5">Platform Net Margin</th>
                 )}
-                <th style={{ padding: '0.85rem 1rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Status</th>
-                <th style={{ padding: '0.85rem 1rem', fontWeight: 700, color: 'var(--text-secondary)', textAlign: 'center' }}>Actions</th>
+                <th className="admin-static-6e8ade09b5">Status</th>
+                <th className="admin-static-53c01c7e05">Actions</th>
               </tr>
             </thead>
             <tbody>
               {filteredSlabs.length === 0 ? (
                 <tr>
-                  <td colSpan={role === 'unified' ? 10 : 7} style={{ padding: '3.5rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
+                  <td colSpan={role === 'unified' ? 10 : 7} className="admin-static-c75436b9f2">
                     No distance slabs configured for <strong>{selectedVehicleChip}</strong>. Click <strong>Configure Pricing</strong> above to generate the matrix table.
                   </td>
                 </tr>
@@ -1592,21 +1536,18 @@ export default function PricingMatrixWorkspace({ initialRole = 'vendor' }: Prici
                   return (
                     <tr
                       key={key}
-                      style={{
-                        borderBottom: '1px solid var(--border)',
-                        background: (role === 'unified' && isNegativeMargin)
+                      className="admin-static-76497c6f03" style={{background: (role === 'unified' && isNegativeMargin)
                           ? 'rgba(239, 68, 68, 0.08)'
                           : isOverridden
                           ? 'rgba(245, 158, 11, 0.04)'
-                          : 'transparent',
-                      }}
+                          : 'transparent'}}
                     >
                       {/* Distance Band (Locked & Non-editable) */}
-                      <td style={{ padding: '0.75rem 1rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                      <td className="admin-static-9e3954250d">
                         {originalIndex === 0 ? (
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                          <div className="admin-static-d2c317a453">
                             <span>0 – {maxKm} km</span>
-                            <span style={{ fontSize: '0.7rem', padding: '0.15rem 0.4rem', borderRadius: '4px', background: role === 'driver' ? 'var(--color-success)' : 'var(--brand-primary)', color: '#fff', fontWeight: 800 }}>BASE</span>
+                            <span className="admin-static-6d0346a20b" style={{background: role === 'driver' ? 'var(--color-success)' : 'var(--brand-primary)'}}>BASE</span>
                           </div>
                         ) : (
                           <span>&gt;{minKm} – {maxKm} km</span>
@@ -1616,8 +1557,8 @@ export default function PricingMatrixWorkspace({ initialRole = 'vendor' }: Prici
                       {/* Vendor Columns */}
                       {(role === 'vendor' || role === 'unified') && (
                         <>
-                          <td style={{ padding: '0.5rem 1rem' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
+                          <td className="admin-static-27e79b9dab">
+                            <div className="admin-static-c1d07f0285">
                               <span>₹</span>
                               <input
                                 type="number"
@@ -1628,21 +1569,13 @@ export default function PricingMatrixWorkspace({ initialRole = 'vendor' }: Prici
                                     vendorPricePaise: Math.round(Number(e.target.value) * 100),
                                   })
                                 }
-                                style={{
-                                  width: '88px',
-                                  padding: '0.35rem 0.5rem',
-                                  borderRadius: 'var(--radius-sm)',
-                                  border: isNegativeMargin ? '1.5px solid var(--color-error)' : '1px solid var(--border)',
-                                  background: 'var(--bg-surface-elevated)',
-                                  color: 'var(--text-primary)',
-                                  fontWeight: 700,
-                                }}
+                                className="admin-static-f3f7cc3513" style={{border: isNegativeMargin ? '1.5px solid var(--color-error)' : '1px solid var(--border)'}}
                               />
                             </div>
                           </td>
 
-                          <td style={{ padding: '0.5rem 1rem' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
+                          <td className="admin-static-27e79b9dab">
+                            <div className="admin-static-c1d07f0285">
                               <span>+₹</span>
                               <input
                                 type="number"
@@ -1653,39 +1586,24 @@ export default function PricingMatrixWorkspace({ initialRole = 'vendor' }: Prici
                                     vendorPeakPricePaise: Math.round((vStd + Number(e.target.value)) * 100),
                                   })
                                 }
-                                style={{
-                                  width: '75px',
-                                  padding: '0.35rem 0.5rem',
-                                  borderRadius: 'var(--radius-sm)',
-                                  border: '1px solid var(--border)',
-                                  background: 'var(--bg-surface-elevated)',
-                                  color: 'var(--text-primary)',
-                                }}
+                                className="admin-static-6b16344ed8"
                               />
                             </div>
                           </td>
 
-                          <td style={{ padding: '0.75rem 1rem', fontWeight: 700, color: '#F59E0B' }}>
+                          <td className="admin-static-0f832c431b">
                             {inr(vPeakTotal)}
                           </td>
 
-                          <td style={{ padding: '0.5rem 1rem' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
+                          <td className="admin-static-27e79b9dab">
+                            <div className="admin-static-c1d07f0285">
                               <span>₹</span>
                               <input
                                 type="number"
                                 min={0}
                                 value={slabEscorts[key] !== undefined ? slabEscorts[key] : escort.vendorEscort}
                                 onChange={(e) => handleUpdateEscort(key, Math.max(0, Number(e.target.value)))}
-                                style={{
-                                  width: '85px',
-                                  padding: '0.35rem 0.5rem',
-                                  borderRadius: 'var(--radius-sm)',
-                                  border: '1px solid var(--border)',
-                                  background: 'var(--bg-surface-elevated)',
-                                  color: '#3B82F6',
-                                  fontWeight: 700,
-                                }}
+                                className="admin-static-a126b1e7e1"
                               />
                             </div>
                           </td>
@@ -1695,8 +1613,8 @@ export default function PricingMatrixWorkspace({ initialRole = 'vendor' }: Prici
                       {/* Driver Columns */}
                       {(role === 'driver' || role === 'unified') && (
                         <>
-                          <td style={{ padding: '0.5rem 1rem' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
+                          <td className="admin-static-27e79b9dab">
+                            <div className="admin-static-c1d07f0285">
                               <span>₹</span>
                               <input
                                 type="number"
@@ -1707,21 +1625,13 @@ export default function PricingMatrixWorkspace({ initialRole = 'vendor' }: Prici
                                     driverPayoutPaise: Math.round(Number(e.target.value) * 100),
                                   })
                                 }
-                                style={{
-                                  width: '88px',
-                                  padding: '0.35rem 0.5rem',
-                                  borderRadius: 'var(--radius-sm)',
-                                  border: isNegativeMargin ? '1.5px solid var(--color-error)' : '1px solid var(--border)',
-                                  background: 'var(--bg-surface-elevated)',
-                                  color: 'var(--color-success)',
-                                  fontWeight: 700,
-                                }}
+                                className="admin-static-a1e98d361d" style={{border: isNegativeMargin ? '1.5px solid var(--color-error)' : '1px solid var(--border)'}}
                               />
                             </div>
                           </td>
 
-                          <td style={{ padding: '0.5rem 1rem' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
+                          <td className="admin-static-27e79b9dab">
+                            <div className="admin-static-c1d07f0285">
                               <span>+₹</span>
                               <input
                                 type="number"
@@ -1732,19 +1642,12 @@ export default function PricingMatrixWorkspace({ initialRole = 'vendor' }: Prici
                                     driverPeakPayoutPaise: Math.round((dStd + Number(e.target.value)) * 100),
                                   })
                                 }
-                                style={{
-                                  width: '75px',
-                                  padding: '0.35rem 0.5rem',
-                                  borderRadius: 'var(--radius-sm)',
-                                  border: '1px solid var(--border)',
-                                  background: 'var(--bg-surface-elevated)',
-                                  color: 'var(--text-primary)',
-                                }}
+                                className="admin-static-6b16344ed8"
                               />
                             </div>
                           </td>
 
-                          <td style={{ padding: '0.75rem 1rem', fontWeight: 700, color: 'var(--color-success)' }}>
+                          <td className="admin-static-ce5dd7dc55">
                             {inr(dPeakTotal)}
                           </td>
                         </>
@@ -1752,24 +1655,17 @@ export default function PricingMatrixWorkspace({ initialRole = 'vendor' }: Prici
 
                       {/* Unified Platform Margin Column */}
                       {role === 'unified' && (
-                        <td style={{ padding: '0.75rem 1rem' }}>
+                        <td className="admin-static-44be32bb4d">
                           <span
-                            style={{
-                              padding: '0.25rem 0.55rem',
-                              borderRadius: '999px',
-                              fontSize: '0.8rem',
-                              fontWeight: 700,
-                              background: isNegativeMargin
+                            className="admin-static-a8e4ebf256" style={{background: isNegativeMargin
                                 ? 'rgba(239, 68, 68, 0.15)'
                                 : Number(marginStdPct) < 15
                                 ? 'rgba(245, 158, 11, 0.15)'
-                                : 'rgba(16, 185, 129, 0.15)',
-                              color: isNegativeMargin
+                                : 'rgba(16, 185, 129, 0.15)', color: isNegativeMargin
                                 ? 'var(--color-error)'
                                 : Number(marginStdPct) < 15
                                 ? 'var(--color-warning)'
-                                : 'var(--color-success)',
-                            }}
+                                : 'var(--color-success)'}}
                           >
                             +{inr(marginStd)} ({marginStdPct}%)
                           </span>
@@ -1777,20 +1673,20 @@ export default function PricingMatrixWorkspace({ initialRole = 'vendor' }: Prici
                       )}
 
                       {/* Status */}
-                      <td style={{ padding: '0.75rem 1rem' }}>
+                      <td className="admin-static-44be32bb4d">
                         {isOverridden ? (
-                          <span style={{ padding: '0.2rem 0.5rem', borderRadius: '4px', background: 'rgba(245, 158, 11, 0.15)', color: '#F59E0B', fontSize: '0.75rem', fontWeight: 700 }}>
+                          <span className="admin-static-3f3989ce59">
                             Custom Override
                           </span>
                         ) : (
-                          <span style={{ padding: '0.2rem 0.5rem', borderRadius: '4px', background: 'rgba(107, 114, 128, 0.15)', color: 'var(--text-secondary)', fontSize: '0.75rem' }}>
+                          <span className="admin-static-3740995906">
                             Formula
                           </span>
                         )}
                       </td>
 
                       {/* Actions */}
-                      <td style={{ padding: '0.75rem 1rem', textAlign: 'center' }}>
+                      <td className="admin-static-54062c44e1">
                         {isOverridden && (
                           <Button
                             variant="outline"
@@ -1813,53 +1709,53 @@ export default function PricingMatrixWorkspace({ initialRole = 'vendor' }: Prici
       </Card>
 
       {/* Live Rate Simulator */}
-      <Card style={{ padding: '1.25rem', background: 'var(--bg-surface)' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1rem' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+      <Card className="admin-static-812e9ec151">
+        <div className="admin-static-e2b695a9a2">
+          <div className="admin-static-62d18a3e1f">
             <Sparkles size={18} color="var(--brand-primary)" />
-            <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+            <h3 className="admin-static-87b7ff55ec">
               Live Quote Simulator
             </h3>
-            <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+            <span className="admin-static-576e21a9b3">
               Verify any distance route against your live configured matrix
             </span>
           </div>
-          {simulating && <span style={{ fontSize: '0.75rem', color: 'var(--brand-primary)' }}>Calculating...</span>}
+          {simulating && <span className="admin-static-0a7cba3ec7">Calculating...</span>}
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '1rem', alignItems: 'flex-end' }}>
+        <div className="admin-static-d5099a4088">
           <div>
-            <label style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Distance (km)</label>
+            <label className="admin-static-cac8192520">Distance (km)</label>
             <input
               type="number"
               min={1}
               step={0.5}
               value={simDistanceKm}
               onChange={(e) => setSimDistanceKm(Number(e.target.value))}
-              style={{ width: '100%', marginTop: '0.35rem', padding: '0.5rem 0.75rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)', background: 'var(--bg-surface-elevated)', color: 'var(--text-primary)' }}
+              className="admin-static-ffcb3eba24"
             />
           </div>
 
           <div>
-            <label style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Pickup Time (IST)</label>
+            <label className="admin-static-cac8192520">Pickup Time (IST)</label>
             <input
               type="time"
               value={simTimeOfDay}
               onChange={(e) => setSimTimeOfDay(e.target.value)}
-              style={{ width: '100%', marginTop: '0.35rem', padding: '0.5rem 0.75rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)', background: 'var(--bg-surface-elevated)', color: 'var(--text-primary)' }}
+              className="admin-static-ffcb3eba24"
             />
           </div>
 
           {role === 'vendor' && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', paddingBottom: '0.65rem' }}>
+            <div className="admin-static-46727619f5">
               <input
                 type="checkbox"
                 id="simEscort"
                 checked={simIncludeEscort}
                 onChange={(e) => setSimIncludeEscort(e.target.checked)}
-                style={{ width: '16px', height: '16px', accentColor: 'var(--brand-primary)' }}
+                className="admin-static-2982668ed0"
               />
-              <label htmlFor="simEscort" style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-primary)', cursor: 'pointer' }}>
+              <label htmlFor="simEscort" className="admin-static-9f93f949c3">
                 Include Security Escort Guard
               </label>
             </div>
@@ -1867,9 +1763,9 @@ export default function PricingMatrixWorkspace({ initialRole = 'vendor' }: Prici
 
           {/* Simulation Output Card */}
           {simResult && (
-            <div style={{ gridColumn: 'span 2', display: 'flex', gap: '1rem', background: 'var(--bg-surface-elevated)', padding: '0.75rem 1rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)' }}>
+            <div className="admin-static-453a729594">
               {simResult.error ? (
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#D97706', fontSize: '0.85rem', fontWeight: 600 }}>
+                <div className="admin-static-e24d26b70c">
                   <AlertTriangle size={18} />
                   <span>{simResult.error}</span>
                 </div>
@@ -1877,20 +1773,20 @@ export default function PricingMatrixWorkspace({ initialRole = 'vendor' }: Prici
                 <>
                   {(role === 'vendor' || role === 'unified') && (
                     <div>
-                      <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Vendor Charge</span>
-                      <div style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--brand-primary)' }}>{inr(simResult.vendorPriceRupees)}</div>
+                      <span className="admin-static-af213ba2a5">Vendor Charge</span>
+                      <div className="admin-static-e65336a6a6">{inr(simResult.vendorPriceRupees)}</div>
                     </div>
                   )}
                   {(role === 'driver' || role === 'unified') && (
                     <div style={{ borderLeft: role === 'unified' ? '1px solid var(--border)' : 'none', paddingLeft: role === 'unified' ? '1rem' : 0 }}>
-                      <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Driver Payout</span>
-                      <div style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--color-success)' }}>{inr(simResult.driverPayoutRupees)}</div>
+                      <span className="admin-static-af213ba2a5">Driver Payout</span>
+                      <div className="admin-static-ec5d2c7a0e">{inr(simResult.driverPayoutRupees)}</div>
                     </div>
                   )}
                   {role === 'unified' && (
-                    <div style={{ borderLeft: '1px solid var(--border)', paddingLeft: '1rem' }}>
-                      <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Platform Margin</span>
-                      <div style={{ fontSize: '1.15rem', fontWeight: 800, color: '#10B981' }}>
+                    <div className="admin-static-93326b7f60">
+                      <span className="admin-static-af213ba2a5">Platform Margin</span>
+                      <div className="admin-static-b6dd47cb94">
                         +{inr(simResult.vendorPriceRupees - simResult.driverPayoutRupees)}
                       </div>
                     </div>
@@ -1910,10 +1806,10 @@ export default function PricingMatrixWorkspace({ initialRole = 'vendor' }: Prici
         subtitle={role === 'driver' ? 'Set the driver payout rates and step increments for your verified fleet drivers.' : 'Set client billing base rates, distance steps, and security escort add-ons.'}
         icon={<Sparkles size={20} />}
       >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+        <div className="admin-static-203e0508dc">
           {/* 1. Vehicle Type Selector */}
           <div>
-            <label style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+            <label className="admin-static-1ca43c16dd">
               Vehicle Category (Select 1 Vehicle)
             </label>
             <select
@@ -1945,17 +1841,7 @@ export default function PricingMatrixWorkspace({ initialRole = 'vendor' }: Prici
                   }
                 }
               }}
-              style={{
-                width: '100%',
-                marginTop: '0.4rem',
-                padding: '0.65rem 0.85rem',
-                borderRadius: 'var(--radius-md)',
-                border: '1px solid var(--border)',
-                background: 'var(--bg-surface-elevated)',
-                color: 'var(--text-primary)',
-                fontWeight: 600,
-                fontSize: '0.9rem',
-              }}
+              className="admin-static-3d129f594f"
             >
               {availableVehicleChips.map((v) => (
                 <option key={v} value={v}>
@@ -1966,9 +1852,9 @@ export default function PricingMatrixWorkspace({ initialRole = 'vendor' }: Prici
           </div>
 
           {/* 2. Distance Geometry */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '1rem' }}>
+          <div className="admin-static-818c8881a2">
             <div>
-              <label style={{ fontSize: '0.8125rem', fontWeight: 600, color: role === 'driver' ? 'var(--color-success)' : 'var(--brand-primary)' }}>
+              <label className="admin-static-b1f19755bc" style={{color: role === 'driver' ? 'var(--color-success)' : 'var(--brand-primary)'}}>
                 {role === 'driver' ? 'Driver Base Distance (km)' : 'Vendor Base Distance (km)'}
               </label>
               <input
@@ -1985,11 +1871,11 @@ export default function PricingMatrixWorkspace({ initialRole = 'vendor' }: Prici
                     setGenBaseKm(val);
                   }
                 }}
-                style={{ width: '100%', marginTop: '0.35rem', padding: '0.55rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)', background: 'var(--bg-surface-elevated)', color: 'var(--text-primary)', fontWeight: 600 }}
+                className="admin-static-2b4f8db817"
               />
             </div>
             <div>
-              <label style={{ fontSize: '0.8125rem', fontWeight: 600, color: role === 'driver' ? 'var(--color-success)' : 'var(--brand-primary)' }}>
+              <label className="admin-static-b1f19755bc" style={{color: role === 'driver' ? 'var(--color-success)' : 'var(--brand-primary)'}}>
                 {role === 'driver' ? 'Driver Step Increment (km)' : 'Vendor Step Increment (km)'}
               </label>
               <input
@@ -2006,11 +1892,11 @@ export default function PricingMatrixWorkspace({ initialRole = 'vendor' }: Prici
                     setGenStepKm(val);
                   }
                 }}
-                style={{ width: '100%', marginTop: '0.35rem', padding: '0.55rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)', background: 'var(--bg-surface-elevated)', color: 'var(--text-primary)', fontWeight: 600 }}
+                className="admin-static-2b4f8db817"
               />
             </div>
             <div>
-              <label style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+              <label className="admin-static-cac8192520">
                 Max Distance (km)
               </label>
               <input
@@ -2019,21 +1905,13 @@ export default function PricingMatrixWorkspace({ initialRole = 'vendor' }: Prici
                 step={10}
                 value={genMaxKm}
                 onChange={(e) => setGenMaxKm(Number(e.target.value))}
-                style={{ width: '100%', marginTop: '0.35rem', padding: '0.55rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)', background: 'var(--bg-surface-elevated)', color: 'var(--text-primary)', fontWeight: 600 }}
+                className="admin-static-2b4f8db817"
               />
             </div>
           </div>
 
           {/* Geometry Composite Alignment Notice */}
-          <div style={{
-            padding: '0.65rem 0.85rem',
-            borderRadius: 'var(--radius-md)',
-            background: role === 'driver' ? 'rgba(34, 197, 94, 0.08)' : 'rgba(99, 102, 241, 0.08)',
-            border: `1px solid ${role === 'driver' ? 'rgba(34, 197, 94, 0.25)' : 'rgba(99, 102, 241, 0.25)'}`,
-            fontSize: '0.78rem',
-            color: 'var(--text-secondary)',
-            lineHeight: 1.45,
-          }}>
+          <div className="admin-static-3064c779d5" style={{background: role === 'driver' ? 'rgba(34, 197, 94, 0.08)' : 'rgba(99, 102, 241, 0.08)', border: `1px solid ${role === 'driver' ? 'rgba(34, 197, 94, 0.25)' : 'rgba(99, 102, 241, 0.25)'}`}}>
             {role === 'driver' ? (
               <span>
                 <strong>Independent Geometry:</strong> Vendor client billing is set at <strong>0–{genVendorBaseKm} km</strong> base (+<strong>{genVendorStepKm} km</strong> steps). Setting driver to <strong>0–{genDriverBaseKm} km</strong> (+<strong>{genDriverStepKm} km</strong>) will automatically synthesize unified composite distance slabs so both operate independently without conflicts.
@@ -2046,16 +1924,16 @@ export default function PricingMatrixWorkspace({ initialRole = 'vendor' }: Prici
           </div>
 
           {/* 3. Base & Step Rates (ISOLATED) */}
-          <div style={{ borderTop: '1px solid var(--border)', paddingTop: '1rem' }}>
-            <h4 style={{ margin: '0 0 0.75rem 0', fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+          <div className="admin-static-0312e64d74">
+            <h4 className="admin-static-222ff04287">
               {role === 'driver' ? 'Driver Guaranteed Payout Rates' : 'Vendor Client Billing Rates'}
             </h4>
 
             {role === 'driver' ? (
               /* Driver Only Inputs */
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '1rem' }}>
+              <div className="admin-static-d01d535e41">
                 <div>
-                  <label style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--color-success)' }}>
+                  <label className="admin-static-a042c9d769">
                     Driver Base Payout (₹)
                   </label>
                   <input
@@ -2063,12 +1941,12 @@ export default function PricingMatrixWorkspace({ initialRole = 'vendor' }: Prici
                     min={1}
                     value={genBaseDriver}
                     onChange={(e) => setGenBaseDriver(Number(e.target.value))}
-                    style={{ width: '100%', marginTop: '0.35rem', padding: '0.55rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)', background: 'var(--bg-surface-elevated)', color: 'var(--text-primary)', fontWeight: 700 }}
+                    className="admin-static-1434485e1d"
                   />
-                  <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>For initial 0 – {genDriverBaseKm} km</span>
+                  <span className="admin-static-de29ac4f56">For initial 0 – {genDriverBaseKm} km</span>
                 </div>
                 <div>
-                  <label style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--color-success)' }}>
+                  <label className="admin-static-a042c9d769">
                     Driver Payout per Step (+₹)
                   </label>
                   <input
@@ -2076,16 +1954,16 @@ export default function PricingMatrixWorkspace({ initialRole = 'vendor' }: Prici
                     min={1}
                     value={genStepDriver}
                     onChange={(e) => setGenStepDriver(Number(e.target.value))}
-                    style={{ width: '100%', marginTop: '0.35rem', padding: '0.55rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)', background: 'var(--bg-surface-elevated)', color: 'var(--text-primary)', fontWeight: 700 }}
+                    className="admin-static-1434485e1d"
                   />
-                  <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>For each additional +{genDriverStepKm} km</span>
+                  <span className="admin-static-de29ac4f56">For each additional +{genDriverStepKm} km</span>
                 </div>
               </div>
             ) : (
               /* Vendor Only Inputs */
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '1rem' }}>
+              <div className="admin-static-d01d535e41">
                 <div>
-                  <label style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--brand-primary)' }}>
+                  <label className="admin-static-23a3c57092">
                     Vendor Base Fare (₹)
                   </label>
                   <input
@@ -2093,12 +1971,12 @@ export default function PricingMatrixWorkspace({ initialRole = 'vendor' }: Prici
                     min={1}
                     value={genBaseVendor}
                     onChange={(e) => setGenBaseVendor(Number(e.target.value))}
-                    style={{ width: '100%', marginTop: '0.35rem', padding: '0.55rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)', background: 'var(--bg-surface-elevated)', color: 'var(--text-primary)', fontWeight: 700 }}
+                    className="admin-static-1434485e1d"
                   />
-                  <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>Client fare for 0 – {genVendorBaseKm} km</span>
+                  <span className="admin-static-de29ac4f56">Client fare for 0 – {genVendorBaseKm} km</span>
                 </div>
                 <div>
-                  <label style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--brand-primary)' }}>
+                  <label className="admin-static-23a3c57092">
                     Vendor Price per Step (+₹)
                   </label>
                   <input
@@ -2106,9 +1984,9 @@ export default function PricingMatrixWorkspace({ initialRole = 'vendor' }: Prici
                     min={1}
                     value={genStepVendor}
                     onChange={(e) => setGenStepVendor(Number(e.target.value))}
-                    style={{ width: '100%', marginTop: '0.35rem', padding: '0.55rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)', background: 'var(--bg-surface-elevated)', color: 'var(--text-primary)', fontWeight: 700 }}
+                    className="admin-static-1434485e1d"
                   />
-                  <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>Client fare per +{genVendorStepKm} km step</span>
+                  <span className="admin-static-de29ac4f56">Client fare per +{genVendorStepKm} km step</span>
                 </div>
               </div>
             )}
@@ -2116,13 +1994,13 @@ export default function PricingMatrixWorkspace({ initialRole = 'vendor' }: Prici
 
           {/* 4. Security Escort Rates (Vendor ONLY - Driver Escort completely removed) */}
           {(role === 'vendor' || role === 'unified') && (
-            <div style={{ borderTop: '1px solid var(--border)', paddingTop: '1rem' }}>
-              <h4 style={{ margin: '0 0 0.75rem 0', fontSize: '0.9rem', fontWeight: 700, color: '#3B82F6', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+            <div className="admin-static-0312e64d74">
+              <h4 className="admin-static-f8af1bb2a2">
                 <ShieldCheck size={16} /> Distance-Based Security Escort Add-on (Client Charge)
               </h4>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '1rem' }}>
+              <div className="admin-static-d01d535e41">
                 <div>
-                  <label style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                  <label className="admin-static-cac8192520">
                     Client Escort Base (₹)
                   </label>
                   <input
@@ -2130,12 +2008,12 @@ export default function PricingMatrixWorkspace({ initialRole = 'vendor' }: Prici
                     min={0}
                     value={genEscortBaseVendor}
                     onChange={(e) => setGenEscortBaseVendor(Number(e.target.value))}
-                    style={{ width: '100%', marginTop: '0.35rem', padding: '0.55rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)', background: 'var(--bg-surface-elevated)', color: 'var(--text-primary)' }}
+                    className="admin-static-896213a15b"
                   />
-                  <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>Base escort fee for 0 – {genVendorBaseKm} km</span>
+                  <span className="admin-static-de29ac4f56">Base escort fee for 0 – {genVendorBaseKm} km</span>
                 </div>
                 <div>
-                  <label style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                  <label className="admin-static-cac8192520">
                     Client Escort Step (+₹)
                   </label>
                   <input
@@ -2143,9 +2021,9 @@ export default function PricingMatrixWorkspace({ initialRole = 'vendor' }: Prici
                     min={0}
                     value={genEscortStepVendor}
                     onChange={(e) => setGenEscortStepVendor(Number(e.target.value))}
-                    style={{ width: '100%', marginTop: '0.35rem', padding: '0.55rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)', background: 'var(--bg-surface-elevated)', color: 'var(--text-primary)' }}
+                    className="admin-static-896213a15b"
                   />
-                  <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>Escort increment per +{genVendorStepKm} km step</span>
+                  <span className="admin-static-de29ac4f56">Escort increment per +{genVendorStepKm} km step</span>
                 </div>
               </div>
             </div>
@@ -2157,12 +2035,7 @@ export default function PricingMatrixWorkspace({ initialRole = 'vendor' }: Prici
             leftIcon={<Sparkles size={16} />}
             loading={saving}
             onClick={handleGenerateFullTable}
-            style={{
-              width: '100%',
-              marginTop: '0.5rem',
-              background: role === 'driver' ? 'var(--color-success)' : 'var(--brand-primary)',
-              borderColor: role === 'driver' ? 'var(--color-success)' : 'var(--brand-primary)',
-            }}
+            className="admin-static-b8606b627b" style={{background: role === 'driver' ? 'var(--color-success)' : 'var(--brand-primary)', borderColor: role === 'driver' ? 'var(--color-success)' : 'var(--brand-primary)'}}
           >
             Generate & Save Slabs Table up to {genMaxKm} km for {genVehicleType}
           </Button>
@@ -2177,31 +2050,18 @@ export default function PricingMatrixWorkspace({ initialRole = 'vendor' }: Prici
         subtitle="Configure multiple peak timing windows and set vehicle-specific peak bonuses added on top of base and step rates."
         icon={<Clock size={20} />}
       >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.75rem' }}>
+        <div className="admin-static-d4264e12c9">
           {/* Header & Add Window CTA */}
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem' }}>
-            <h4 style={{ margin: 0, fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+          <div className="admin-static-756effb121">
+            <h4 className="admin-static-cf353219b0">
               Configured Peak Timing Windows ({peakSlots.length})
             </h4>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+            <div className="admin-static-88bacd797e">
               {peakSlots.length > 0 && (
                 <button
                   type="button"
                   onClick={handleRemoveAllPeakWindows}
-                  style={{
-                    padding: '0.45rem 0.85rem',
-                    borderRadius: 'var(--radius-md)',
-                    border: '1px solid rgba(239, 68, 68, 0.4)',
-                    background: 'rgba(239, 68, 68, 0.08)',
-                    color: 'var(--color-error)',
-                    fontWeight: 700,
-                    fontSize: '0.8rem',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.35rem',
-                    transition: 'all 0.15s ease',
-                  }}
+                  className="admin-static-49765f2355"
                   title="Delete all peak timing windows and revert to standard rates"
                 >
                   <Trash2 size={14} />
@@ -2241,12 +2101,12 @@ export default function PricingMatrixWorkspace({ initialRole = 'vendor' }: Prici
 
           {/* List of Peak Slots or Empty State */}
           {peakSlots.length === 0 ? (
-            <div style={{ textAlign: 'center', padding: '2.5rem 1rem', background: 'var(--bg-surface)', borderRadius: '14px', border: '1px dashed var(--border)' }}>
-              <Clock size={36} style={{ color: 'var(--text-secondary)', marginBottom: '0.75rem', opacity: 0.5 }} />
-              <p style={{ fontWeight: 700, margin: '0 0 0.35rem 0', color: 'var(--text-primary)', fontSize: '0.95rem' }}>
+            <div className="admin-static-978d15f866">
+              <Clock size={36} className="admin-static-52b81e00de" />
+              <p className="admin-static-dbf75b0757">
                 No Peak Timing Windows Configured
               </p>
-              <p style={{ fontSize: '0.825rem', color: 'var(--text-secondary)', margin: '0 0 1.25rem 0', maxWidth: '420px', marginLeft: 'auto', marginRight: 'auto' }}>
+              <p className="admin-static-d88eed03ad">
                 All trips for this matrix operate 24/7 on standard distance base and step rates without peak surcharges.
               </p>
               <Button
@@ -2278,25 +2138,17 @@ export default function PricingMatrixWorkspace({ initialRole = 'vendor' }: Prici
               </Button>
             </div>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+            <div className="admin-static-49876955d3">
               {peakSlots.map((slot, sIdx) => {
                 const duration = computeTimeDuration(slot.start, slot.end);
                 return (
                   <div
                     key={slot.id}
-                    style={{
-                      background: 'var(--bg-surface-elevated)',
-                      border: '1px solid var(--border)',
-                      borderRadius: '14px',
-                      padding: '1.25rem',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: '1rem',
-                    }}
+                    className="admin-static-cbb34bed8e"
                   >
                     {/* Slot Header: Label, Start, End, Duration */}
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                    <div className="admin-static-756effb121">
+                      <div className="admin-static-545809ba4f">
                         <input
                           type="text"
                           value={slot.label}
@@ -2305,24 +2157,16 @@ export default function PricingMatrixWorkspace({ initialRole = 'vendor' }: Prici
                             next[sIdx].label = e.target.value;
                             setPeakSlots(next);
                           }}
-                          style={{
-                            fontWeight: 700,
-                            fontSize: '0.9rem',
-                            padding: '0.35rem 0.65rem',
-                            borderRadius: '6px',
-                            border: '1px solid var(--border)',
-                            background: 'var(--bg-surface)',
-                            color: 'var(--text-primary)',
-                          }}
+                          className="admin-static-c723e5b9d3"
                         />
-                        <span style={{ fontSize: '0.8rem', padding: '0.3rem 0.65rem', borderRadius: '999px', background: 'rgba(245, 158, 11, 0.15)', color: '#F59E0B', fontWeight: 800 }}>
+                        <span className="admin-static-7ec39f07c6">
                           {duration}
                         </span>
                       </div>
 
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                          <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>From:</span>
+                      <div className="admin-static-545809ba4f">
+                        <div className="admin-static-9f33c05232">
+                          <span className="admin-static-d45229c025">From:</span>
                           <input
                             type="time"
                             value={slot.start}
@@ -2331,11 +2175,11 @@ export default function PricingMatrixWorkspace({ initialRole = 'vendor' }: Prici
                               next[sIdx].start = e.target.value;
                               setPeakSlots(next);
                             }}
-                            style={{ padding: '0.35rem 0.5rem', borderRadius: '6px', border: '1px solid var(--border)', background: 'var(--bg-surface)', color: 'var(--text-primary)', fontWeight: 700 }}
+                            className="admin-static-8e4ddc4ac5"
                           />
                         </div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                          <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>To:</span>
+                        <div className="admin-static-9f33c05232">
+                          <span className="admin-static-d45229c025">To:</span>
                           <input
                             type="time"
                             value={slot.end}
@@ -2344,13 +2188,13 @@ export default function PricingMatrixWorkspace({ initialRole = 'vendor' }: Prici
                               next[sIdx].end = e.target.value;
                               setPeakSlots(next);
                             }}
-                            style={{ padding: '0.35rem 0.5rem', borderRadius: '6px', border: '1px solid var(--border)', background: 'var(--bg-surface)', color: 'var(--text-primary)', fontWeight: 700 }}
+                            className="admin-static-8e4ddc4ac5"
                           />
                         </div>
 
                         <button
                           onClick={() => setPeakSlots(peakSlots.filter((_, i) => i !== sIdx))}
-                          style={{ background: 'none', border: 'none', color: 'var(--color-error)', cursor: 'pointer', padding: '0.4rem' }}
+                          className="admin-static-63e25fd485"
                           title="Remove this peak window"
                         >
                           <Trash2 size={16} />
@@ -2359,9 +2203,9 @@ export default function PricingMatrixWorkspace({ initialRole = 'vendor' }: Prici
                     </div>
 
                   {/* Vehicle Peak Surcharges for this Slot */}
-                  <div style={{ borderTop: '1px solid var(--border)', paddingTop: '0.75rem' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.5rem' }}>
-                      <span style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase' }}>
+                  <div className="admin-static-a3d8dd03d2">
+                    <div className="admin-static-f5c5252fd9">
+                      <span className="admin-static-06a07e73f0">
                         Vehicle Surcharges ({slot.vehicleSurges.length})
                       </span>
                       <Button
@@ -2384,23 +2228,14 @@ export default function PricingMatrixWorkspace({ initialRole = 'vendor' }: Prici
                       </Button>
                     </div>
 
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                    <div className="admin-static-dd6c8bc4fd">
                       {slot.vehicleSurges.map((surge, vIdx) => (
                         <div
                           key={vIdx}
-                          style={{
-                            display: 'grid',
-                            gridTemplateColumns: role === 'driver' ? '1.5fr 1fr 1fr auto' : role === 'vendor' ? '1.5fr 1fr 1fr auto' : '1fr 1fr 1fr 1fr 1fr auto',
-                            gap: '0.75rem',
-                            alignItems: 'center',
-                            background: 'var(--bg-surface)',
-                            padding: '0.6rem 0.85rem',
-                            borderRadius: '8px',
-                            border: '1px solid var(--border)',
-                          }}
+                          className="admin-static-c12c8d7920" style={{gridTemplateColumns: role === 'driver' ? '1.5fr 1fr 1fr auto' : role === 'vendor' ? '1.5fr 1fr 1fr auto' : '1fr 1fr 1fr 1fr 1fr auto'}}
                         >
                           <div>
-                            <label style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', fontWeight: 600 }}>Vehicle</label>
+                            <label className="admin-static-898f7f24d2">Vehicle</label>
                             <select
                               value={surge.vehicleType}
                               onChange={(e) => {
@@ -2408,7 +2243,7 @@ export default function PricingMatrixWorkspace({ initialRole = 'vendor' }: Prici
                                 next[sIdx].vehicleSurges[vIdx].vehicleType = e.target.value;
                                 setPeakSlots(next);
                               }}
-                              style={{ width: '100%', marginTop: '0.2rem', padding: '0.4rem', borderRadius: '6px', border: '1px solid var(--border)', background: 'var(--bg-surface-elevated)', color: 'var(--text-primary)', fontWeight: 700 }}
+                              className="admin-static-1863590fd2"
                             >
                               {availableVehicleChips.map((c) => (
                                 <option key={c} value={c}>{c}</option>
@@ -2420,7 +2255,7 @@ export default function PricingMatrixWorkspace({ initialRole = 'vendor' }: Prici
                           {(role === 'vendor' || role === 'unified') && (
                             <>
                               <div>
-                                <label style={{ fontSize: '0.7rem', color: 'var(--brand-primary)', fontWeight: 600 }}>Vendor Base (+₹)</label>
+                                <label className="admin-static-ed5434399e">Vendor Base (+₹)</label>
                                 <input
                                   type="number"
                                   min={0}
@@ -2430,11 +2265,11 @@ export default function PricingMatrixWorkspace({ initialRole = 'vendor' }: Prici
                                     next[sIdx].vehicleSurges[vIdx].vendorBaseExtra = Number(e.target.value);
                                     setPeakSlots(next);
                                   }}
-                                  style={{ width: '100%', marginTop: '0.2rem', padding: '0.4rem', borderRadius: '6px', border: '1px solid var(--border)', background: 'var(--bg-surface-elevated)', color: 'var(--text-primary)' }}
+                                  className="admin-static-9779a6559d"
                                 />
                               </div>
                               <div>
-                                <label style={{ fontSize: '0.7rem', color: 'var(--brand-primary)', fontWeight: 600 }}>Vendor Step (+₹)</label>
+                                <label className="admin-static-ed5434399e">Vendor Step (+₹)</label>
                                 <input
                                   type="number"
                                   min={0}
@@ -2444,7 +2279,7 @@ export default function PricingMatrixWorkspace({ initialRole = 'vendor' }: Prici
                                     next[sIdx].vehicleSurges[vIdx].vendorStepExtra = Number(e.target.value);
                                     setPeakSlots(next);
                                   }}
-                                  style={{ width: '100%', marginTop: '0.2rem', padding: '0.4rem', borderRadius: '6px', border: '1px solid var(--border)', background: 'var(--bg-surface-elevated)', color: 'var(--text-primary)' }}
+                                  className="admin-static-9779a6559d"
                                 />
                               </div>
                             </>
@@ -2454,7 +2289,7 @@ export default function PricingMatrixWorkspace({ initialRole = 'vendor' }: Prici
                           {(role === 'driver' || role === 'unified') && (
                             <>
                               <div>
-                                <label style={{ fontSize: '0.7rem', color: 'var(--color-success)', fontWeight: 600 }}>Driver Base (+₹)</label>
+                                <label className="admin-static-5e10d56f79">Driver Base (+₹)</label>
                                 <input
                                   type="number"
                                   min={0}
@@ -2464,11 +2299,11 @@ export default function PricingMatrixWorkspace({ initialRole = 'vendor' }: Prici
                                     next[sIdx].vehicleSurges[vIdx].driverBaseExtra = Number(e.target.value);
                                     setPeakSlots(next);
                                   }}
-                                  style={{ width: '100%', marginTop: '0.2rem', padding: '0.4rem', borderRadius: '6px', border: '1px solid var(--border)', background: 'var(--bg-surface-elevated)', color: 'var(--text-primary)' }}
+                                  className="admin-static-9779a6559d"
                                 />
                               </div>
                               <div>
-                                <label style={{ fontSize: '0.7rem', color: 'var(--color-success)', fontWeight: 600 }}>Driver Step (+₹)</label>
+                                <label className="admin-static-5e10d56f79">Driver Step (+₹)</label>
                                 <input
                                   type="number"
                                   min={0}
@@ -2478,7 +2313,7 @@ export default function PricingMatrixWorkspace({ initialRole = 'vendor' }: Prici
                                     next[sIdx].vehicleSurges[vIdx].driverStepExtra = Number(e.target.value);
                                     setPeakSlots(next);
                                   }}
-                                  style={{ width: '100%', marginTop: '0.2rem', padding: '0.4rem', borderRadius: '6px', border: '1px solid var(--border)', background: 'var(--bg-surface-elevated)', color: 'var(--text-primary)' }}
+                                  className="admin-static-9779a6559d"
                                 />
                               </div>
                             </>
@@ -2491,7 +2326,7 @@ export default function PricingMatrixWorkspace({ initialRole = 'vendor' }: Prici
                                 next[sIdx].vehicleSurges = next[sIdx].vehicleSurges.filter((_, i) => i !== vIdx);
                                 setPeakSlots(next);
                               }}
-                              style={{ background: 'none', border: 'none', color: 'var(--color-error)', cursor: 'pointer', padding: '0.25rem' }}
+                              className="admin-static-8304e13dc8"
                               title="Remove vehicle row"
                             >
                               <Trash2 size={15} />
@@ -2513,12 +2348,7 @@ export default function PricingMatrixWorkspace({ initialRole = 'vendor' }: Prici
             leftIcon={<Clock size={16} />}
             loading={saving}
             onClick={handleApplyPeakSurcharges}
-            style={{
-              width: '100%',
-              marginTop: '0.5rem',
-              background: role === 'driver' ? 'var(--color-success)' : 'var(--brand-primary)',
-              borderColor: role === 'driver' ? 'var(--color-success)' : 'var(--brand-primary)',
-            }}
+            className="admin-static-b8606b627b" style={{background: role === 'driver' ? 'var(--color-success)' : 'var(--brand-primary)', borderColor: role === 'driver' ? 'var(--color-success)' : 'var(--brand-primary)'}}
           >
             Apply & Save Peak Surcharges Across Matrix
           </Button>

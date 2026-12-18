@@ -190,7 +190,7 @@ const InsightsGrowthChart: React.FC<{
       : "";
 
   return (
-    <Card style={{ marginTop: "1rem", padding: "1rem 1.15rem" }}>
+    <Card className="admin-static-0ca8ba99d8">
       <div className="flex items-center justify-between mb-3">
         <div>
           <h3 className="m-0 text-title-sm font-semibold text-primary">{title}</h3>
@@ -202,10 +202,10 @@ const InsightsGrowthChart: React.FC<{
           Peak: {Math.max(0, ...series.map((s) => s.count))}
         </span>
       </div>
-      <div style={{ width: "100%", overflowX: "auto" }}>
+      <div className="admin-static-bdfc9686fb">
         <svg
           viewBox={`0 0 ${width} ${height}`}
-          style={{ width: "100%", minWidth: "420px", height: "180px", display: "block" }}
+          className="admin-static-6c6304a5fa"
           role="img"
           aria-label={title}
         >
@@ -824,7 +824,7 @@ function BusinessInsightsContent() {
         </div>
       )}
 
-      <Card className="mb-4" style={{ padding: "0.9rem 1.1rem" }}>
+      <Card className={"admin-static-eafca581dc mb-4"} >
         <div className="flex items-center justify-between flex-wrap gap-3">
           {!isContextLocked ? (
             <SegmentedTabs
@@ -861,8 +861,8 @@ function BusinessInsightsContent() {
                     setCustomStart(val);
                     updateUrlParams(business, "CUSTOM", granularity, val, customEnd);
                   }}
-                  className="form-input"
-                  style={{ height: "30px", fontSize: "0.78rem", padding: "0 0.5rem" }}
+                  className={"admin-static-1199bce330 form-input"}
+
                 />
                 <span className="text-muted text-body-sm">to</span>
                 <input
@@ -874,13 +874,13 @@ function BusinessInsightsContent() {
                     setCustomEnd(val);
                     updateUrlParams(business, "CUSTOM", granularity, customStart, val);
                   }}
-                  className="form-input"
-                  style={{ height: "30px", fontSize: "0.78rem", padding: "0 0.5rem" }}
+                  className={"admin-static-1199bce330 form-input"}
+
                 />
               </div>
             )}
 
-            <span className="text-muted" style={{ margin: "0 0.25rem" }}>
+            <span className={"admin-static-35be5b7e89 text-muted"} >
               |
             </span>
 
@@ -921,7 +921,7 @@ function BusinessInsightsContent() {
         color={moduleView.chartColor}
       />
 
-      <Card style={{ marginTop: "1rem", padding: "1rem 1.15rem" }}>
+      <Card className="admin-static-0ca8ba99d8">
         <div className="flex items-center justify-between mb-3">
           <h3 className="m-0 text-title-sm font-semibold text-primary">{moduleView.tableTitle}</h3>
           <span className="text-body-sm text-muted">

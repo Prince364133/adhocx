@@ -452,11 +452,7 @@ export default function CouponsPage() {
       {/* Promo ROI, Incremental GMV & Repeat Usage */}
       {metrics && (
         <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))",
-            gap: "1rem",
-          }}
+          className="admin-static-2df4e006bf"
         >
           <Card padding="md">
             <div className="flex items-center justify-between mb-3">
@@ -471,11 +467,7 @@ export default function CouponsPage() {
               />
             </div>
             <div
-              style={{
-                display: "grid",
-                gridTemplateColumns: "repeat(4, minmax(0, 1fr))",
-                gap: "0.75rem",
-              }}
+              className="admin-static-0565d36102"
             >
               <div className="rounded-md border border-subtle bg-card-elevated p-2.5">
                 <div className="text-2xs text-muted uppercase font-semibold">Gross Order GMV</div>
@@ -529,10 +521,10 @@ export default function CouponsPage() {
                   <thead>
                     <tr>
                       <th>Code</th>
-                      <th style={{ textAlign: "right" }}>Uses</th>
-                      <th style={{ textAlign: "right" }}>Order GMV</th>
-                      <th style={{ textAlign: "right" }}>Discount</th>
-                      <th style={{ textAlign: "right" }}>ROI</th>
+                      <th className="admin-static-5f326564a5">Uses</th>
+                      <th className="admin-static-5f326564a5">Order GMV</th>
+                      <th className="admin-static-5f326564a5">Discount</th>
+                      <th className="admin-static-5f326564a5">ROI</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -541,16 +533,16 @@ export default function CouponsPage() {
                         <td className="text-mono text-xs font-bold text-brand">
                           {item.code}
                         </td>
-                        <td className="text-xs text-secondary tabular-nums" style={{ textAlign: "right" }}>
+                        <td className={"admin-static-5f326564a5 text-xs text-secondary tabular-nums"} >
                           {item.redemptions}
                         </td>
-                        <td className="text-xs font-semibold text-primary tabular-nums" style={{ textAlign: "right" }}>
+                        <td className={"admin-static-5f326564a5 text-xs font-semibold text-primary tabular-nums"} >
                           ₹{item.orderGmv.toLocaleString("en-IN")}
                         </td>
-                        <td className="text-xs text-warning tabular-nums" style={{ textAlign: "right" }}>
+                        <td className={"admin-static-5f326564a5 text-xs text-warning tabular-nums"} >
                           ₹{item.discountDisbursed.toLocaleString("en-IN")}
                         </td>
-                        <td className="text-xs font-bold text-success tabular-nums" style={{ textAlign: "right" }}>
+                        <td className={"admin-static-5f326564a5 text-xs font-bold text-success tabular-nums"} >
                           {item.roiMultiplier}x
                         </td>
                       </tr>
@@ -579,8 +571,8 @@ export default function CouponsPage() {
           <select
             value={scopeFilter}
             onChange={(e) => setScopeFilter(e.target.value)}
-            className="rounded-md bg-card border border-subtle text-primary text-base"
-            style={{ padding: "0.4375rem 0.75rem" }}
+            className={"admin-static-48aa494357 rounded-md bg-card border border-subtle text-primary text-base"}
+
           >
             <option value="ALL">All Contexts</option>
             <option value="WALLET_TOPUP">Wallet Top-up Only</option>
@@ -600,25 +592,21 @@ export default function CouponsPage() {
             accessor: (c) => (
               <div>
                 <span
-                  className="text-mono font-bold text-brand rounded-sm text-base"
-                  style={{
-                    padding: "0.2rem 0.5rem",
-                    backgroundColor: "rgba(var(--brand-accent-rgb), 0.12)",
-                    border: "1px dashed var(--border-focus)",
-                  }}
+                  className={"admin-static-1fb0c35405 text-mono font-bold text-brand rounded-sm text-base"}
+
                 >
                   {c.code}
                 </span>
                 <div
-                  className="font-semibold text-primary text-base"
-                  style={{ marginTop: "0.375rem" }}
+                  className={"admin-static-9270cf57d6 font-semibold text-primary text-base"}
+
                 >
                   {c.title}
                 </div>
                 {c.description && (
                   <div
-                    className="text-sm text-muted mt-micro"
-                    style={{ maxWidth: "240px" }}
+                    className={"admin-static-5c6bfadc51 text-sm text-muted mt-micro"}
+
                   >
                     {c.description}
                   </div>
@@ -677,8 +665,8 @@ export default function CouponsPage() {
               return (
                 <div>
                   <div
-                    className="flex items-center text-base"
-                    style={{ gap: "0.375rem" }}
+                    className={"admin-static-0116488321 flex items-center text-base"}
+
                   >
                     <span className="font-semibold text-primary">
                       {c.usedCount}
@@ -689,14 +677,8 @@ export default function CouponsPage() {
                   </div>
                   {c.usageLimitTotal && (
                     <div
-                      className="overflow-hidden"
-                      style={{
-                        width: "90px",
-                        height: "4px",
-                        backgroundColor: "var(--border-subtle)",
-                        borderRadius: "2px",
-                        marginTop: "0.375rem",
-                      }}
+                      className={"admin-static-7e519a8c40 overflow-hidden"}
+
                     >
                       <div
                         className="h-full"
@@ -753,7 +735,7 @@ export default function CouponsPage() {
             header: "ACTIONS",
             align: "right",
             accessor: (c) => (
-              <div className="flex justify-end" style={{ gap: "0.375rem" }}>
+              <div className={"admin-static-0116488321 flex justify-end"} >
                 <Button
                   variant="outline"
                   size="sm"
@@ -806,7 +788,7 @@ export default function CouponsPage() {
         width="min(94vw, 620px)"
         closeOnBackdrop={!submitting}
         footer={
-          <div className="flex justify-end w-full" style={{ gap: "0.65rem" }}>
+          <div className={"admin-static-9a63ec18c7 flex justify-end w-full"} >
             <Button
               type="button"
               variant="secondary"
@@ -831,13 +813,11 @@ export default function CouponsPage() {
         <Form
           id="create-coupon-form"
           onSubmit={handleCreateCoupon}
-          style={{ display: "flex", flexDirection: "column", gap: "0.95rem" }}
+          className="admin-static-b0609f854c"
         >
           <div
-            className="grid gap-wide"
-            style={{
-              gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-            }}
+            className={"admin-static-d01271723e grid gap-wide"}
+
           >
             <Input
               label="Coupon Code (Uppercase)"
@@ -850,7 +830,7 @@ export default function CouponsPage() {
                   code: e.target.value.toUpperCase(),
                 })
               }
-              style={{ fontWeight: 600, fontFamily: "monospace" }}
+              className="admin-static-db6dbb1176"
             />
 
             <Input
@@ -874,10 +854,8 @@ export default function CouponsPage() {
           />
 
           <div
-            className="grid gap-wide"
-            style={{
-              gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))",
-            }}
+            className={"admin-static-0a24fed80d grid gap-wide"}
+
           >
             <Select
               label="Discount Type"
@@ -934,10 +912,8 @@ export default function CouponsPage() {
           </div>
 
           <div
-            className="grid gap-wide"
-            style={{
-              gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-            }}
+            className={"admin-static-d01271723e grid gap-wide"}
+
           >
             <Input
               label="Min Order Spend (₹)"
@@ -975,10 +951,8 @@ export default function CouponsPage() {
           </div>
 
           <div
-            className="grid gap-wide"
-            style={{
-              gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-            }}
+            className={"admin-static-d01271723e grid gap-wide"}
+
           >
             <Input
               label="Total Platform Usage Limit"
@@ -1014,10 +988,8 @@ export default function CouponsPage() {
           </div>
 
           <div
-            className="grid gap-wide"
-            style={{
-              gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-            }}
+            className={"admin-static-d01271723e grid gap-wide"}
+
           >
             <Input
               label="Valid From Date"
@@ -1054,7 +1026,7 @@ export default function CouponsPage() {
         width="min(94vw, 620px)"
         closeOnBackdrop={!submitting}
         footer={
-          <div className="flex justify-end w-full" style={{ gap: "0.65rem" }}>
+          <div className={"admin-static-9a63ec18c7 flex justify-end w-full"} >
             <Button
               type="button"
               variant="secondary"
@@ -1079,7 +1051,7 @@ export default function CouponsPage() {
         <Form
           id="edit-coupon-form"
           onSubmit={handleUpdateCoupon}
-          style={{ display: "flex", flexDirection: "column", gap: "0.95rem" }}
+          className="admin-static-b0609f854c"
         >
           <Input
             label="Promo Title"
@@ -1099,10 +1071,8 @@ export default function CouponsPage() {
           />
 
           <div
-            className="grid gap-wide"
-            style={{
-              gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))",
-            }}
+            className={"admin-static-0a24fed80d grid gap-wide"}
+
           >
             <Select
               label="Discount Type"
@@ -1151,10 +1121,8 @@ export default function CouponsPage() {
           </div>
 
           <div
-            className="grid gap-wide"
-            style={{
-              gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-            }}
+            className={"admin-static-d01271723e grid gap-wide"}
+
           >
             <Input
               label="Min Order Spend (₹)"
@@ -1192,10 +1160,8 @@ export default function CouponsPage() {
           </div>
 
           <div
-            className="grid gap-wide"
-            style={{
-              gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-            }}
+            className={"admin-static-d01271723e grid gap-wide"}
+
           >
             <Input
               label="Valid From Date"
@@ -1244,8 +1210,8 @@ export default function CouponsPage() {
         }
       >
         <div
-          className="text-secondary text-base"
-          style={{ marginBottom: "0.85rem" }}
+          className={"admin-static-6d6ac12cf0 text-secondary text-base"}
+
         >
           Real-time server-side ledger of all user claims for promo code{" "}
           <strong className="text-primary">
@@ -1286,8 +1252,8 @@ export default function CouponsPage() {
                     </td>
                     <td>
                       <span
-                        className="text-sm text-mono bg-surface-elevated rounded-sm"
-                        style={{ padding: "0.125rem 0.4rem" }}
+                        className={"admin-static-33cbda4ae6 text-sm text-mono bg-surface-elevated rounded-sm"}
+
                       >
                         {r.referenceType}: {r.referenceId.slice(0, 14)}...
                       </span>
@@ -1325,8 +1291,8 @@ export default function CouponsPage() {
               Are you sure you want to delete coupon{" "}
               <strong className="text-primary">{deletingCoupon.code}</strong>?
               <div
-                className="text-base text-muted"
-                style={{ marginTop: "0.45rem" }}
+                className={"admin-static-a533561411 text-base text-muted"}
+
               >
                 Note: If this coupon has past transaction claims, it will be
                 safely deactivated instead of deleted to protect ledger

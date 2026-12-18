@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import "../styles/style.css";
-import "./globals.css";
 import { AdminShell } from "../components/AdminShell";
 
 export const metadata: Metadata = {

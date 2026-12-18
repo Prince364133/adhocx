@@ -186,22 +186,13 @@ export const MarketplaceHealthAndSupplySection: React.FC<
 
             <div className="dash-segmented-bar" aria-label="Driver availability distribution">
               <div
-                style={{
-                  width: `${availPct}%`,
-                  background: "var(--color-success)",
-                }}
+                className="admin-static-c4f3e51ffd" style={{width: `${availPct}%`}}
               />
               <div
-                style={{
-                  width: `${busyPct}%`,
-                  background: "var(--brand-primary)",
-                }}
+                className="admin-static-239ccd637d" style={{width: `${busyPct}%`}}
               />
               <div
-                style={{
-                  width: `${offlinePct}%`,
-                  background: "var(--border-strong, #94a3b8)",
-                }}
+                className="admin-static-b350d4989d" style={{width: `${offlinePct}%`}}
               />
             </div>
 
@@ -220,8 +211,8 @@ export const MarketplaceHealthAndSupplySection: React.FC<
               <div className="dash-legend-stat">
                 <span className="dash-legend-stat-top">
                   <span
-                    className="dash-live-dot"
-                    style={{ background: "var(--brand-primary)" }}
+                    className={"admin-static-239ccd637d dash-live-dot"}
+
                   />
                   Busy on trip
                 </span>
@@ -234,8 +225,8 @@ export const MarketplaceHealthAndSupplySection: React.FC<
               <div className="dash-legend-stat">
                 <span className="dash-legend-stat-top">
                   <span
-                    className="dash-live-dot"
-                    style={{ background: "var(--text-muted)" }}
+                    className={"admin-static-571d756dde dash-live-dot"}
+
                   />
                   Offline or idle
                 </span>

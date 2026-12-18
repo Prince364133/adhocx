@@ -81,15 +81,9 @@ export const Drawer: React.FC<DrawerProps> = ({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="drawer-header">
-          <div
-            className="flex items-start min-w-0 flex-1"
-            style={{ gap: "0.65rem" }}
-          >
+          <div className="drawer-heading flex items-start min-w-0 flex-1">
             {icon && (
-              <div
-                className="rounded-md bg-brand-subtle text-brand inline-flex items-center justify-center flex-shrink-0"
-                style={{ width: "34px", height: "34px" }}
-              >
+              <div className="drawer-icon rounded-md bg-brand-subtle text-brand inline-flex items-center justify-center flex-shrink-0">
                 {icon}
               </div>
             )}
@@ -97,17 +91,13 @@ export const Drawer: React.FC<DrawerProps> = ({
               <div className="flex items-center gap-2 flex-wrap">
                 <h2
                   className="text-xl font-bold text-primary m-0"
-                  style={{ lineHeight: 1.3 }}
                 >
                   {title}
                 </h2>
                 {badge}
               </div>
               {subtitle && (
-                <p
-                  className="text-compact text-secondary"
-                  style={{ margin: "0.2rem 0 0", lineHeight: 1.35 }}
-                >
+                <p className="drawer-subtitle text-compact text-secondary">
                   {subtitle}
                 </p>
               )}

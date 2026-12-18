@@ -237,8 +237,8 @@ export const DisputesClaimsSection: React.FC<DisputesClaimsSectionProps> = ({
         extraFilters={
           <div className="flex items-center gap-2 flex-wrap">
             <select
-              className="form-select"
-              style={{ width: "auto", minWidth: "160px" }}
+              className={"admin-static-f30d89aa1a form-select"}
+
               value={categoryFilter}
               onChange={(e) => setCategoryFilter(e.target.value)}
               aria-label="Filter by Category"
@@ -257,8 +257,8 @@ export const DisputesClaimsSection: React.FC<DisputesClaimsSectionProps> = ({
               ))}
             </select>
             <select
-              className="form-select"
-              style={{ width: "auto", minWidth: "160px" }}
+              className={"admin-static-f30d89aa1a form-select"}
+
               value={activeTab}
               onChange={(e) => setActiveTab(e.target.value)}
               aria-label="Filter by Status"
@@ -304,8 +304,8 @@ export const DisputesClaimsSection: React.FC<DisputesClaimsSectionProps> = ({
                     #{d.id}
                   </div>
                   <div
-                    className="text-mono text-sm mt-compact"
-                    style={{ color: "var(--brand-secondary)" }}
+                    className={"admin-static-6cde8a5017 text-mono text-sm mt-compact"}
+
                   >
                     Trip: {d.tripId}
                   </div>
@@ -331,7 +331,7 @@ export const DisputesClaimsSection: React.FC<DisputesClaimsSectionProps> = ({
             {
               header: "REASON & STATEMENT",
               accessor: (d) => (
-                <div style={{ maxWidth: "320px" }}>
+                <div className="admin-static-3948c0f128">
                   <div className="font-semibold text-primary text-base">
                     {d.reason}
                   </div>
@@ -477,8 +477,8 @@ export const DisputesClaimsSection: React.FC<DisputesClaimsSectionProps> = ({
               <div className="flex justify-between text-base">
                 <span className="text-muted">Accused Counterparty:</span>
                 <span
-                  className="font-semibold"
-                  style={{ color: "var(--brand-secondary)" }}
+                  className={"admin-static-6cde8a5017 font-semibold"}
+
                 >
                   {selectedDispute.accusedName || selectedDispute.accusedId}
                 </span>
@@ -503,8 +503,8 @@ export const DisputesClaimsSection: React.FC<DisputesClaimsSectionProps> = ({
                 Complainant&apos;s Written Statement
               </div>
               <p
-                className="text-base text-secondary rounded-sm bg-base border border-subtle"
-                style={{ lineHeight: 1.5, padding: "0.875rem" }}
+                className={"admin-static-21ccc0dccc text-base text-secondary rounded-sm bg-base border border-subtle"}
+
               >
                 {selectedDispute.description ||
                   "No formal written explanation provided."}
@@ -516,60 +516,48 @@ export const DisputesClaimsSection: React.FC<DisputesClaimsSectionProps> = ({
             selectedDispute.status === "UNDER_REVIEW" ? (
               <div className="bg-card border border-subtle rounded-lg p-5">
                 <h4
-                  className="font-bold text-primary mb-4 text-title-sm"
-                  style={{ marginTop: "0.1rem" }}
+                  className={"admin-static-94e4fbc11b font-bold text-primary mb-4 text-title-sm"}
+
                 >
                   Execute Official Arbitration Decision
                 </h4>
 
                 {/* Outcome Toggle */}
                 <div
-                  className="grid gap-3 mb-4"
-                  style={{ gridTemplateColumns: "1fr 1fr" }}
+                  className={"admin-static-9430410d62 grid gap-3 mb-4"}
+
                 >
                   <button
                     type="button"
                     onClick={() => setResolutionStatus("RESOLVED")}
-                    className="rounded-md text-base font-semibold cursor-pointer flex items-center justify-center gap-compact"
-                    style={{
-                      padding: "0.625rem",
-                      border:
+                    className={"admin-static-edcc156b45 rounded-md text-base font-semibold cursor-pointer flex items-center justify-center gap-compact"}
+                    style={{border:
                         resolutionStatus === "RESOLVED"
                           ? "1px solid var(--color-success)"
-                          : "1px solid var(--border-subtle)",
-                      backgroundColor:
+                          : "1px solid var(--border-subtle)", backgroundColor:
                         resolutionStatus === "RESOLVED"
                           ? "rgba(16, 185, 129, 0.12)"
-                          : "transparent",
-                      color:
+                          : "transparent", color:
                         resolutionStatus === "RESOLVED"
                           ? "var(--color-success)"
-                          : "var(--text-secondary)",
-                      transition: "all 0.15s ease",
-                    }}
+                          : "var(--text-secondary)"}}
                   >
                     <Check size={14} /> Accept &amp; Resolve
                   </button>
                   <button
                     type="button"
                     onClick={() => setResolutionStatus("REJECTED")}
-                    className="rounded-md text-base font-semibold cursor-pointer flex items-center justify-center gap-compact"
-                    style={{
-                      padding: "0.625rem",
-                      border:
+                    className={"admin-static-edcc156b45 rounded-md text-base font-semibold cursor-pointer flex items-center justify-center gap-compact"}
+                    style={{border:
                         resolutionStatus === "REJECTED"
                           ? "1px solid var(--color-danger)"
-                          : "1px solid var(--border-subtle)",
-                      backgroundColor:
+                          : "1px solid var(--border-subtle)", backgroundColor:
                         resolutionStatus === "REJECTED"
                           ? "rgba(239, 68, 68, 0.12)"
-                          : "transparent",
-                      color:
+                          : "transparent", color:
                         resolutionStatus === "REJECTED"
                           ? "var(--color-danger)"
-                          : "var(--text-secondary)",
-                      transition: "all 0.15s ease",
-                    }}
+                          : "var(--text-secondary)"}}
                   >
                     <X size={14} /> Dismiss / Reject Claim
                   </button>
@@ -591,8 +579,8 @@ export const DisputesClaimsSection: React.FC<DisputesClaimsSectionProps> = ({
                   Arbitrator&apos;s Recorded Findings
                 </div>
                 <p
-                  className="text-base text-secondary rounded-sm bg-base border border-subtle"
-                  style={{ lineHeight: 1.5, padding: "0.875rem" }}
+                  className={"admin-static-21ccc0dccc text-base text-secondary rounded-sm bg-base border border-subtle"}
+
                 >
                   {selectedDispute.resolutionText || "Case marked closed."}
                 </p>

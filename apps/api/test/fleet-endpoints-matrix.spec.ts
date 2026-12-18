@@ -746,6 +746,24 @@ describe('Fleet Portal 12-Case HTTP Endpoint & Security Matrix (Phases 2-5)', ()
     });
   });
 
+  describe('Fleet Portal login credential failures', () => {
+    it('returns 401 INVALID_CREDENTIALS for an incorrect password or unknown fleet user', async () => {
+      const server = app.getHttpServer();
+
+      const invalidPassword = await request(server)
+        .post('/api/v1/fleet/auth/login')
+        .send({ identifier: 'owner@metro.test', password: 'wrong-password' })
+        .expect(401);
+      expect(invalidPassword.body.error.code).toBe('INVALID_CREDENTIALS');
+
+      const unknownUser = await request(server)
+        .post('/api/v1/fleet/auth/login')
+        .send({ identifier: 'missing@metro.test', password: 'wrong-password' })
+        .expect(401);
+      expect(unknownUser.body.error.code).toBe('INVALID_CREDENTIALS');
+    });
+  });
+
   describe('Cases 2, 3, 4 & 12: Payload Validation, Missing Fields, Bad Types/Enums & Pagination Boundaries', () => {
     it('rejects unknown whitelisted fields, missing fields, invalid types/enums, and invalid pagination limits with 400', async () => {
       const server = app.getHttpServer();

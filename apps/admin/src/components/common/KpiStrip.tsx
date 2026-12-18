@@ -68,7 +68,7 @@ export const KpiStrip: React.FC<KpiStripProps> = ({
         return (
           <div
             key={item.id || `${item.label}-${idx}`}
-            className={`kpi-strip-cell${clickable ? " is-clickable" : ""}`}
+            className={`kpi-strip-cell${clickable ? " is-clickable" : ""}${item.active ? " active" : ""}`}
             onClick={item.onClick}
             role={clickable ? "button" : undefined}
             tabIndex={clickable ? 0 : undefined}
@@ -77,14 +77,6 @@ export const KpiStrip: React.FC<KpiStripProps> = ({
                 e.preventDefault();
                 item.onClick?.();
               }
-            }}
-            style={{
-              backgroundColor: item.active
-                ? "var(--brand-primary-subtle)"
-                : undefined,
-              boxShadow: item.active
-                ? "inset 0 2px 0 var(--border-focus)"
-                : undefined,
             }}
           >
             <div className="flex items-center gap-tight text-caption font-medium text-secondary min-w-0">
@@ -98,23 +90,12 @@ export const KpiStrip: React.FC<KpiStripProps> = ({
               </span>
             </div>
 
-            <div
-              className="font-bold tabular-nums"
-              style={{
-                fontSize: "1.175rem",
-                color: valueColor,
-                lineHeight: 1.2,
-                letterSpacing: "-0.02em",
-              }}
-            >
+            <div className="kpi-strip-value font-bold tabular-nums" style={{ color: valueColor }}>
               {item.value}
             </div>
 
             {item.subtext && (
-              <div
-                className="text-micro text-muted overflow-hidden text-ellipsis whitespace-nowrap"
-                style={{ lineHeight: 1.35 }}
-              >
+              <div className="kpi-strip-subtext text-micro text-muted overflow-hidden text-ellipsis whitespace-nowrap">
                 {item.subtext}
               </div>
             )}

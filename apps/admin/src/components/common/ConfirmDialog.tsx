@@ -149,13 +149,8 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
       hideCloseButton={isLoading}
       icon={
         <div
-          className="rounded-md inline-flex items-center justify-center"
-          style={{
-            width: "32px",
-            height: "32px",
-            background: cfg.iconBg,
-            color: cfg.iconColor,
-          }}
+          className={"admin-static-502afc7f28 rounded-md inline-flex items-center justify-center"}
+          style={{background: cfg.iconBg, color: cfg.iconColor}}
         >
           {cfg.icon}
         </div>
@@ -185,16 +180,16 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
     >
       <div className="flex flex-col gap-relaxed">
         <div
-          className="text-body-lg text-secondary"
-          style={{ lineHeight: 1.5 }}
+          className={"admin-static-1dac370ff8 text-body-lg text-secondary"}
+
         >
           {description}
         </div>
 
         {details && (
           <div
-            className="rounded-md bg-card-elevated border text-compact text-primary"
-            style={{ padding: "0.7rem 0.85rem" }}
+            className={"admin-static-793254be78 rounded-md bg-card-elevated border text-compact text-primary"}
+
           >
             {details}
           </div>

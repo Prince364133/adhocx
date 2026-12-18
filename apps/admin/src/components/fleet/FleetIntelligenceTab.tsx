@@ -64,8 +64,8 @@ export const FleetIntelligenceTab: React.FC<{ fleetId: string }> = ({ fleetId })
           </div>
 
           <div
-            className="grid gap-2.5"
-            style={{ gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))" }}
+            className={"admin-static-8683cf8ced grid gap-2.5"}
+
           >
             <div className="p-3 rounded-sm bg-card-elevated border border-subtle">
               <div className="text-muted">Verified / Zero-Trip</div>

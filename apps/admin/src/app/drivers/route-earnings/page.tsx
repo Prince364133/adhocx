@@ -659,10 +659,10 @@ function RouteEarningsContent() {
     <div className="w-full pb-2">
       {/* SECTION 1: Page Navigation Header */}
       <div
-        className="module-bar justify-between mt-snug"
-        style={{ marginBottom: "1.15rem", padding: "0.68rem 1rem" }}
+        className={"admin-static-37553fe997 module-bar justify-between mt-snug"}
+
       >
-        <div className="flex items-center flex-wrap" style={{ gap: "0.65rem" }}>
+        <div className={"admin-static-9a63ec18c7 flex items-center flex-wrap"} >
           <Button
             variant="outline"
             size="sm"
@@ -687,10 +687,10 @@ function RouteEarningsContent() {
             Active Driver:
           </span>
           <select
-            className="form-select font-semibold"
+            className={"admin-static-b44b2683a2 form-select font-semibold"}
             value={selectedDriverId}
             onChange={(e) => setSelectedDriverId(e.target.value)}
-            style={{ width: "auto", minWidth: "200px" }}
+
           >
             {drivers.map((drv) => (
               <option key={drv.id} value={drv.id}>
@@ -704,18 +704,13 @@ function RouteEarningsContent() {
       {/* Driver Identity Card & Live Telemetry Banner */}
       {currentDriver && (
         <div
-          className="bg-surface border rounded-lg shadow-xs flex items-center justify-between flex-wrap gap-relaxed"
-          style={{ padding: "0.85rem 1.05rem", marginBottom: "0.9rem" }}
+          className={"admin-static-26e1867d7e bg-surface border rounded-lg shadow-xs flex items-center justify-between flex-wrap gap-relaxed"}
+
         >
           <div className="flex items-center gap-3">
             <div
-              className="rounded-full bg-brand-subtle flex items-center justify-center font-bold text-brand flex-shrink-0"
-              style={{
-                width: "40px",
-                height: "40px",
-                border: "1px solid rgba(var(--brand-primary-rgb), 0.25)",
-                fontSize: "0.88rem",
-              }}
+              className={"admin-static-0e6878bbf1 rounded-full bg-brand-subtle flex items-center justify-center font-bold text-brand flex-shrink-0"}
+
             >
               {currentDriver.fullName
                 ? currentDriver.fullName.slice(0, 2).toUpperCase()
@@ -725,35 +720,28 @@ function RouteEarningsContent() {
             <div>
               <div className="flex items-center gap-2 flex-wrap">
                 <h2
-                  className="m-0 font-bold text-primary"
-                  style={{ fontSize: "1.12rem" }}
+                  className={"admin-static-8aac07e96b m-0 font-bold text-primary"}
+
                 >
                   {currentDriver.fullName}
                 </h2>
                 <span
-                  className={`inline-flex items-center rounded-full font-bold gap-tight text-label ${
+                  className={"admin-static-0555458e45 " + (`inline-flex items-center rounded-full font-bold gap-tight text-label ${
                     liveGpsPoint
                       ? "bg-success-subtle text-success"
                       : "bg-surface-elevated text-muted"
-                  }`}
-                  style={{
-                    padding: "0.15rem 0.55rem",
-                    border: `1px solid ${
+                  }`)}
+                  style={{border: `1px solid ${
                       liveGpsPoint
                         ? "var(--color-success-border)"
                         : "var(--border-light)"
-                    }`,
-                  }}
+                    }`}}
                 >
                   <span
-                    className="rounded-full"
-                    style={{
-                      width: "7px",
-                      height: "7px",
-                      background: liveGpsPoint
+                    className={"admin-static-c8067e34ce rounded-full"}
+                    style={{background: liveGpsPoint
                         ? "var(--color-success)"
-                        : "var(--text-muted)",
-                    }}
+                        : "var(--text-muted)"}}
                   />
                   {liveGpsPoint ? "Live GPS Active" : "No Live GPS"}
                 </span>
@@ -764,11 +752,11 @@ function RouteEarningsContent() {
               </div>
 
               <div className="flex items-center flex-wrap gap-4 text-base text-secondary mt-tight">
-                <div className="flex items-center" style={{ gap: "0.3rem" }}>
+                <div className={"admin-static-48b783bb7b flex items-center"} >
                   <Phone size={13} color="var(--text-brand)" />
                   <span>{currentDriver.phone || "No phone"}</span>
                 </div>
-                <div className="flex items-center" style={{ gap: "0.3rem" }}>
+                <div className={"admin-static-48b783bb7b flex items-center"} >
                   <Car size={13} color="var(--brand-orange)" />
                   <span>
                     {currentDriver.vehiclePlate || "No Plate"}{" "}
@@ -806,7 +794,7 @@ function RouteEarningsContent() {
       {/* SECTION 4: Driver Earnings Summary Cards */}
       <KpiStrip
         columns={5}
-        style={{ marginBottom: "1.15rem" }}
+        className="admin-static-31aec51fce"
         items={[
           {
             label: "Orders",
@@ -855,27 +843,18 @@ function RouteEarningsContent() {
           </div>
 
           {/* Search Box */}
-          <div className="relative" style={{ minWidth: "180px" }}>
+          <div className={"admin-static-43459be14c relative"} >
             <Search
               size={14}
-              style={{
-                position: "absolute",
-                left: "10px",
-                top: "50%",
-                transform: "translateY(-50%)",
-                color: "var(--text-muted)",
-              }}
+              className="admin-static-a7b025501c"
             />
             <input
               type="text"
               placeholder="Search corporate or stop..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full rounded-md bg-base text-primary text-base"
-              style={{
-                padding: "0.4rem 0.75rem 0.4rem 2rem",
-                border: "1px solid var(--border-light)",
-              }}
+              className={"admin-static-0dff0e8740 w-full rounded-md bg-base text-primary text-base"}
+
             />
           </div>
 
@@ -883,11 +862,8 @@ function RouteEarningsContent() {
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="rounded-md bg-base text-primary text-base font-semibold"
-            style={{
-              padding: "0.4rem 0.65rem",
-              border: "1px solid var(--border-light)",
-            }}
+            className={"admin-static-7d6f59aa15 rounded-md bg-base text-primary text-base font-semibold"}
+
           >
             {STATUS_OPTIONS.map((st) => (
               <option key={st} value={st}>
@@ -900,12 +876,8 @@ function RouteEarningsContent() {
           <select
             value={corporateFilter}
             onChange={(e) => setCorporateFilter(e.target.value)}
-            className="rounded-md bg-base text-primary text-base font-semibold"
-            style={{
-              padding: "0.4rem 0.65rem",
-              border: "1px solid var(--border-light)",
-              maxWidth: "200px",
-            }}
+            className={"admin-static-3188650526 rounded-md bg-base text-primary text-base font-semibold"}
+
           >
             <option value="ALL">All Corporates</option>
             {uniqueCorporates.map((c) => (
@@ -919,11 +891,8 @@ function RouteEarningsContent() {
           <select
             value={dayFilter}
             onChange={(e) => setDayFilter(e.target.value)}
-            className="rounded-md bg-base text-primary text-base font-semibold"
-            style={{
-              padding: "0.4rem 0.65rem",
-              border: "1px solid var(--border-light)",
-            }}
+            className={"admin-static-7d6f59aa15 rounded-md bg-base text-primary text-base font-semibold"}
+
           >
             {WEEKDAYS.map((d) => (
               <option key={d} value={d}>
@@ -946,9 +915,9 @@ function RouteEarningsContent() {
               setDayFilter("ALL");
               setSearchQuery("");
             }}
-            style={{ color: "var(--color-danger)", fontSize: "0.78rem" }}
+            className="admin-static-e1dc7ffa8a"
           >
-            <X size={14} style={{ marginRight: "0.25rem" }} />
+            <X size={14} className="admin-static-d1108d0c1b" />
             Reset Filters
           </Button>
         )}
@@ -956,26 +925,23 @@ function RouteEarningsContent() {
 
       {/* SECTION 2 & 3: MAIN SECTION - Interactive Map (Left) + Route Details Table (Right) */}
       <div
-        className="grid gap-6 items-stretch"
-        style={{
-          gridTemplateColumns: "minmax(0, 1.4fr) minmax(0, 1fr)",
-          marginBottom: "1.75rem",
-        }}
+        className={"admin-static-d27627ead0 grid gap-6 items-stretch"}
+
       >
         {/* LEFT: Large Interactive Route Map (Matching Image 2) */}
         <div
-          className="bg-surface border rounded-xl p-5 shadow-sm flex flex-col relative"
-          style={{ minHeight: "520px" }}
+          className={"admin-static-6efcea5257 bg-surface border rounded-xl p-5 shadow-sm flex flex-col relative"}
+
         >
           {/* Map Header */}
           <div
-            className="flex items-center justify-between mb-3"
-            style={{ paddingTop: "0.15rem" }}
+            className={"admin-static-32145e17af flex items-center justify-between mb-3"}
+
           >
             <div>
               <h3
-                className="m-0 font-extrabold text-primary"
-                style={{ fontSize: "1.1rem" }}
+                className={"admin-static-bdfe08e900 m-0 font-extrabold text-primary"}
+
               >
                 Route Map
               </h3>
@@ -990,8 +956,8 @@ function RouteEarningsContent() {
                 type="button"
                 onClick={() => handleZoom(0.2)}
                 title="Zoom In"
-                className="rounded-md bg-surface-elevated border text-primary flex items-center justify-center cursor-pointer"
-                style={{ width: "32px", height: "32px" }}
+                className={"admin-static-502afc7f28 rounded-md bg-surface-elevated border text-primary flex items-center justify-center cursor-pointer"}
+
               >
                 <ZoomIn size={16} />
               </button>
@@ -999,8 +965,8 @@ function RouteEarningsContent() {
                 type="button"
                 onClick={() => handleZoom(-0.2)}
                 title="Zoom Out"
-                className="rounded-md bg-surface-elevated border text-primary flex items-center justify-center cursor-pointer"
-                style={{ width: "32px", height: "32px" }}
+                className={"admin-static-502afc7f28 rounded-md bg-surface-elevated border text-primary flex items-center justify-center cursor-pointer"}
+
               >
                 <ZoomOut size={16} />
               </button>
@@ -1008,8 +974,8 @@ function RouteEarningsContent() {
                 type="button"
                 onClick={handleResetMap}
                 title="Reset View"
-                className="rounded-md bg-surface-elevated border text-primary flex items-center justify-center cursor-pointer"
-                style={{ width: "32px", height: "32px" }}
+                className={"admin-static-502afc7f28 rounded-md bg-surface-elevated border text-primary flex items-center justify-center cursor-pointer"}
+
               >
                 <RotateCcw size={15} />
               </button>
@@ -1022,22 +988,13 @@ function RouteEarningsContent() {
             onMouseMove={handleMouseMove}
             onMouseUp={handleMouseUp}
             onMouseLeave={handleMouseUp}
-            className="flex-1 w-full rounded-lg relative overflow-hidden"
-            style={{
-              background: "var(--bg-map-canvas, #0F172A)",
-              cursor: isDragging ? "grabbing" : "grab",
-              userSelect: "none",
-              boxShadow: "inset 0 2px 4px rgba(0,0,0,0.4)",
-            }}
+            className={"admin-static-e7205d5368 flex-1 w-full rounded-lg relative overflow-hidden"}
+            style={{cursor: isDragging ? "grabbing" : "grab"}}
           >
             <svg
               viewBox={`0 0 ${mapWidth} ${mapHeight}`}
-              className="w-full h-full"
-              style={{
-                transform: `translate(${panOffset.x}px, ${panOffset.y}px) scale(${zoomLevel})`,
-                transformOrigin: "center center",
-                transition: isDragging ? "none" : "transform 0.15s ease-out",
-              }}
+              className={"admin-static-73dabe8c8c w-full h-full"}
+              style={{transform: `translate(${panOffset.x}px, ${panOffset.y}px) scale(${zoomLevel})`, transition: isDragging ? "none" : "transform 0.15s ease-out"}}
             >
               <defs>
                 {/* Street grid pattern */}
@@ -1213,7 +1170,7 @@ function RouteEarningsContent() {
                       fill={isDelivery ? "#FF5F09" : "var(--text-brand)"}
                       stroke="#ffffff"
                       strokeWidth={isSelected ? "2.5" : "1.8"}
-                      style={{ transition: "all 0.15s ease" }}
+                      className="admin-static-f773cabbfd"
                     />
 
                     {/* Marker Label (Stop Number or Flag) */}
@@ -1245,11 +1202,11 @@ function RouteEarningsContent() {
 
             {mappableStops.length === 0 && !driverLiveCoords && (
               <div
-                className="absolute inset-0 flex flex-col items-center justify-center text-center p-6 pointer-events-none"
-                style={{ color: "var(--text-muted)" }}
+                className={"admin-static-500708668c absolute inset-0 flex flex-col items-center justify-center text-center p-6 pointer-events-none"}
+
               >
-                <Route size={28} style={{ opacity: 0.5, marginBottom: "0.5rem" }} />
-                <div className="font-bold text-base" style={{ color: "var(--text-primary)" }}>
+                <Route size={28} className="admin-static-232ebcaf28" />
+                <div className={"admin-static-1552366efe font-bold text-base"} >
                   No route GPS telemetry recorded
                 </div>
                 <div className="text-sm mt-1">
@@ -1263,45 +1220,32 @@ function RouteEarningsContent() {
             {/* Active Marker Floating Details Popup */}
             {activeFocusedStop && (
               <div
-                className="absolute rounded-lg shadow-elevated flex items-center justify-between flex-wrap gap-3"
-                style={{
-                  bottom: "16px",
-                  left: "16px",
-                  right: "16px",
-                  background: "rgba(15, 23, 42, 0.95)",
-                  backdropFilter: "blur(8px)",
-                  border: "1px solid rgba(255, 255, 255, 0.15)",
-                  padding: "0.85rem 1.15rem",
-                  color: "#ffffff",
-                  zIndex: 20,
-                }}
+                className={"admin-static-6461ee9225 absolute rounded-lg shadow-elevated flex items-center justify-between flex-wrap gap-3"}
+
               >
                 <div>
                   <div
-                    className="flex items-center gap-2"
-                    style={{ marginBottom: "0.2rem" }}
+                    className={"admin-static-0c393a5c85 flex items-center gap-2"}
+
                   >
                     <span
-                      className="rounded-full font-extrabold text-caption"
-                      style={{
-                        padding: "0.15rem 0.45rem",
-                        background:
+                      className={"admin-static-d6062e61bc rounded-full font-extrabold text-caption"}
+                      style={{background:
                           activeFocusedStop.type === "DELIVERY"
                             ? "var(--brand-orange)"
-                            : "var(--brand-primary)",
-                      }}
+                            : "var(--brand-primary)"}}
                     >
                       Stop {activeFocusedStop.stopNumber} ·{" "}
                       {activeFocusedStop.type}
                     </span>
                     <strong
-                      className="text-body-xl"
-                      style={{ color: "#F8FAFC" }}
+                      className={"admin-static-be8419e003 text-body-xl"}
+
                     >
                       {activeFocusedStop.corporateName}
                     </strong>
                   </div>
-                  <div className="text-compact" style={{ color: "#94A3B8" }}>
+                  <div className={"admin-static-ffc9b7f369 text-compact"} >
                     📍 {activeFocusedStop.pickupLocation} →{" "}
                     {activeFocusedStop.deliveryLocation}
                   </div>
@@ -1309,13 +1253,13 @@ function RouteEarningsContent() {
 
                 <div className="flex items-center gap-5 text-base">
                   <div>
-                    <span style={{ color: "#94A3B8" }}>Scheduled: </span>
-                    <strong style={{ color: "var(--color-success)" }}>
+                    <span className="admin-static-ffc9b7f369">Scheduled: </span>
+                    <strong className="admin-static-2ca33e2c82">
                       {activeFocusedStop.scheduledTime || "—"}
                     </strong>
                   </div>
                   <div>
-                    <span style={{ color: "#94A3B8" }}>Distance: </span>
+                    <span className="admin-static-ffc9b7f369">Distance: </span>
                     <strong>
                       {activeFocusedStop.distanceKm != null
                         ? `${activeFocusedStop.distanceKm} km`
@@ -1323,19 +1267,15 @@ function RouteEarningsContent() {
                     </strong>
                   </div>
                   <div>
-                    <span style={{ color: "#94A3B8" }}>Payout: </span>
-                    <strong style={{ color: "var(--brand-orange)" }}>
+                    <span className="admin-static-ffc9b7f369">Payout: </span>
+                    <strong className="admin-static-ea4964c61d">
                       {formatCurrency(activeFocusedStop.driverEarnings)}
                     </strong>
                   </div>
                   <button
                     onClick={() => setSelectedStopId(null)}
-                    className="border-0 cursor-pointer"
-                    style={{
-                      background: "none",
-                      color: "#94A3B8",
-                      padding: "2px",
-                    }}
+                    className={"admin-static-e758a5059f border-0 cursor-pointer"}
+
                   >
                     <X size={16} />
                   </button>
@@ -1347,18 +1287,18 @@ function RouteEarningsContent() {
 
         {/* RIGHT: Route Information Table & Detailed Stops (Matching Image 2) */}
         <div
-          className="bg-surface border rounded-xl p-5 shadow-sm flex flex-col"
-          style={{ maxHeight: "560px" }}
+          className={"admin-static-aa34fa3c95 bg-surface border rounded-xl p-5 shadow-sm flex flex-col"}
+
         >
           {/* Header */}
           <div
-            className="flex items-center justify-between mb-4 pb-3 border-b"
-            style={{ paddingTop: "0.15rem" }}
+            className={"admin-static-32145e17af flex items-center justify-between mb-4 pb-3 border-b"}
+
           >
             <div>
               <h3
-                className="m-0 font-extrabold text-primary"
-                style={{ fontSize: "1.1rem" }}
+                className={"admin-static-bdfe08e900 m-0 font-extrabold text-primary"}
+
               >
                 Route Details
               </h3>
@@ -1367,8 +1307,8 @@ function RouteEarningsContent() {
               </div>
             </div>
             <span
-              className="text-sm font-bold text-brand bg-brand-subtle rounded-full"
-              style={{ padding: "0.2rem 0.6rem" }}
+              className={"admin-static-f7a2e47b2c text-sm font-bold text-brand bg-brand-subtle rounded-full"}
+
             >
               {filteredStops.length} Total Stops
             </span>
@@ -1388,14 +1328,10 @@ function RouteEarningsContent() {
                       onClick={() => setSelectedStopId(stop.id)}
                       onMouseEnter={() => setHoveredStopId(stop.id)}
                       onMouseLeave={() => setHoveredStopId(null)}
-                      className="p-4 rounded-lg cursor-pointer"
-                      style={{
-                        background: isSelected
+                      className={"admin-static-f773cabbfd p-4 rounded-lg cursor-pointer"}
+                      style={{background: isSelected
                           ? "var(--brand-primary-subtle)"
-                          : "var(--bg-surface-elevated)",
-                        border: `1.5px solid ${isSelected ? "var(--border-focus)" : "var(--border)"}`,
-                        transition: "all 0.15s ease",
-                      }}
+                          : "var(--bg-surface-elevated)", border: `1.5px solid ${isSelected ? "var(--border-focus)" : "var(--border)"}`}}
                     >
                       {/* Stop Title & Time (Image 2 style: "1. Corporate A - Pickup · 10:30 AM") */}
                       <div className="flex items-center justify-between mb-tight">
@@ -1403,22 +1339,18 @@ function RouteEarningsContent() {
                           {stop.stopNumber}. {stop.corporateName}
                         </div>
                         <span
-                          className="font-bold rounded-full text-label"
-                          style={{
-                            padding: "0.15rem 0.5rem",
-                            background:
+                          className={"admin-static-3e1e63febb font-bold rounded-full text-label"}
+                          style={{background:
                               stop.orderStatus === "COMPLETED"
                                 ? "var(--color-success-bg)"
                                 : stop.orderStatus === "IN_PROGRESS"
                                   ? "rgba(var(--brand-primary-rgb), 0.15)"
-                                  : "var(--bg-surface)",
-                            color:
+                                  : "var(--bg-surface)", color:
                               stop.orderStatus === "COMPLETED"
                                 ? "var(--color-success)"
                                 : stop.orderStatus === "IN_PROGRESS"
                                   ? "var(--text-brand)"
-                                  : "var(--text-secondary)",
-                          }}
+                                  : "var(--text-secondary)"}}
                         >
                           {stop.orderStatus}
                         </span>
@@ -1431,8 +1363,8 @@ function RouteEarningsContent() {
 
                       {/* Locations */}
                       <div
-                        className="text-sm text-muted"
-                        style={{ lineHeight: "1.4", marginBottom: "0.65rem" }}
+                        className={"admin-static-fe6f92af74 text-sm text-muted"}
+
                       >
                         <div>
                           <strong className="text-secondary">From:</strong>{" "}
@@ -1446,8 +1378,8 @@ function RouteEarningsContent() {
 
                       {/* Detailed Metric Badges */}
                       <div
-                        className="grid gap-2 pt-2 border-t border-subtle text-sm"
-                        style={{ gridTemplateColumns: "repeat(3, 1fr)" }}
+                        className={"admin-static-30fbd79dc0 grid gap-2 pt-2 border-t border-subtle text-sm"}
+
                       >
                         <div>
                           <div className="text-muted">Distance</div>
@@ -1490,8 +1422,8 @@ function RouteEarningsContent() {
       {/* SECTION 5: Route Performance History & Analytics (Bottom Section) */}
       <div className="bg-surface border rounded-xl p-6 shadow-sm">
         <div
-          className="flex items-center justify-between flex-wrap gap-4 mb-5 pb-3 border-b"
-          style={{ paddingTop: "0.15rem" }}
+          className={"admin-static-32145e17af flex items-center justify-between flex-wrap gap-4 mb-5 pb-3 border-b"}
+
         >
           <div>
             <h3 className="m-0 font-extrabold text-primary text-title-lg">
@@ -1503,23 +1435,18 @@ function RouteEarningsContent() {
           </div>
 
           <div
-            className="inline-flex bg-surface-elevated rounded-md border"
-            style={{ padding: "3px" }}
+            className={"admin-static-07f28f1373 inline-flex bg-surface-elevated rounded-md border"}
+
           >
             {(["DAILY", "MONTHLY", "YEARLY"] as const).map((tab) => (
               <button
                 key={tab}
                 type="button"
                 onClick={() => setHistoryTab(tab)}
-                className="border-0 rounded-sm text-sm font-bold cursor-pointer"
-                style={{
-                  background:
-                    historyTab === tab ? "var(--brand-primary)" : "transparent",
-                  color:
-                    historyTab === tab ? "var(--text-inverse, #ffffff)" : "var(--text-secondary)",
-                  padding: "0.35rem 0.85rem",
-                  transition: "all 0.15s ease",
-                }}
+                className={"admin-static-0bd4aa1c22 border-0 rounded-sm text-sm font-bold cursor-pointer"}
+                style={{background:
+                    historyTab === tab ? "var(--brand-primary)" : "transparent", color:
+                    historyTab === tab ? "var(--text-inverse, #ffffff)" : "var(--text-secondary)"}}
               >
                 {tab.charAt(0) + tab.slice(1).toLowerCase()}
               </button>
@@ -1534,38 +1461,38 @@ function RouteEarningsContent() {
           {/* Performance Table */}
           <div className="overflow-x-auto">
             <table
-              className="w-full text-base"
-              style={{ borderCollapse: "collapse" }}
+              className={"admin-static-97a92178cd w-full text-base"}
+
             >
               <thead>
                 <tr className="border-b text-left text-muted">
                   <th
-                    className="font-bold"
-                    style={{ padding: "0.6rem 0.75rem" }}
+                    className={"admin-static-52604ebff9 font-bold"}
+
                   >
                     Period / Date
                   </th>
                   <th
-                    className="font-bold text-center"
-                    style={{ padding: "0.6rem 0.75rem" }}
+                    className={"admin-static-52604ebff9 font-bold text-center"}
+
                   >
                     Distance
                   </th>
                   <th
-                    className="font-bold text-center"
-                    style={{ padding: "0.6rem 0.75rem" }}
+                    className={"admin-static-52604ebff9 font-bold text-center"}
+
                   >
                     Orders
                   </th>
                   <th
-                    className="font-bold text-center"
-                    style={{ padding: "0.6rem 0.75rem" }}
+                    className={"admin-static-52604ebff9 font-bold text-center"}
+
                   >
                     Completed
                   </th>
                   <th
-                    className="font-bold text-right"
-                    style={{ padding: "0.6rem 0.75rem" }}
+                    className={"admin-static-52604ebff9 font-bold text-right"}
+
                   >
                     Total Earnings
                   </th>
@@ -1577,8 +1504,8 @@ function RouteEarningsContent() {
                     <tr>
                       <td
                         colSpan={5}
-                        className="text-center text-muted"
-                        style={{ padding: "2rem 0.75rem" }}
+                        className={"admin-static-1cc7f82505 text-center text-muted"}
+
                       >
                         {rawStops.length === 0
                           ? "No trip records available for this driver."
@@ -1596,8 +1523,8 @@ function RouteEarningsContent() {
                         }}
                       >
                         <td
-                          className="font-semibold text-primary"
-                          style={{ padding: "0.65rem 0.75rem" }}
+                          className={"admin-static-c32d8fad99 font-semibold text-primary"}
+
                         >
                           {stop.date}{" "}
                           {stop.day && (
@@ -1607,41 +1534,37 @@ function RouteEarningsContent() {
                           )}
                         </td>
                         <td
-                          className="text-center text-secondary"
-                          style={{ padding: "0.65rem 0.75rem" }}
+                          className={"admin-static-c32d8fad99 text-center text-secondary"}
+
                         >
                           {stop.distanceKm != null ? `${stop.distanceKm} km` : "—"}
                         </td>
                         <td
-                          className="text-center"
-                          style={{ padding: "0.65rem 0.75rem" }}
+                          className={"admin-static-c32d8fad99 text-center"}
+
                         >
                           1
                         </td>
                         <td
-                          className="text-center"
-                          style={{ padding: "0.65rem 0.75rem" }}
+                          className={"admin-static-c32d8fad99 text-center"}
+
                         >
                           <span
-                            className="rounded-full font-bold text-sm"
-                            style={{
-                              padding: "0.15rem 0.45rem",
-                              background:
+                            className={"admin-static-d6062e61bc rounded-full font-bold text-sm"}
+                            style={{background:
                                 stop.orderStatus === "COMPLETED"
                                   ? "var(--color-success-bg)"
-                                  : "transparent",
-                              color:
+                                  : "transparent", color:
                                 stop.orderStatus === "COMPLETED"
                                   ? "var(--color-success)"
-                                  : "var(--text-muted)",
-                            }}
+                                  : "var(--text-muted)"}}
                           >
                             {stop.orderStatus === "COMPLETED" ? "1" : "0"}
                           </span>
                         </td>
                         <td
-                          className="text-right font-bold text-success"
-                          style={{ padding: "0.65rem 0.75rem" }}
+                          className={"admin-static-c32d8fad99 text-right font-bold text-success"}
+
                         >
                           {formatCurrency(stop.driverEarnings)}
                         </td>
@@ -1659,32 +1582,32 @@ function RouteEarningsContent() {
                       }}
                     >
                       <td
-                        className="font-semibold text-primary"
-                        style={{ padding: "0.65rem 0.75rem" }}
+                        className={"admin-static-c32d8fad99 font-semibold text-primary"}
+
                       >
                         {m.month}
                       </td>
                       <td
-                        className="text-center text-secondary"
-                        style={{ padding: "0.65rem 0.75rem" }}
+                        className={"admin-static-c32d8fad99 text-center text-secondary"}
+
                       >
                         {m.distance} km
                       </td>
                       <td
-                        className="text-center"
-                        style={{ padding: "0.65rem 0.75rem" }}
+                        className={"admin-static-c32d8fad99 text-center"}
+
                       >
                         {m.orders}
                       </td>
                       <td
-                        className="text-center"
-                        style={{ padding: "0.65rem 0.75rem" }}
+                        className={"admin-static-c32d8fad99 text-center"}
+
                       >
                         {m.completed}
                       </td>
                       <td
-                        className="text-right font-bold text-success"
-                        style={{ padding: "0.65rem 0.75rem" }}
+                        className={"admin-static-c32d8fad99 text-right font-bold text-success"}
+
                       >
                         {formatCurrency(m.earnings)}
                       </td>
@@ -1701,32 +1624,32 @@ function RouteEarningsContent() {
                       }}
                     >
                       <td
-                        className="font-semibold text-primary"
-                        style={{ padding: "0.65rem 0.75rem" }}
+                        className={"admin-static-c32d8fad99 font-semibold text-primary"}
+
                       >
                         {y.year}
                       </td>
                       <td
-                        className="text-center text-secondary"
-                        style={{ padding: "0.65rem 0.75rem" }}
+                        className={"admin-static-c32d8fad99 text-center text-secondary"}
+
                       >
                         {y.distance} km
                       </td>
                       <td
-                        className="text-center"
-                        style={{ padding: "0.65rem 0.75rem" }}
+                        className={"admin-static-c32d8fad99 text-center"}
+
                       >
                         {y.orders}
                       </td>
                       <td
-                        className="text-center"
-                        style={{ padding: "0.65rem 0.75rem" }}
+                        className={"admin-static-c32d8fad99 text-center"}
+
                       >
                         {y.completed}
                       </td>
                       <td
-                        className="text-right font-bold text-success"
-                        style={{ padding: "0.65rem 0.75rem" }}
+                        className={"admin-static-c32d8fad99 text-right font-bold text-success"}
+
                       >
                         {formatCurrency(y.earnings)}
                       </td>
@@ -1738,8 +1661,8 @@ function RouteEarningsContent() {
 
           {/* Interactive Graph (Monthly Earnings & Distance Travelled) */}
           <div
-            className="bg-surface-elevated border rounded-lg p-5 flex flex-col relative"
-            style={{ minHeight: "260px" }}
+            className={"admin-static-55ec3c893f bg-surface-elevated border rounded-lg p-5 flex flex-col relative"}
+
           >
             <div className="flex items-center justify-between mb-3">
               <span className="font-bold text-md text-primary">
@@ -1750,16 +1673,12 @@ function RouteEarningsContent() {
                   <button
                     key={yr}
                     onClick={() => setYearFilter(yr)}
-                    className="border rounded-sm font-bold cursor-pointer text-label"
-                    style={{
-                      background:
+                    className={"admin-static-49946d6de4 border rounded-sm font-bold cursor-pointer text-label"}
+                    style={{background:
                         yearFilter === yr
                           ? "var(--brand-primary)"
-                          : "transparent",
-                      color:
-                        yearFilter === yr ? "var(--text-inverse, #ffffff)" : "var(--text-secondary)",
-                      padding: "0.2rem 0.5rem",
-                    }}
+                          : "transparent", color:
+                        yearFilter === yr ? "var(--text-inverse, #ffffff)" : "var(--text-secondary)"}}
                   >
                     {yr}
                   </button>
@@ -1783,13 +1702,13 @@ function RouteEarningsContent() {
 
               return (
                 <div
-                  className="flex-1 relative w-full"
-                  style={{ minHeight: "180px" }}
+                  className={"admin-static-465ac22732 flex-1 relative w-full"}
+
                 >
                   <svg
                     viewBox="0 0 460 180"
-                    className="w-full h-full"
-                    style={{ overflow: "visible" }}
+                    className={"admin-static-cd4bdba145 w-full h-full"}
+
                   >
                     <defs>
                       <linearGradient id="earnBarGrad" x1="0" y1="0" x2="0" y2="1">
@@ -1898,12 +1817,8 @@ function RouteEarningsContent() {
 
                   {!hasAnyYearData && (
                     <div
-                      className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none text-center p-4 rounded-lg"
-                      style={{
-                        background:
-                          "rgba(var(--bg-surface-rgb, 255, 255, 255), 0.7)",
-                        backdropFilter: "blur(1.5px)",
-                      }}
+                      className={"admin-static-829a4cdace absolute inset-0 flex flex-col items-center justify-center pointer-events-none text-center p-4 rounded-lg"}
+
                     >
                       <span className="text-sm font-bold text-primary mb-1">
                         No Operational Activity in {yearFilter}
@@ -1918,15 +1833,8 @@ function RouteEarningsContent() {
                   {/* Tooltip */}
                   {hoveredGraphPoint !== null && (
                     <div
-                      className="absolute rounded-md pointer-events-none text-label"
-                      style={{
-                        top: "10px",
-                        right: "10px",
-                        background: "var(--text-primary)",
-                        color: "#ffffff",
-                        padding: "0.45rem 0.75rem",
-                        lineHeight: "1.4",
-                      }}
+                      className={"admin-static-73cf4b5a75 absolute rounded-md pointer-events-none text-label"}
+
                     >
                       <div className="font-extrabold">
                         {monthlyPerformance[hoveredGraphPoint].month}
@@ -1955,18 +1863,14 @@ function RouteEarningsContent() {
             <div className="flex items-center justify-center gap-6 mt-2 text-secondary text-label">
               <div className="flex items-center gap-tight">
                 <span
-                  className="bg-brand"
-                  style={{ width: "10px", height: "10px", borderRadius: "2px" }}
+                  className={"admin-static-713c03872d bg-brand"}
+
                 />
                 <span>Monthly Driver Earnings (₹)</span>
               </div>
               <div className="flex items-center gap-tight">
                 <span
-                  style={{
-                    width: "10px",
-                    height: "2px",
-                    background: "#FF5F09",
-                  }}
+                  className="admin-static-8b4e24ae94"
                 />
                 <span>Distance Travelled (km)</span>
               </div>

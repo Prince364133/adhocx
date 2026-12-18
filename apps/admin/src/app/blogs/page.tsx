@@ -397,7 +397,7 @@ export default function BlogsPage() {
         subtitle="Create, manage, and optimize high-ranking articles for the AdhocX Marketing Hub & Search Engine visibility"
         liveStatus="Content Engine Active"
         actions={
-          <div className="flex items-center" style={{ gap: "0.65rem" }}>
+          <div className={"admin-static-9a63ec18c7 flex items-center"} >
             <Button
               variant="secondary"
               size="md"
@@ -459,11 +459,7 @@ export default function BlogsPage() {
 
       {/* SEO Health & Organic LeadCapture Attribution */}
       <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))",
-          gap: "1rem",
-        }}
+        className="admin-static-2df4e006bf"
       >
         <Card padding="md">
           <div className="flex items-center justify-between mb-3">
@@ -478,11 +474,7 @@ export default function BlogsPage() {
             />
           </div>
           <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(4, minmax(0, 1fr))",
-              gap: "0.75rem",
-            }}
+            className="admin-static-0565d36102"
           >
             <div className="rounded-md border border-subtle bg-card-elevated p-2.5">
               <div className="text-2xs text-muted uppercase font-semibold">SEO Complete</div>
@@ -532,9 +524,9 @@ export default function BlogsPage() {
                 <thead>
                   <tr>
                     <th>Category</th>
-                    <th style={{ textAlign: "right" }}>Posts</th>
-                    <th style={{ textAlign: "right" }}>Views</th>
-                    <th style={{ textAlign: "right" }}>Avg / Post</th>
+                    <th className="admin-static-5f326564a5">Posts</th>
+                    <th className="admin-static-5f326564a5">Views</th>
+                    <th className="admin-static-5f326564a5">Avg / Post</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -543,13 +535,13 @@ export default function BlogsPage() {
                       <td className="text-xs font-semibold text-primary">
                         {cat.category}
                       </td>
-                      <td className="text-xs text-secondary tabular-nums" style={{ textAlign: "right" }}>
+                      <td className={"admin-static-5f326564a5 text-xs text-secondary tabular-nums"} >
                         {cat.publishedCount}/{cat.count}
                       </td>
-                      <td className="text-xs font-bold text-primary tabular-nums" style={{ textAlign: "right" }}>
+                      <td className={"admin-static-5f326564a5 text-xs font-bold text-primary tabular-nums"} >
                         {cat.views.toLocaleString("en-IN")}
                       </td>
-                      <td className="text-xs text-muted tabular-nums" style={{ textAlign: "right" }}>
+                      <td className={"admin-static-5f326564a5 text-xs text-muted tabular-nums"} >
                         {cat.avgViews.toLocaleString("en-IN")}
                       </td>
                     </tr>
@@ -589,8 +581,8 @@ export default function BlogsPage() {
           <select
             value={categoryFilter}
             onChange={(e) => setCategoryFilter(e.target.value)}
-            className="rounded-md bg-card border border-subtle text-primary text-control-lg"
-            style={{ padding: "0.35rem 0.65rem" }}
+            className={"admin-static-7e034d0a22 rounded-md bg-card border border-subtle text-primary text-control-lg"}
+
           >
             <option value="ALL">All Categories</option>
             {CATEGORIES.map((c) => (
@@ -616,14 +608,14 @@ export default function BlogsPage() {
                   <img
                     src={blog.coverImage}
                     alt={blog.title}
-                    className="rounded-md object-cover flex-shrink-0"
-                    style={{ width: "44px", height: "44px" }}
+                    className={"admin-static-6c6799667a rounded-md object-cover flex-shrink-0"}
+
                   />
                 )}
                 <div>
                   <div
-                    className="font-semibold text-primary text-body-sm"
-                    style={{ lineHeight: 1.3 }}
+                    className={"admin-static-be13156b7a font-semibold text-primary text-body-sm"}
+
                   >
                     {blog.title}
                   </div>
@@ -638,12 +630,8 @@ export default function BlogsPage() {
             header: "CATEGORY",
             accessor: (blog) => (
               <span
-                className="text-brand rounded-sm text-sm font-semibold whitespace-nowrap"
-                style={{
-                  background: "rgba(var(--brand-accent-rgb), 0.12)",
-                  border: "1px solid rgba(var(--brand-accent-rgb), 0.25)",
-                  padding: "0.25rem 0.625rem",
-                }}
+                className={"admin-static-2991e6ebb8 text-brand rounded-sm text-sm font-semibold whitespace-nowrap"}
+
               >
                 {blog.category}
               </span>
@@ -659,20 +647,14 @@ export default function BlogsPage() {
                   handleToggleStatus(blog);
                 }}
                 title="Click to toggle publish status"
-                className="rounded-sm text-sm font-semibold inline-flex items-center cursor-pointer"
-                style={{
-                  background:
+                className={"admin-static-26cec1461a rounded-sm text-sm font-semibold inline-flex items-center cursor-pointer"}
+                style={{background:
                     blog.status === "PUBLISHED"
                       ? "rgba(16, 185, 129, 0.15)"
-                      : "rgba(245, 158, 11, 0.15)",
-                  color:
+                      : "rgba(245, 158, 11, 0.15)", color:
                     blog.status === "PUBLISHED"
                       ? "var(--color-success)"
-                      : "var(--color-warning)",
-                  border: `1px solid ${blog.status === "PUBLISHED" ? "var(--color-success)" : "var(--color-warning)"}`,
-                  padding: "0.25rem 0.625rem",
-                  gap: "0.3rem",
-                }}
+                      : "var(--color-warning)", border: `1px solid ${blog.status === "PUBLISHED" ? "var(--color-success)" : "var(--color-warning)"}`}}
               >
                 {blog.status === "PUBLISHED" ? (
                   <CheckCircle2 size={12} />
@@ -687,8 +669,8 @@ export default function BlogsPage() {
             header: "READS",
             accessor: (blog) => (
               <span
-                className="text-base text-secondary font-medium inline-flex items-center"
-                style={{ gap: "0.3rem" }}
+                className={"admin-static-48b783bb7b text-base text-secondary font-medium inline-flex items-center"}
+
               >
                 <Eye size={12} /> {blog.views}
               </span>
@@ -723,15 +705,15 @@ export default function BlogsPage() {
             header: "ACTIONS",
             align: "right",
             accessor: (blog) => (
-              <div className="flex justify-end" style={{ gap: "0.375rem" }}>
+              <div className={"admin-static-0116488321 flex justify-end"} >
                 {MARKETING_URL && (
                   <a
                     href={`${MARKETING_URL}/blogs/${blog.slug}`}
                     target="_blank"
                     rel="noreferrer"
                     title="Preview live on marketing site"
-                    className="bg-card-elevated text-brand border border-subtle rounded-sm text-sm no-underline inline-flex items-center font-semibold"
-                    style={{ padding: "0.375rem 0.625rem", gap: "0.3rem" }}
+                    className={"admin-static-23ee79dbe4 bg-card-elevated text-brand border border-subtle rounded-sm text-sm no-underline inline-flex items-center font-semibold"}
+
                   >
                     <ExternalLink size={12} /> Preview
                   </a>
@@ -788,7 +770,7 @@ export default function BlogsPage() {
             <span className="text-sm text-muted">
               {isDirty ? "Unsaved edits in draft buffer" : "All changes synced"}
             </span>
-            <div className="flex" style={{ gap: "0.65rem" }}>
+            <div className={"admin-static-9a63ec18c7 flex"} >
               <Button
                 type="button"
                 variant="secondary"
@@ -813,10 +795,8 @@ export default function BlogsPage() {
       >
         <Form id="blog-editor-form" onSubmit={handleSubmit}>
           <div
-            className="grid gap-5"
-            style={{
-              gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
-            }}
+            className={"admin-static-f2fccaa57b grid gap-5"}
+
           >
             {/* Left Column: Content, Title, Excerpt */}
             <div className="flex flex-col gap-wide">
@@ -846,8 +826,8 @@ export default function BlogsPage() {
                     type="text"
                     value={formData.slug}
                     onChange={(e) => updateFormData({ slug: e.target.value })}
-                    className="w-full bg-transparent border-0 text-brand text-base text-mono"
-                    style={{ padding: "0.55rem 0.4rem", outline: "none" }}
+                    className={"admin-static-29ef0c20e0 w-full bg-transparent border-0 text-brand text-base text-mono"}
+
                   />
                 </div>
               </div>
@@ -861,11 +841,11 @@ export default function BlogsPage() {
                 <textarea
                   required
                   rows={2}
-                  className="form-textarea"
+                  className={"admin-static-44a8109c57 form-textarea"}
                   placeholder="A crisp 2-sentence summary outlining what the reader will learn..."
                   value={formData.excerpt}
                   onChange={(e) => updateFormData({ excerpt: e.target.value })}
-                  style={{ resize: "vertical" }}
+
                 />
               </div>
 
@@ -876,8 +856,8 @@ export default function BlogsPage() {
                     Article Body (Markdown Supported) *
                   </label>
                   <div
-                    className="inline-flex bg-surface-elevated border rounded-md"
-                    style={{ padding: "2px", gap: "2px" }}
+                    className={"admin-static-6eab8f94da inline-flex bg-surface-elevated border rounded-md"}
+
                   >
                     <button
                       type="button"
@@ -899,13 +879,8 @@ export default function BlogsPage() {
                 {/* Formatting Quick Toolbar */}
                 {editorTab === "write" && (
                   <div
-                    className="bg-surface-elevated border flex flex-wrap gap-tight"
-                    style={{
-                      borderBottom: "none",
-                      borderTopLeftRadius: "var(--radius-md)",
-                      borderTopRightRadius: "var(--radius-md)",
-                      padding: "0.4rem 0.65rem",
-                    }}
+                    className={"admin-static-cf424e448f bg-surface-elevated border flex flex-wrap gap-tight"}
+
                   >
                     {[
                       {
@@ -946,8 +921,8 @@ export default function BlogsPage() {
                         key={btn.label}
                         type="button"
                         onClick={btn.action}
-                        className="bg-surface text-secondary border rounded-sm text-xs font-semibold cursor-pointer"
-                        style={{ padding: "0.2rem 0.5rem" }}
+                        className={"admin-static-49946d6de4 bg-surface text-secondary border rounded-sm text-xs font-semibold cursor-pointer"}
+
                       >
                         {btn.label}
                       </button>
@@ -965,21 +940,13 @@ export default function BlogsPage() {
                       updateFormData({ content: e.target.value })
                     }
                     placeholder="Write your article in structured markdown format..."
-                    className="w-full bg-base border text-primary text-md"
-                    style={{
-                      borderBottomLeftRadius: "var(--radius-md)",
-                      borderBottomRightRadius: "var(--radius-md)",
-                      padding: "0.85rem",
-                      fontFamily: "ui-monospace, monospace",
-                      lineHeight: 1.6,
-                      outline: "none",
-                      resize: "vertical",
-                    }}
+                    className={"admin-static-e5a0c0c576 w-full bg-base border text-primary text-md"}
+
                   />
                 ) : (
                   <div
-                    className="bg-base border rounded-md p-4 text-primary text-md whitespace-pre-wrap"
-                    style={{ minHeight: "260px", lineHeight: 1.7 }}
+                    className={"admin-static-1ce76cc1d6 bg-base border rounded-md p-4 text-primary text-md whitespace-pre-wrap"}
+
                   >
                     {formData.content || "(No content written yet)"}
                   </div>
@@ -1011,44 +978,34 @@ export default function BlogsPage() {
                   Publishing Status
                 </label>
                 <div
-                  className="grid gap-2"
-                  style={{ gridTemplateColumns: "1fr 1fr" }}
+                  className={"admin-static-9430410d62 grid gap-2"}
+
                 >
                   <button
                     type="button"
                     onClick={() => updateFormData({ status: "PUBLISHED" })}
-                    className="rounded-md font-semibold text-base cursor-pointer flex items-center justify-center gap-compact"
-                    style={{
-                      background:
+                    className={"admin-static-a8621e0277 rounded-md font-semibold text-base cursor-pointer flex items-center justify-center gap-compact"}
+                    style={{background:
                         formData.status === "PUBLISHED"
                           ? "rgba(16, 185, 129, 0.14)"
-                          : "var(--bg-surface-elevated)",
-                      border: `1px solid ${formData.status === "PUBLISHED" ? "var(--color-success)" : "var(--border)"}`,
-                      color:
+                          : "var(--bg-surface-elevated)", border: `1px solid ${formData.status === "PUBLISHED" ? "var(--color-success)" : "var(--border)"}`, color:
                         formData.status === "PUBLISHED"
                           ? "var(--color-success)"
-                          : "var(--text-secondary)",
-                      padding: "0.55rem 0.75rem",
-                    }}
+                          : "var(--text-secondary)"}}
                   >
                     <CheckCircle2 size={14} /> Published
                   </button>
                   <button
                     type="button"
                     onClick={() => updateFormData({ status: "DRAFT" })}
-                    className="rounded-md font-semibold text-base cursor-pointer flex items-center justify-center gap-compact"
-                    style={{
-                      background:
+                    className={"admin-static-a8621e0277 rounded-md font-semibold text-base cursor-pointer flex items-center justify-center gap-compact"}
+                    style={{background:
                         formData.status === "DRAFT"
                           ? "rgba(245, 158, 11, 0.14)"
-                          : "var(--bg-surface-elevated)",
-                      border: `1px solid ${formData.status === "DRAFT" ? "var(--color-warning)" : "var(--border)"}`,
-                      color:
+                          : "var(--bg-surface-elevated)", border: `1px solid ${formData.status === "DRAFT" ? "var(--color-warning)" : "var(--border)"}`, color:
                         formData.status === "DRAFT"
                           ? "var(--color-warning)"
-                          : "var(--text-secondary)",
-                      padding: "0.55rem 0.75rem",
-                    }}
+                          : "var(--text-secondary)"}}
                   >
                     <Clock size={14} /> Draft Only
                   </button>
@@ -1057,8 +1014,8 @@ export default function BlogsPage() {
 
               {/* Author & Read Time */}
               <div
-                className="grid"
-                style={{ gridTemplateColumns: "1fr 1fr", gap: "0.65rem" }}
+                className={"admin-static-56a79b5485 grid"}
+
               >
                 <div>
                   <label className="form-label block text-sm mb-1">
@@ -1120,7 +1077,7 @@ export default function BlogsPage() {
                     disabled={coverUploading}
                     onClick={() => coverFileRef.current?.click()}
                   >
-                    <Upload size={14} style={{ marginRight: 6 }} />
+                    <Upload size={14} className="admin-static-7813b6c92c" />
                     {coverUploading ? "Uploading..." : "Upload Cover"}
                   </Button>
                 </div>
@@ -1171,20 +1128,16 @@ export default function BlogsPage() {
                   {(formData.tags || []).map((tag) => (
                     <span
                       key={tag}
-                      className="bg-surface-elevated border text-secondary text-sm inline-flex items-center"
-                      style={{
-                        padding: "0.15rem 0.5rem",
-                        borderRadius: "9999px",
-                        gap: "0.3rem",
-                      }}
+                      className={"admin-static-3429aab990 bg-surface-elevated border text-secondary text-sm inline-flex items-center"}
+
                     >
                       {tag}
                       <button
                         type="button"
                         onClick={() => handleRemoveTag(tag)}
                         aria-label={`Remove tag ${tag}`}
-                        className="border-0 text-muted cursor-pointer text-base p-0"
-                        style={{ background: "none", lineHeight: 1 }}
+                        className={"admin-static-be284418a0 border-0 text-muted cursor-pointer text-base p-0"}
+
                       >
                         ×
                       </button>
@@ -1195,12 +1148,12 @@ export default function BlogsPage() {
 
               {/* Google SERP Search Snippet Simulator */}
               <div
-                className="bg-surface-elevated border rounded-md mt-1"
-                style={{ padding: "0.85rem" }}
+                className={"admin-static-f53fb415ba bg-surface-elevated border rounded-md mt-1"}
+
               >
                 <div
-                  className="text-muted text-xs font-bold uppercase flex items-center mb-snug gap-tight"
-                  style={{ letterSpacing: "0.05em" }}
+                  className={"admin-static-2379e06f70 text-muted text-xs font-bold uppercase flex items-center mb-snug gap-tight"}
+
                 >
                   <Search size={12} /> Google Search SERP Simulator
                 </div>
@@ -1212,13 +1165,8 @@ export default function BlogsPage() {
                 </div>
                 {formData.excerpt && (
                   <div
-                    className="text-sm text-secondary mt-1 overflow-hidden"
-                    style={{
-                      lineHeight: 1.4,
-                      display: "-webkit-box",
-                      WebkitLineClamp: 2,
-                      WebkitBoxOrient: "vertical",
-                    }}
+                    className={"admin-static-d2a22f267d text-sm text-secondary mt-1 overflow-hidden"}
+
                   >
                     {formData.excerpt}
                   </div>

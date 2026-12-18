@@ -106,63 +106,39 @@ function AdminLoginForm() {
 
   return (
     <main
-      className="flex items-center justify-center p-6 relative overflow-hidden"
-      style={{
-        minHeight: "100vh",
-        background:
-          "radial-gradient(ellipse 80% 80% at 50% -20%, rgba(var(--brand-accent-rgb), 0.22), rgba(255, 255, 255, 0)), var(--bg-base, #F8FAFC)",
-      }}
+      className={"admin-static-b7cdee7886 flex items-center justify-center p-6 relative overflow-hidden"}
+
     >
       {/* Decorative background glow accents */}
       <div
         aria-hidden="true"
-        className="absolute rounded-full pointer-events-none"
-        style={{
-          top: "-150px",
-          right: "-100px",
-          width: "450px",
-          height: "450px",
-          background:
-            "radial-gradient(circle, rgba(var(--brand-accent-rgb), 0.15) 0%, rgba(0,0,0,0) 70%)",
-          filter: "blur(40px)",
-        }}
+        className={"admin-static-22eb86e6ec absolute rounded-full pointer-events-none"}
+
       />
       <div
         aria-hidden="true"
-        className="absolute rounded-full pointer-events-none"
-        style={{
-          bottom: "-120px",
-          left: "-80px",
-          width: "380px",
-          height: "380px",
-          background:
-            "radial-gradient(circle, rgba(255, 98, 0, 0.12) 0%, rgba(0,0,0,0) 70%)",
-          filter: "blur(40px)",
-        }}
+        className={"admin-static-1aa41d4ede absolute rounded-full pointer-events-none"}
+
       />
 
       <div
-        className="animate-fade-in w-full bg-surface rounded-xl border shadow-elevated relative"
-        style={{ maxWidth: "420px", padding: "1.85rem 1.75rem", zIndex: 10 }}
+        className={"admin-static-fec6190d33 animate-fade-in w-full bg-surface rounded-xl border shadow-elevated relative"}
+
       >
         {/* Header & Logo */}
-        <div className="text-center" style={{ marginBottom: "1.45rem" }}>
+        <div className={"admin-static-1feeb98615 text-center"} >
           <div className="inline-flex justify-center mb-4">
             <AdhocxBrandLogo size={40} subtitle="Control Portal" />
           </div>
           <h1
-            className="font-bold text-primary"
-            style={{
-              fontSize: "1.32rem",
-              margin: "0 0 0.35rem 0",
-              letterSpacing: "-0.02em",
-            }}
+            className={"admin-static-ed01420d39 font-bold text-primary"}
+
           >
             Administrative Sign In
           </h1>
           <p
-            className="text-base text-secondary m-0"
-            style={{ lineHeight: 1.4 }}
+            className={"admin-static-e838da691d text-base text-secondary m-0"}
+
           >
             Enter your authorized administrative ID and password to access
             operations.
@@ -174,22 +150,12 @@ function AdminLoginForm() {
           <div
             id="login-error-alert"
             role="alert"
-            className="flex items-start mb-6 text-body-lg"
-            style={{
-              gap: "0.65rem",
-              padding: "0.85rem 1rem",
-              borderRadius: "var(--radius-md, 8px)",
-              background: "var(--color-danger-bg, rgba(220, 38, 38, 0.1))",
-              border:
-                "1px solid var(--color-danger-border, rgba(220, 38, 38, 0.25))",
-              color: "var(--color-danger, #DC2626)",
-              lineHeight: 1.45,
-              animation: "fadeIn 0.2s ease",
-            }}
+            className={"admin-static-7f4954fa3b flex items-start mb-6 text-body-lg"}
+
           >
             <AlertCircle
               size={17}
-              style={{ flexShrink: 0, marginTop: "2px" }}
+              className="admin-static-186ea76ca5"
             />
             <span className="font-medium">{errorMessage}</span>
           </div>
@@ -198,24 +164,21 @@ function AdminLoginForm() {
         {/* Credentials Form */}
         <Form
           onSubmit={handleSubmit}
-          style={{ display: "flex", flexDirection: "column", gap: "1.15rem" }}
+          className="admin-static-e7baa2eff0"
         >
           {/* Admin ID / Email */}
           <div>
             <label
               htmlFor="admin-identifier"
-              className="block font-bold text-body-sm mb-snug"
-              style={{
-                color: "var(--text-primary, #0F172A)",
-                letterSpacing: "0.01em",
-              }}
+              className={"admin-static-a3f19c52e7 block font-bold text-body-sm mb-snug"}
+
             >
               Admin ID or Email
             </label>
             <div className="relative">
               <div
-                className="absolute center-y flex items-center pointer-events-none top-1/2"
-                style={{ left: "0.9rem", color: "var(--text-muted, #94A3B8)" }}
+                className={"admin-static-6f5800c95b absolute center-y flex items-center pointer-events-none top-1/2"}
+
               >
                 <Mail size={17} />
               </div>
@@ -228,17 +191,9 @@ function AdminLoginForm() {
                 placeholder="admin@adhocx.com or Admin ID"
                 required
                 disabled={isLoading}
-                className="w-full box-border text-body-xl"
+                className={"admin-static-8888c47b26 w-full box-border text-body-xl"}
                 wrapperClassName="m-0"
-                style={{
-                  padding: "0.75rem 0.9rem 0.75rem 2.5rem",
-                  borderRadius: "var(--radius-lg, 10px)",
-                  border: "1px solid var(--border, #E2E8F0)",
-                  background: "var(--bg-canvas, #F8FAFC)",
-                  color: "var(--text-primary, #0F172A)",
-                  outline: "none",
-                  transition: "border-color 0.15s ease, box-shadow 0.15s ease",
-                }}
+
                 onFocus={(e) => {
                   e.currentTarget.style.borderColor = "var(--border-focus)";
                   e.currentTarget.style.boxShadow =
@@ -257,19 +212,16 @@ function AdminLoginForm() {
             <div className="flex justify-between items-center mb-snug">
               <label
                 htmlFor="admin-password"
-                className="font-bold text-body-sm"
-                style={{
-                  color: "var(--text-primary, #0F172A)",
-                  letterSpacing: "0.01em",
-                }}
+                className={"admin-static-a3f19c52e7 font-bold text-body-sm"}
+
               >
                 Admin Password
               </label>
             </div>
             <div className="relative">
               <div
-                className="absolute center-y flex items-center pointer-events-none top-1/2"
-                style={{ left: "0.9rem", color: "var(--text-muted, #94A3B8)" }}
+                className={"admin-static-6f5800c95b absolute center-y flex items-center pointer-events-none top-1/2"}
+
               >
                 <Lock size={17} />
               </div>
@@ -282,17 +234,9 @@ function AdminLoginForm() {
                 placeholder="••••••••••••"
                 required
                 disabled={isLoading}
-                className="w-full box-border text-body-xl"
+                className={"admin-static-d726b081dd w-full box-border text-body-xl"}
                 wrapperClassName="m-0"
-                style={{
-                  padding: "0.75rem 2.65rem 0.75rem 2.5rem",
-                  borderRadius: "var(--radius-lg, 10px)",
-                  border: "1px solid var(--border, #E2E8F0)",
-                  background: "var(--bg-canvas, #F8FAFC)",
-                  color: "var(--text-primary, #0F172A)",
-                  outline: "none",
-                  transition: "border-color 0.15s ease, box-shadow 0.15s ease",
-                }}
+
                 onFocus={(e) => {
                   e.currentTarget.style.borderColor = "var(--border-focus)";
                   e.currentTarget.style.boxShadow =
@@ -311,8 +255,8 @@ function AdminLoginForm() {
                 onClick={() => setShowPassword(!showPassword)}
                 tabIndex={-1}
                 title={showPassword ? "Hide password" : "Show password"}
-                className="absolute center-y bg-transparent border-0 cursor-pointer p-1 flex items-center right-3 top-1/2"
-                style={{ color: "var(--text-muted, #94A3B8)" }}
+                className={"admin-static-75accbfc64 absolute center-y bg-transparent border-0 cursor-pointer p-1 flex items-center right-3 top-1/2"}
+
               >
                 {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
               </Button>
@@ -327,16 +271,8 @@ function AdminLoginForm() {
             fullWidth
             id="admin-login-submit-btn"
             disabled={isLoading}
-            className="btn btn-primary flex items-center justify-center w-full rounded-md bg-brand text-md font-semibold mt-tight gap-snug"
-            style={{
-              padding: "0.68rem 1.1rem",
-              borderColor: "var(--border-focus)",
-              color: "#FFFFFF",
-              cursor: isLoading ? "not-allowed" : "pointer",
-              opacity: isLoading ? 0.72 : 1,
-              transition:
-                "background-color 0.15s ease, transform 0.1s ease, opacity 0.15s ease",
-            }}
+            className={"admin-static-392c650857 btn btn-primary flex items-center justify-center w-full rounded-md bg-brand text-md font-semibold mt-tight gap-snug"}
+            style={{cursor: isLoading ? "not-allowed" : "pointer", opacity: isLoading ? 0.72 : 1}}
           >
             {isLoading ? (
               <>
@@ -354,12 +290,8 @@ function AdminLoginForm() {
 
         {/* Security Badge Footer */}
         <div
-          className="pt-5 flex items-center justify-center text-sm font-semibold gap-snug"
-          style={{
-            marginTop: "1.75rem",
-            borderTop: "1px solid var(--border, #E2E8F0)",
-            color: "var(--text-muted, #94A3B8)",
-          }}
+          className={"admin-static-4bc69ec288 pt-5 flex items-center justify-center text-sm font-semibold gap-snug"}
+
         >
           <ShieldCheck size={15} color="#16A34A" />
           <span>Protected Administrative Portal • Server-Side Enforced</span>
@@ -374,7 +306,7 @@ export default function AdminLoginPage() {
     <Suspense
       fallback={
         <div
-          style={{ minHeight: "100vh", background: "var(--bg-base, #F8FAFC)" }}
+          className="admin-static-df730bcf40"
         />
       }
     >

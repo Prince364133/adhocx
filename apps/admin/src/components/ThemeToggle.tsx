@@ -64,39 +64,25 @@ export const ThemeToggle: React.FC = () => {
   if (!mounted) {
     return (
       <div
-        className="inline-flex items-center bg-card-elevated border border-subtle rounded-full"
-        style={{
-          gap: "0.15rem",
-          padding: "0.2rem",
-          height: "28px",
-          width: "74px",
-        }}
+        className={"admin-static-fb61776f6d inline-flex items-center bg-card-elevated border border-subtle rounded-full"}
+
       />
     );
   }
 
   return (
     <div
-      className="inline-flex items-center bg-card-elevated border border-subtle rounded-full"
-      style={{
-        gap: "0.125rem",
-        padding: "0.15rem",
-        transition: "all 0.2s ease",
-      }}
+      className={"admin-static-e2f1b2d685 inline-flex items-center bg-card-elevated border border-subtle rounded-full"}
+
       title={`Theme: ${theme === "light" ? "Light Mode (Default)" : theme === "dark" ? "Dark Mode" : "System Preference"}`}
     >
       {/* Light Mode */}
       <button
         type="button"
         onClick={() => handleSelectTheme("light")}
-        className="rounded-full border-0 cursor-pointer inline-flex items-center justify-center"
-        style={{
-          padding: "0.25rem 0.4rem",
-          backgroundColor:
-            theme === "light" ? "var(--brand-primary)" : "transparent",
-          color: theme === "light" ? "#ffffff" : "var(--text-muted)",
-          transition: "all 0.18s cubic-bezier(0.16, 1, 0.3, 1)",
-        }}
+        className={"admin-static-4ca1c706d0 rounded-full border-0 cursor-pointer inline-flex items-center justify-center"}
+        style={{backgroundColor:
+            theme === "light" ? "var(--brand-primary)" : "transparent", color: theme === "light" ? "#ffffff" : "var(--text-muted)"}}
         title="Light Mode"
         aria-label="Light Mode"
       >
@@ -107,14 +93,9 @@ export const ThemeToggle: React.FC = () => {
       <button
         type="button"
         onClick={() => handleSelectTheme("dark")}
-        className="rounded-full border-0 cursor-pointer inline-flex items-center justify-center"
-        style={{
-          padding: "0.25rem 0.4rem",
-          backgroundColor:
-            theme === "dark" ? "var(--brand-primary)" : "transparent",
-          color: theme === "dark" ? "#ffffff" : "var(--text-muted)",
-          transition: "all 0.18s cubic-bezier(0.16, 1, 0.3, 1)",
-        }}
+        className={"admin-static-4ca1c706d0 rounded-full border-0 cursor-pointer inline-flex items-center justify-center"}
+        style={{backgroundColor:
+            theme === "dark" ? "var(--brand-primary)" : "transparent", color: theme === "dark" ? "#ffffff" : "var(--text-muted)"}}
         title="Dark Mode"
         aria-label="Dark Mode"
       >
@@ -125,14 +106,9 @@ export const ThemeToggle: React.FC = () => {
       <button
         type="button"
         onClick={() => handleSelectTheme("system")}
-        className="rounded-full border-0 cursor-pointer inline-flex items-center justify-center"
-        style={{
-          padding: "0.25rem 0.4rem",
-          backgroundColor:
-            theme === "system" ? "var(--brand-primary)" : "transparent",
-          color: theme === "system" ? "#ffffff" : "var(--text-muted)",
-          transition: "all 0.18s cubic-bezier(0.16, 1, 0.3, 1)",
-        }}
+        className={"admin-static-4ca1c706d0 rounded-full border-0 cursor-pointer inline-flex items-center justify-center"}
+        style={{backgroundColor:
+            theme === "system" ? "var(--brand-primary)" : "transparent", color: theme === "system" ? "#ffffff" : "var(--text-muted)"}}
         title="Auto / System Preference"
         aria-label="Auto / System Preference"
       >
