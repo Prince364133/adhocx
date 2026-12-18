@@ -221,6 +221,55 @@ describe('WS-F overnight shifts and shift templates', () => {
     const nightDup = await svc.createShiftTemplate(TENANT, { name: 'Night', loginTime: '21:00', logoutTime: '03:00' });
     expect(nightDup.isOvernight).toBe(true);
   });
+
+  it('lists only a manager’s assigned employee shifts within office scope while preserving admin visibility', async () => {
+    const db = new FakeDb();
+    seedTenant(db);
+    db.corporateEmployee.rows.set('employee-a', {
+      id: 'employee-a', tenantId: TENANT, managerUserId: 'manager-a', officeId: OFFICE.id,
+    });
+    db.corporateEmployee.rows.set('employee-b', {
+      id: 'employee-b', tenantId: TENANT, managerUserId: 'manager-b', officeId: OFFICE.id,
+    });
+    db.corporateEmployee.rows.set('employee-a-other-office', {
+      id: 'employee-a-other-office', tenantId: TENANT, managerUserId: 'manager-a', officeId: 'office-other',
+    });
+    db.corporateShiftTemplate.rows.set('manager-shift', {
+      id: 'manager-shift', tenantId: TENANT, managerUserId: 'manager-a', employeeIds: ['employee-a'],
+      name: 'Manager shift', loginTime: '08:00',
+    });
+    db.corporateShiftTemplate.rows.set('shared-shift', {
+      id: 'shared-shift', tenantId: TENANT, managerUserId: null, employeeIds: ['employee-a', 'employee-b'],
+      name: 'Shared shift', loginTime: '09:00',
+    });
+    db.corporateShiftTemplate.rows.set('other-manager-shift', {
+      id: 'other-manager-shift', tenantId: TENANT, managerUserId: 'manager-b', employeeIds: ['employee-b'],
+      name: 'Other manager shift', loginTime: '10:00',
+    });
+    db.corporateShiftTemplate.rows.set('out-of-office-shift', {
+      id: 'out-of-office-shift', tenantId: TENANT, managerUserId: null,
+      employeeIds: ['employee-a-other-office'], name: 'Out of office shift', loginTime: '11:00',
+    });
+
+    const svc = new CorporateShiftTemplateService(db as any, fakeAudit() as any);
+    const managerShifts = await svc.listShiftTemplates(
+      TENANT,
+      'manager-a',
+      UserRole.CORPORATE_MANAGER,
+      [OFFICE.id],
+    );
+
+    expect(managerShifts.map((shift: any) => shift.id)).toEqual(['manager-shift', 'shared-shift']);
+    expect(managerShifts).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: 'shared-shift', employeeIds: ['employee-a'] }),
+    ]));
+
+    const adminShifts = await svc.listShiftTemplates(TENANT, 'admin', UserRole.CORPORATE_ADMIN);
+    expect(adminShifts).toHaveLength(4);
+    expect(adminShifts).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: 'shared-shift', employeeIds: ['employee-a', 'employee-b'] }),
+    ]));
+  });
 });
 
 describe('saved shift template to existing auto-planner flow', () => {

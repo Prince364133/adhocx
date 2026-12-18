@@ -91,7 +91,7 @@ export class CorporateAnalyticsService {
   private routeWhere(f: AnalyticsFilter): Record<string, any> {
     const officeFilter = f.officeId
       ? { officeId: f.officeId }
-      : f.officeScope && f.officeScope.length > 0
+      : Array.isArray(f.officeScope)
         ? { officeId: { in: f.officeScope } }
         : {};
     return {
@@ -99,7 +99,16 @@ export class CorporateAnalyticsService {
       shiftDate: { gte: f.fromDate, lte: f.toDate },
       ...officeFilter,
       ...(f.managerUserId
-        ? { stops: { some: { employee: { managerUserId: f.managerUserId } } } }
+        ? {
+            stops: {
+              some: {
+                employee: {
+                  managerUserId: f.managerUserId,
+                  ...(Array.isArray(f.officeScope) ? { officeId: { in: f.officeScope } } : {}),
+                },
+              },
+            },
+          }
         : {}),
       ...(f.direction ? { direction: f.direction } : {}),
       ...(f.shiftTime ? { shiftTime: f.shiftTime } : {}),
@@ -109,7 +118,7 @@ export class CorporateAnalyticsService {
   private requestWhere(f: AnalyticsFilter): Record<string, any> {
     const employeeFilter = {
       ...(f.officeId ? { officeId: f.officeId } : {}),
-      ...(!f.officeId && f.officeScope && f.officeScope.length > 0
+      ...(!f.officeId && Array.isArray(f.officeScope)
         ? { officeId: { in: f.officeScope } }
         : {}),
       ...(f.managerUserId ? { managerUserId: f.managerUserId } : {}),
@@ -126,7 +135,14 @@ export class CorporateAnalyticsService {
   private stopWhere(f: AnalyticsFilter): Record<string, any> {
     return {
       employeeId: { not: null },
-      ...(f.managerUserId ? { employee: { managerUserId: f.managerUserId } } : {}),
+      ...(f.managerUserId
+        ? {
+            employee: {
+              managerUserId: f.managerUserId,
+              ...(Array.isArray(f.officeScope) ? { officeId: { in: f.officeScope } } : {}),
+            },
+          }
+        : {}),
       route: this.routeWhere(f),
     };
   }
@@ -134,7 +150,7 @@ export class CorporateAnalyticsService {
   private sosWhere(f: AnalyticsFilter): Record<string, any> {
     const officeFilter = f.officeId
       ? { officeId: f.officeId }
-      : f.officeScope && f.officeScope.length > 0
+      : Array.isArray(f.officeScope)
         ? { officeId: { in: f.officeScope } }
         : {};
     return {
@@ -144,7 +160,16 @@ export class CorporateAnalyticsService {
         ...(f.tenantId ? { tenantId: f.tenantId } : {}),
         ...officeFilter,
         ...(f.managerUserId
-          ? { stops: { some: { employee: { managerUserId: f.managerUserId } } } }
+          ? {
+              stops: {
+                some: {
+                  employee: {
+                    managerUserId: f.managerUserId,
+                    ...(Array.isArray(f.officeScope) ? { officeId: { in: f.officeScope } } : {}),
+                  },
+                },
+              },
+            }
           : {}),
         ...(f.direction ? { direction: f.direction } : {}),
         ...(f.shiftTime ? { shiftTime: f.shiftTime } : {}),
@@ -314,6 +339,7 @@ export class CorporateAnalyticsService {
     const employeeWhere = {
       tenantId: f.tenantId,
       ...(f.officeId ? { officeId: f.officeId } : {}),
+      ...(!f.officeId && Array.isArray(f.officeScope) ? { officeId: { in: f.officeScope } } : {}),
       ...(f.managerUserId ? { managerUserId: f.managerUserId } : {}),
       transportRequests: { some: requestScope },
     };
@@ -478,7 +504,14 @@ export class CorporateAnalyticsService {
         where: {
           routeId: { in: routes.map((r) => r.id) },
           employeeId: { not: null },
-          ...(f.managerUserId ? { employee: { managerUserId: f.managerUserId } } : {}),
+          ...(f.managerUserId
+            ? {
+                employee: {
+                  managerUserId: f.managerUserId,
+                  ...(Array.isArray(f.officeScope) ? { officeId: { in: f.officeScope } } : {}),
+                },
+              }
+            : {}),
           status: { in: ['BOARDED', 'NO_SHOW'] },
         },
         _count: { _all: true },

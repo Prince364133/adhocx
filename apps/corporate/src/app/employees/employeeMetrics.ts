@@ -16,6 +16,9 @@ export interface EmployeeDirectoryRecord {
   officeId: string;
   office: string;
   managerUserId: string | null;
+  portalRole: string | null;
+  corporateRole: string | null;
+  corporateOfficeIds: string[];
   homeAddress: string;
   houseFlatNumber: string;
   buildingAndStreet: string;

@@ -465,10 +465,20 @@ export class CorporateSafetyService {
     activeOnly?: boolean;
     limit?: number;
     managerUserId?: string;
+    officeScope?: string[] | null;
   }) {
     const where: any = {};
     if (query?.managerUserId) {
-      where.route = { stops: { some: { employee: { managerUserId: query.managerUserId } } } };
+      where.route = {
+        stops: {
+          some: {
+            employee: {
+              managerUserId: query.managerUserId,
+              ...(Array.isArray(query.officeScope) ? { officeId: { in: query.officeScope } } : {}),
+            },
+          },
+        },
+      };
     }
     if (query?.status) {
       where.status = query.status;

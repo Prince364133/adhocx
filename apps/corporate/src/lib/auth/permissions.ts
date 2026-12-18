@@ -45,6 +45,7 @@ export const CORPORATE_PERMISSIONS = [
   'policy:write',
   'invoices:read',
   'bookings:read',
+  'bookings:write',
   'billing:write',
   'reports:read',
 ] as const;
@@ -74,13 +75,13 @@ const MATRIX: Record<CorporateRole, ReadonlySet<CorporatePermission>> = {
     'offices:write',
     'employees:read',
     'employees:write',
-    'users:read',
     'departments:read',
     'zones:read',
     'zones:write',
     'costcenters:read',
     'policy:read',
     'bookings:read',
+    'bookings:write',
     'reports:read',
   ]),
   FINANCE: new Set<CorporatePermission>([
@@ -109,18 +110,25 @@ const MATRIX: Record<CorporateRole, ReadonlySet<CorporatePermission>> = {
 const LEGACY: Record<string, CorporateRole> = {
   CORPORATE_ADMIN: 'CORP_SUPER_ADMIN',
   CORPORATE_MANAGER: 'TRANSPORT',
+  MANAGER: 'TRANSPORT',
+  CORP_MANAGER: 'TRANSPORT',
 };
 
 function isCorporateRole(v: unknown): v is CorporateRole {
   return typeof v === 'string' && (CORPORATE_ROLES as string[]).includes(v);
 }
 
-/** Same resolution as effectiveCorporateRole() in the API: unknown values fail closed to READ_ONLY. */
+/** Legacy corporate sub-role resolution retained for callers that inspect assigned role metadata. */
 export function effectiveCorporateRole(userRole: string | undefined, corporateRole: unknown): CorporateRole | null {
   const legacy = LEGACY[String(userRole ?? '').toUpperCase()];
   if (!legacy) return null;
   if (corporateRole === undefined || corporateRole === null || corporateRole === '') return legacy;
   return isCorporateRole(corporateRole) ? corporateRole : 'READ_ONLY';
+}
+
+/** Permission role for the two Corporate Portal identities; obsolete sub-role claims cannot reduce access. */
+export function effectivePortalCorporateRole(userRole: string | undefined): CorporateRole | null {
+  return LEGACY[String(userRole ?? '').trim().toUpperCase()] ?? null;
 }
 
 export function roleHas(role: CorporateRole | null, permission: CorporatePermission): boolean {

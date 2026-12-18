@@ -6,14 +6,13 @@ import {
   ChevronDown,
   Download,
   FilterX,
-  Pencil,
   Search,
   Trash2,
   Users,
 } from 'lucide-react';
 import { TableSkeletonRows } from '../../../components/common/Tables/TableSkeletonRows';
 import type { AttendanceRow, CorporateUser } from '../../../lib/api/types';
-import { computeRideHealth, type EmployeeDirectoryRecord } from '../employeeMetrics';
+import type { EmployeeDirectoryRecord } from '../employeeMetrics';
 import styles from '../EmployeeDirectory.module.css';
 
 export type EmployeeQuickChip = 'ALL' | 'NEEDS_ATTENTION' | 'NO_MANAGER' | 'ACTIVE' | 'INACTIVE';
@@ -48,7 +47,6 @@ interface EmployeeTableProps {
   onBulkAction: (action: 'delete' | 'activate' | 'deactivate') => void;
   onExportSelected: () => void;
   onRowClick: (employee: EmployeeDirectoryRecord) => void;
-  onEditClick: (employee: EmployeeDirectoryRecord) => void;
   onDeleteClick: (employee: EmployeeDirectoryRecord) => void;
   onRetry: () => void;
 }
@@ -98,7 +96,6 @@ export function EmployeeTable({
   onBulkAction,
   onExportSelected,
   onRowClick,
-  onEditClick,
   onDeleteClick,
   onRetry,
 }: EmployeeTableProps) {
@@ -115,7 +112,7 @@ export function EmployeeTable({
 
   const showActionsCol = !managerAccess && canWrite;
   const totalColumns =
-    10 + (!managerAccess ? 1 : 0) + (showActionsCol ? 1 : 0);
+    9 + (!managerAccess ? 1 : 0) + (showActionsCol ? 1 : 0);
 
   const chips: Array<{ key: EmployeeQuickChip; label: string }> = [
     { key: 'ALL', label: 'All' },
@@ -258,7 +255,6 @@ export function EmployeeTable({
               <th style={{ textAlign: 'left' }}>Address</th>
               {!managerAccess && <th>Manager</th>}
               <th>30-day rides</th>
-              <th>Ride health</th>
               <th>Status</th>
               {showActionsCol && (
                 <th>
@@ -312,13 +308,6 @@ export function EmployeeTable({
                 const manager = managers.find((m) => m.id === employee.managerUserId);
                 const att = attendanceByEmployeeId.get(employee.id);
                 const rides30d = att?.scheduledRides ?? 0;
-                const health = computeRideHealth(att?.noShows ?? 0);
-                const healthClass =
-                  health.tone === 'danger'
-                    ? styles.healthWatch
-                    : health.tone === 'warning'
-                      ? styles.healthFair
-                      : styles.healthGood;
 
                 return (
                   <tr
@@ -344,6 +333,9 @@ export function EmployeeTable({
                         <div className={styles.employeeIdentity}>
                           <strong>{employee.fullName}</strong>
                           <span>{employee.employeeId}</span>
+                          {employee.portalRole === 'CORPORATE_MANAGER' && (
+                            <span className={styles.portalBadge}>Manager</span>
+                          )}
                         </div>
                       </div>
                     </td>
@@ -391,20 +383,6 @@ export function EmployeeTable({
                     </td>
 
                     <td className={styles.cellCenter}>
-                      {attendanceLoading ? (
-                        '…'
-                      ) : (
-                        <span
-                          className={`${styles.healthBadge} ${healthClass}`}
-                          title={`${health.noShows} no-show${health.noShows === 1 ? '' : 's'} in last 30 days`}
-                        >
-                          <span className={styles.healthDot} />
-                          {health.status}
-                        </span>
-                      )}
-                    </td>
-
-                    <td className={styles.cellCenter}>
                       <span
                         className={`${styles.status} ${
                           employee.status === 'Active' ? styles.statusActive : styles.statusInactive
@@ -418,24 +396,17 @@ export function EmployeeTable({
                     {showActionsCol && (
                       <td onClick={(event) => event.stopPropagation()}>
                         <div className={styles.rowActions}>
-                          <button
-                            type="button"
-                            className={styles.actionButton}
-                            aria-label={`Edit ${employee.fullName}`}
-                            title="Edit employee"
-                            onClick={() => onEditClick(employee)}
-                          >
-                            <Pencil size={15} />
-                          </button>
-                          <button
-                            type="button"
-                            className={styles.actionButton}
-                            aria-label={`Delete ${employee.fullName}`}
-                            title="Delete employee"
-                            onClick={() => onDeleteClick(employee)}
-                          >
-                            <Trash2 size={15} />
-                          </button>
+                          {canWrite && (
+                            <button
+                              type="button"
+                              className={styles.actionButton}
+                              aria-label={`Delete ${employee.fullName}`}
+                              title="Delete employee"
+                              onClick={() => onDeleteClick(employee)}
+                            >
+                              <Trash2 size={15} />
+                            </button>
+                          )}
                         </div>
                       </td>
                     )}

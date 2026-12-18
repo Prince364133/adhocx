@@ -74,7 +74,7 @@ export function buildAnalyticsFilter(q: AnalyticsQuery): AnalyticsFilter {
     shiftTime = q.shiftTime;
   }
 
-  const officeScope = Array.isArray(q.officeScope) && q.officeScope.length > 0 ? q.officeScope : undefined;
+  const officeScope = Array.isArray(q.officeScope) ? q.officeScope : undefined;
   if (q.officeId && officeScope && !officeScope.includes(q.officeId)) {
     throw new AnalyticsFilterError('Requested officeId is outside your assigned corporate office scope');
   }

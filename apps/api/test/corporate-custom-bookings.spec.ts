@@ -102,6 +102,38 @@ describe('Corporate Custom Bookings & Postpaid Guardrails', () => {
         }),
       );
     });
+
+    it('intersects manager-owned employees with their assigned office scope', async () => {
+      const db: any = {
+        corporateEmployee: {
+          findMany: jest.fn().mockResolvedValue([]),
+        },
+        requirement: {
+          count: jest.fn().mockResolvedValue(0),
+          findMany: jest.fn().mockResolvedValue([]),
+        },
+      };
+      const service = new CorporateCustomBookingsService(db, {} as any, {} as any, {} as any);
+
+      await service.listBookings(
+        'tenant-1',
+        {} as CorporateBookingQueryDto,
+        'manager-1',
+        ['office-a'],
+      );
+
+      expect(db.corporateEmployee.findMany).toHaveBeenCalledWith({
+        where: {
+          tenantId: 'tenant-1',
+          managerUserId: 'manager-1',
+          officeId: { in: ['office-a'] },
+        },
+        select: { id: true },
+      });
+      expect(db.requirement.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { corporateTenantId: 'tenant-1', id: { in: [] } } }),
+      );
+    });
   });
 
   describe('ValidationPipe compatibility with CorporateAccessGuard tenantId injection', () => {

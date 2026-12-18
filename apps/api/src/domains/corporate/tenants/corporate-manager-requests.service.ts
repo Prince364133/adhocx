@@ -272,6 +272,7 @@ export class CorporateManagerRequestsService {
     actorUserId: string,
     actorRole: UserRole,
     status?: string,
+    officeScope?: string[] | null,
   ) {
     const managerUserId = await this.managerScope(tenantId, actorUserId, actorRole);
     if (status && !REQUEST_STATUSES.includes(status as (typeof REQUEST_STATUSES)[number])) {
@@ -282,7 +283,14 @@ export class CorporateManagerRequestsService {
       where: {
         tenantId,
         ...(status ? { status: status as (typeof REQUEST_STATUSES)[number] } : {}),
-        ...(managerUserId ? { employee: { managerUserId } } : {}),
+        ...(managerUserId
+          ? {
+              employee: {
+                managerUserId,
+                ...(Array.isArray(officeScope) ? { officeId: { in: officeScope } } : {}),
+              },
+            }
+          : {}),
       },
       include: {
         employee: {
@@ -322,6 +330,7 @@ export class CorporateManagerRequestsService {
     actorRole: UserRole,
     decision: 'APPROVE' | 'REJECT',
     notes?: string,
+    officeScope?: string[] | null,
   ) {
     if (decision !== 'APPROVE' && decision !== 'REJECT') {
       throw new BadRequestException('decision must be APPROVE or REJECT');
@@ -331,7 +340,14 @@ export class CorporateManagerRequestsService {
       where: {
         id: requestId,
         tenantId,
-        ...(managerUserId ? { employee: { managerUserId } } : {}),
+        ...(managerUserId
+          ? {
+              employee: {
+                managerUserId,
+                ...(Array.isArray(officeScope) ? { officeId: { in: officeScope } } : {}),
+              },
+            }
+          : {}),
       },
       include: { employee: true },
     });

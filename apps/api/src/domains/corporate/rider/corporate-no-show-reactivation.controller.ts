@@ -20,7 +20,9 @@ import {
 } from '../../../common/guards/corporate-access.guard';
 import { Roles } from '../../../common/decorators/roles.decorator';
 import { CorporateTenantScoped } from '../../../common/decorators/corporate-resource.decorator';
+import { CorporatePermission } from '../tenants/corporate-permissions';
 import { CorporateRiderService } from './corporate-rider.service';
+import { corporateManagerOfficeScope } from '../../../common/utils/corporate-manager';
 
 const REQUEST_STATUSES = ['PENDING', 'APPROVED', 'REJECTED'] as const;
 
@@ -34,6 +36,7 @@ export class CorporateNoShowReactivationController {
   @Get()
   @Roles(UserRole.CORPORATE_ADMIN, UserRole.CORPORATE_MANAGER)
   @CorporateTenantScoped()
+  @CorporatePermission('employees:read')
   @ApiOperation({ summary: 'List company No-Show reactivation requests for manager review' })
   async list(@Req() req: any, @Query('status') status?: string) {
     const tenantId = resolveScopedTenantId(
@@ -52,12 +55,14 @@ export class CorporateNoShowReactivationController {
       tenantId,
       normalizedStatus as (typeof REQUEST_STATUSES)[number],
       req.user?.role === UserRole.CORPORATE_MANAGER ? req.user?.id || req.user?.sub : undefined,
+      corporateManagerOfficeScope(req?.user, req?.corporateOfficeScope),
     );
   }
 
   @Patch(':id')
   @Roles(UserRole.CORPORATE_ADMIN, UserRole.CORPORATE_MANAGER)
   @CorporateTenantScoped()
+  @CorporatePermission('employees:write')
   @ApiOperation({ summary: 'Approve or reject a pending No-Show reactivation request' })
   async review(
     @Req() req: any,

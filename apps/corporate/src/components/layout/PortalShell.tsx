@@ -52,7 +52,7 @@ const NAV_ITEMS: NavItem[] = [
   { href: '/routes', label: 'Routes', icon: <Route size={18} /> },
   { href: '/custom-bookings', label: 'Custom Bookings', icon: <CarFront size={18} /> },
   { href: '/employees', label: 'Employees', icon: <Users size={18} /> },
-  { href: '/cancellations', label: 'Cancellations & No-Show', icon: <CalendarX size={18} /> },
+  { href: '/cancellations', label: 'Cancellations & No-Show', icon: <CalendarX size={18} />, permission: 'bookings:read' },
   { href: '/manager/schedule-management', label: 'Schedule Managements', icon: <CalendarClock size={18} /> },
   { href: '/manager/updates-approvals', label: 'Updates & Approvals', icon: <ClipboardCheck size={18} /> },
   {
@@ -98,18 +98,18 @@ const SIDEBAR_COLLAPSED_WIDTH = 64;
 
 function Sidebar() {
   const pathname = usePathname() ?? '';
-  const { corporateRole, can } = useSession();
+  const { isCorporateManager, can } = useSession();
   const [billingOpen, setBillingOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const headerBlockHeight = 60;
 
   const filteredNavItems = NAV_ITEMS.filter((item) => {
-    if (item.permission && !can(item.permission)) {
+    const managerCancellationAccess = isCorporateManager && item.href === '/cancellations';
+    if (item.permission && !managerCancellationAccess && !can(item.permission)) {
       return false;
     }
-    // TRANSPORT (managers) cannot access billing, support, company profile, or route optimization
-    if (corporateRole === 'TRANSPORT') {
-      const restrictedPaths = ['/billing', '/support', '/company-profile', '/route-optimization', '/settings/routing'];
+    if (isCorporateManager) {
+      const restrictedPaths = ['/billing', '/support', '/company-profile'];
       return !restrictedPaths.some((path) => item.href.startsWith(path));
     }
     return true;
@@ -352,7 +352,7 @@ function TopBar() {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const { user, tenant, tenantError, logout, status, corporateRole } = useSession();
+  const { user, tenant, tenantError, logout, status, isCorporateManager } = useSession();
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
   const [notifications, setNotifications] = useState<InAppNotificationItem[]>([]);
@@ -550,7 +550,7 @@ function TopBar() {
 
   const companyName = tenant?.name?.trim() || tenant?.legalEntityName?.trim() || '';
   const nonPhoneUserName = !isPhoneLike(user?.fullName) ? (user?.fullName?.trim() || '') : '';
-  const profileLoading = status === 'ready' && !tenant && !tenantError && !nonPhoneUserName;
+  const profileLoading = status === 'ready' && !isCorporateManager && !tenant && !tenantError && !nonPhoneUserName;
   const profileDisplayName = companyName || nonPhoneUserName || user?.email?.trim() || 'Company Profile';
   const profileInitials = computeProfileInitials(companyName, nonPhoneUserName, user?.email);
   const profileSubtitle =
@@ -977,13 +977,13 @@ function TopBar() {
                     {profileSubtitle}
                   </div>
                 )}
-                {corporateRole === 'TRANSPORT' && (
+                {isCorporateManager && (
                   <div style={{ fontSize: 10, color: 'var(--brand-primary)', fontWeight: 600, marginTop: 2 }}>
                     Manager Access
                   </div>
                 )}
               </div>
-              {corporateRole !== 'TRANSPORT' && (
+              {!isCorporateManager && (
                 <Link
                   href="/company-profile"
                   role="menuitem"
@@ -1054,7 +1054,11 @@ function formatNotificationDateTime(value: string): string {
 function PortalShellFrame({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() ?? '';
   const router = useRouter();
-  const { status, logout } = useSession();
+  const { status, logout, isCorporateManager } = useSession();
+  const managerRestrictedPath = isCorporateManager
+    && ['/billing', '/support', '/company-profile'].some(
+      (path) => pathname === path || pathname.startsWith(`${path}/`),
+    );
 
   useEffect(() => {
     if (status === 'anonymous' && !pathname.startsWith('/login')) {
@@ -1062,6 +1066,12 @@ function PortalShellFrame({ children }: { children: React.ReactNode }) {
       router.replace(target);
     }
   }, [pathname, router, status]);
+
+  useEffect(() => {
+    if (status === 'ready' && managerRestrictedPath) {
+      router.replace('/dashboard');
+    }
+  }, [managerRestrictedPath, router, status]);
 
   if (status === 'loading' || status === 'anonymous') {
     return (
@@ -1157,7 +1167,13 @@ function PortalShellFrame({ children }: { children: React.ReactNode }) {
       <div style={{ display: 'flex', flex: 1 }}>
         <Sidebar />
         <main style={{ flex: 1, minWidth: 0, padding: '24px 32px' }}>
-          {children}
+          {managerRestrictedPath ? (
+            <section role="alert" style={{ maxWidth: 560, margin: '48px auto', textAlign: 'center' }}>
+              <ShieldAlert size={28} aria-hidden="true" />
+              <h1>Access denied</h1>
+              <p>Your manager account cannot access this company administration module.</p>
+            </section>
+          ) : children}
         </main>
       </div>
       <BackToTopButton />

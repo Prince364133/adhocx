@@ -210,10 +210,17 @@ export interface EmployeeLocation {
   createdAt: string;
 }
 
+export interface EmployeePortalUser {
+  role: string;
+  corporateRole?: string | null;
+  corporateOfficeIds?: string[] | null;
+}
+
 export interface Employee {
   id: string;
   tenantId: string;
   officeId: string;
+  userId?: string | null;
   managerUserId?: string | null;
   employeeCode: string;
   fullName: string;
@@ -228,6 +235,7 @@ export interface Employee {
   createdAt: string;
   updatedAt: string;
   office?: { id: string; name: string; code: string } | null;
+  user?: EmployeePortalUser | null;
   locations?: EmployeeLocation[];
   _count?: { transportRequests: number };
 }

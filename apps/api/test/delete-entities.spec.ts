@@ -233,6 +233,50 @@ describe('Permanent Database Deletion Operations', () => {
         data: { corporateTenantId: null, corporateRole: null, corporateOfficeIds: [] },
       });
     });
+
+    it('CorporateTenantUsersService.removeManagerAccess returns the account to employee without deleting it', async () => {
+      const db: any = {
+        user: {
+          findFirst: jest.fn().mockResolvedValue({
+            id: 'u-mgr',
+            role: UserRole.CORPORATE_MANAGER,
+            corporateRole: 'TRANSPORT',
+            corporateOfficeIds: ['office-1'],
+          }),
+          update: jest.fn().mockResolvedValue({
+            id: 'u-mgr',
+            role: UserRole.EMPLOYEE,
+            corporateRole: null,
+            corporateOfficeIds: [],
+          }),
+          delete: jest.fn(),
+        },
+      };
+      const audit: any = { log: jest.fn().mockResolvedValue(undefined) };
+      const redis: any = { revokeUserSessions: jest.fn().mockResolvedValue(undefined) };
+      const usersSvc = new CorporateTenantUsersService(db, audit, redis);
+
+      const result = await usersSvc.removeManagerAccess('ten-1', 'u-mgr', {
+        id: 'admin-1',
+        role: UserRole.ADMIN,
+      });
+
+      expect(result.role).toBe(UserRole.EMPLOYEE);
+      expect(db.user.update).toHaveBeenCalledWith({
+        where: { id: 'u-mgr' },
+        data: {
+          role: UserRole.EMPLOYEE,
+          corporateRole: null,
+          corporateOfficeIds: [],
+        },
+        select: expect.any(Object),
+      });
+      expect(db.user.delete).not.toHaveBeenCalled();
+      expect(redis.revokeUserSessions).toHaveBeenCalledWith('u-mgr', true);
+      expect(audit.log).toHaveBeenCalledWith(
+        expect.objectContaining({ action: 'CORPORATE_EMPLOYEE_MANAGER_ACCESS_REVOKED' }),
+      );
+    });
   });
 
   describe('AdminService.deleteUser immutable payout guard', () => {

@@ -206,6 +206,9 @@ function mapEmployee(employee: Employee): EmployeeRecord {
     officeId: employee.officeId,
     office: officeName,
     managerUserId: employee.managerUserId ?? null,
+    portalRole: employee.user?.role ?? null,
+    corporateRole: employee.user?.corporateRole ?? null,
+    corporateOfficeIds: employee.user?.corporateOfficeIds ?? [],
     homeAddress,
     ...addressParts,
     area: extractEmployeeArea({
@@ -369,6 +372,118 @@ function AddressFields({
       />
     </label>
   ));
+}
+
+const PORTAL_ROLE_OPTIONS: Array<{ value: string; label: string; hint: string }> = [
+  { value: 'TRANSPORT', label: 'Transport manager', hint: 'Routes, bookings, zones and employees' },
+  { value: 'HR', label: 'HR manager', hint: 'Employees, departments and org structure' },
+  { value: 'FINANCE', label: 'Finance manager', hint: 'Invoices, cost centers and billing' },
+  { value: 'SAFETY', label: 'Safety manager', hint: 'Safety contacts and read-only oversight' },
+  { value: 'READ_ONLY', label: 'Read-only manager', hint: 'View access across the portal' },
+];
+
+function portalRoleLabel(role?: string | null): string {
+  return PORTAL_ROLE_OPTIONS.find((option) => option.value === role)?.label ?? role ?? 'Manager';
+}
+
+function ManagerAccessDialog({
+  employee,
+  saving,
+  onClose,
+  onSave,
+}: {
+  employee: EmployeeRecord;
+  saving: boolean;
+  onClose: () => void;
+  onSave: (corporateRole: string | null, officeIds: string[]) => void;
+}) {
+  const isManager = employee.portalRole === 'CORPORATE_MANAGER';
+  const [role, setRole] = useState(
+    isManager ? (employee.corporateRole ?? 'TRANSPORT') : 'TRANSPORT',
+  );
+
+  useEffect(() => {
+    function handleEscape(event: KeyboardEvent) {
+      if (event.key === 'Escape') onClose();
+    }
+    document.addEventListener('keydown', handleEscape);
+    return () => document.removeEventListener('keydown', handleEscape);
+  }, [onClose]);
+
+  return (
+    <div
+      className={styles.overlay}
+      onMouseDown={(event) => event.target === event.currentTarget && !saving && onClose()}
+    >
+      <section
+        className={`${styles.confirmDialog} ${styles.managerAccessDialog}`}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="manager-access-title"
+      >
+        <h2 id="manager-access-title">
+          {isManager ? 'Manager access' : 'Assign as manager'}
+        </h2>
+        <p>
+          {isManager
+            ? `${employee.fullName} already has manager access. Update the permission role or remove manager access.`
+            : `Are you sure you want to assign ${employee.fullName} as a manager? Their employee record and login credentials will remain unchanged.`}
+        </p>
+
+        {isManager && (
+          <div className={styles.managerAccessForm}>
+            <label className={styles.field}>
+              <span>Access role</span>
+              <select value={role} onChange={(event) => setRole(event.target.value)}>
+                {PORTAL_ROLE_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <p className={styles.fieldHelp} style={{ marginTop: -8 }}>
+              {PORTAL_ROLE_OPTIONS.find((option) => option.value === role)?.hint}
+            </p>
+          </div>
+        )}
+
+        <div className={styles.confirmActions}>
+          {isManager && (
+            <button
+              type="button"
+              className={styles.dangerButton}
+              disabled={saving}
+              onClick={() => onSave(null, [])}
+              style={{ marginRight: 'auto' }}
+            >
+              {saving ? 'Working…' : 'Remove manager access'}
+            </button>
+          )}
+          <button
+            type="button"
+            className={styles.secondaryButton}
+            disabled={saving}
+            onClick={onClose}
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            className={styles.primaryButton}
+            disabled={saving}
+            onClick={() => onSave(role, [])}
+          >
+            {saving
+              ? 'Saving…'
+              : isManager
+                ? 'Update access'
+                : 'Confirm assignment'}
+          </button>
+        </div>
+      </section>
+    </div>
+  );
 }
 
 function EmployeeEditor({
@@ -736,7 +851,7 @@ export default function EmployeeDirectory({
   managerAccess?: boolean;
   employeePortalFields?: boolean;
 }) {
-  const { tenantId, status: sessionStatus, offices, can, claims, user } = useSession();
+  const { tenantId, status: sessionStatus, offices, officeScope, can, claims, user } = useSession();
   const managerAccess =
     managerAccessProp || claims?.role?.toUpperCase() === 'CORPORATE_MANAGER';
   const searchParams = useSearchParams();
@@ -797,6 +912,8 @@ export default function EmployeeDirectory({
   const [showAllAreasModal, setShowAllAreasModal] = useState(false);
   const [statusTarget, setStatusTarget] = useState<EmployeeRecord | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<EmployeeRecord | null>(null);
+  const [managerAccessTarget, setManagerAccessTarget] = useState<EmployeeRecord | null>(null);
+  const [managerAccessSaving, setManagerAccessSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [toast, setToast] = useState('');
   const [refreshKey, setRefreshKey] = useState(0);
@@ -1478,6 +1595,40 @@ export default function EmployeeDirectory({
     }
   };
 
+  const saveManagerAccess = async (
+    employee: EmployeeRecord,
+    corporateRole: string | null,
+    officeIds: string[],
+  ): Promise<boolean> => {
+    if (!tenantId || !canAssignManager) return false;
+    setManagerAccessSaving(true);
+    try {
+      const updated = await employeeApi.setManagerAccess(tenantId, employee.id, {
+        corporateRole,
+        officeIds,
+      });
+      const mapped = mapEmployee(updated);
+      setRefreshKey((key) => key + 1);
+      setSelectedEmployee((current) => (current?.id === mapped.id ? mapped : current));
+      setManagerAccessTarget(null);
+      notify(
+        corporateRole
+          ? `${employee.fullName} is now a manager (${portalRoleLabel(corporateRole)}). Their active sessions were revoked; they must sign in again.`
+          : `Manager access removed from ${employee.fullName}. Their active sessions were revoked; they must sign in again.`,
+      );
+      return true;
+    } catch (requestError) {
+      notify(
+        requestError instanceof Error
+          ? requestError.message
+          : 'Unable to update manager access.',
+      );
+      return false;
+    } finally {
+      setManagerAccessSaving(false);
+    }
+  };
+
   const changeEmploymentStatus = async () => {
     if (!tenantId || !statusTarget) return;
     try {
@@ -1990,7 +2141,6 @@ export default function EmployeeDirectory({
           setSelectedEmployee(emp);
           setDrawerMode('view');
         }}
-        onEditClick={(emp) => openEditor(emp)}
         onDeleteClick={(emp) => setDeleteTarget(emp)}
         onRetry={() => setRefreshKey((key) => key + 1)}
       />
@@ -2088,6 +2238,11 @@ export default function EmployeeDirectory({
           managers={managers}
           assigningManager={assigningManagerId === selectedEmployee.id}
           onAssignManager={assignManager}
+          onManagerAccess={(emp) => {
+            setDrawerMode(null);
+            setSelectedEmployee(null);
+            setManagerAccessTarget(emp);
+          }}
           onDelete={(emp) => setDeleteTarget(emp)}
           onClose={() => {
             setDrawerMode(null);
@@ -2099,6 +2254,17 @@ export default function EmployeeDirectory({
                 <Pencil size={14} /> Edit
               </button>
             )
+          }
+        />
+      )}
+
+      {managerAccessTarget && (
+        <ManagerAccessDialog
+          employee={managerAccessTarget}
+          saving={managerAccessSaving}
+          onClose={() => setManagerAccessTarget(null)}
+          onSave={(corporateRole, officeIds) =>
+            void saveManagerAccess(managerAccessTarget, corporateRole, officeIds)
           }
         />
       )}

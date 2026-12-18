@@ -91,6 +91,7 @@ export class CorporateSafetyController {
       activeOnly: activeOnly === 'true',
       limit: limit ? parseInt(limit, 10) : undefined,
       managerUserId: corporateManagerUserId(req?.user),
+      officeScope: req?.corporateOfficeScope,
     });
   }
 

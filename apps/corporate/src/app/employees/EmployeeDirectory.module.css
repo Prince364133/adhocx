@@ -331,6 +331,7 @@
 .field input, .field select { height: 36px; }
 .field textarea { min-height: 76px; padding: 8px 10px; resize: vertical; line-height: 1.45; }
 .fieldFull { grid-column: 1 / -1; }
+.fieldHelp { color: var(--text-muted); font-size: 10px; line-height: 1.5; }
 .field input:focus, .field select:focus, .field textarea:focus { border-color: var(--border-focus); box-shadow: 0 0 0 3px rgba(var(--brand-primary-rgb), 0.12); }
 .field input::placeholder { color: var(--text-muted); opacity: .8; }
 .managerPicker { position: relative; }
@@ -408,6 +409,16 @@
 .confirmDialog p { margin-top: 7px; color: var(--text-muted); font-size: 11px; line-height: 1.6; }
 .confirmDialog p strong { color: var(--text-secondary); }
 .confirmActions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 22px; }
+.managerAccessDialog { width: min(540px, 100%); }
+.managerAccessDialog h2 { margin-top: 0; }
+.managerAccessDialog > p { margin-top: 8px; }
+.managerAccessForm { display: flex; flex-direction: column; gap: 14px; margin-top: 16px; }
+.scopeList { display: flex; flex-wrap: wrap; gap: 8px; }
+.scopeOption { display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--border-subtle); border-radius: 6px; padding: 7px 10px; color: var(--text-secondary); background: var(--bg-input); font-size: 11px; cursor: pointer; }
+.scopeOption:has(input:checked) { border-color: var(--border-focus); background: rgba(var(--brand-primary-rgb), 0.08); }
+.scopeOption input { accent-color: var(--brand-primary); }
+.scopeOption small { color: var(--text-muted); }
+.portalBadge { display: inline-flex; align-items: center; margin-top: 3px; border-radius: 999px; padding: 1px 7px; color: var(--brand-primary); background: rgba(var(--brand-primary-rgb), 0.1); font-size: 9px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; }
 .toast { position: fixed; z-index: 1300; right: 24px; bottom: 24px; max-width: calc(100vw - 32px); border: 1px solid var(--border-subtle); border-radius: 8px; padding: 11px 15px; color: var(--text-primary); background: var(--bg-surface); box-shadow: var(--shadow-elevated); font-size: 12px; animation: toastIn .16s ease-out; }
 @keyframes toastIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
 

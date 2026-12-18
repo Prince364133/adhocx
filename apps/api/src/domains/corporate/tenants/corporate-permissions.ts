@@ -21,6 +21,8 @@ export const CORPORATE_ROLES: readonly CorporateRole[] = Object.values(Corporate
 export const LEGACY_CORPORATE_ROLE: Readonly<Record<string, CorporateRole>> = {
   [UserRole.CORPORATE_ADMIN]: CorporateRole.CORP_SUPER_ADMIN,
   [UserRole.CORPORATE_MANAGER]: CorporateRole.TRANSPORT,
+  MANAGER: CorporateRole.TRANSPORT,
+  CORP_MANAGER: CorporateRole.TRANSPORT,
 };
 
 /** UserRole an invited corporate user gets, so the existing @Roles allow-lists keep working. */
@@ -85,7 +87,6 @@ export const CORPORATE_ROLE_PERMISSIONS: Readonly<Record<CorporateRole, Readonly
     'offices:write',
     'employees:read',
     'employees:write',
-    'users:read',
     'departments:read',
     'zones:read',
     'zones:write',
@@ -122,11 +123,7 @@ export function isCorporateRole(value: unknown): value is CorporateRole {
   return typeof value === 'string' && (CORPORATE_ROLES as readonly string[]).includes(value);
 }
 
-/**
- * Effective corporate role of an authenticated CORPORATE_ADMIN / CORPORATE_MANAGER:
- * the explicit `corporateRole` claim, else the legacy mapping. Unknown values resolve to
- * READ_ONLY (fail closed), never to a privileged role.
- */
+/** Legacy role resolution for persisted corporate-role administration. */
 export function effectiveCorporateRole(user: { role?: string; corporateRole?: unknown }): CorporateRole | null {
   const userRole = String(user?.role ?? '').trim().toUpperCase();
   if (!LEGACY_CORPORATE_ROLE[userRole]) return null;
@@ -136,14 +133,28 @@ export function effectiveCorporateRole(user: { role?: string; corporateRole?: un
   return isCorporateRole(user.corporateRole) ? user.corporateRole : CorporateRole.READ_ONLY;
 }
 
+/** Permission role for the two Corporate Portal identities; obsolete sub-role claims cannot reduce access. */
+export function effectivePortalCorporateRole(user: { role?: string }): CorporateRole | null {
+  const userRole = String(user?.role ?? '').trim().toUpperCase();
+  return LEGACY_CORPORATE_ROLE[userRole] ?? null;
+}
+
 export function corporateRoleHas(role: CorporateRole, permission: CorporatePermission): boolean {
   return CORPORATE_ROLE_PERMISSIONS[role]?.has(permission) ?? false;
 }
 
 /**
- * Office scope of a corporate user. `null` = all offices of the tenant (empty list in the DB).
+ * Managers are scoped by their assigned employees, not office IDs. Other corporate users may
+ * optionally be limited to their configured offices.
  */
-export function corporateOfficeScope(user: { corporateOfficeIds?: unknown }): string[] | null {
+export function corporateOfficeScope(user: { role?: string; corporateOfficeIds?: unknown }): string[] | null {
+  if (
+    [UserRole.CORPORATE_MANAGER, 'MANAGER', 'CORP_MANAGER'].includes(
+      String(user?.role ?? '').trim().toUpperCase(),
+    )
+  ) {
+    return null;
+  }
   const ids = Array.isArray(user?.corporateOfficeIds)
     ? user.corporateOfficeIds.filter((v): v is string => typeof v === 'string' && v.length > 0)
     : [];

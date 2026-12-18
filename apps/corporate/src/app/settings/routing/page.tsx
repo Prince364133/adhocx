@@ -60,8 +60,8 @@ function toForm(policy: CorporateRoutePolicy): RoutingForm {
 }
 
 export default function RoutePlanningSettingsPage() {
-  const { tenantId, status, can } = useSession();
-  const canEdit = can('policy:write');
+  const { tenantId, status, can, isCorporateManager } = useSession();
+  const canEdit = !isCorporateManager && can('policy:write');
   const [form, setForm] = useState<RoutingForm | null>(null);
   const [categories, setCategories] = useState<CorporateVehicleCategory[]>([]);
   const [policy, setPolicy] = useState<CorporateRoutePolicy | null>(null);

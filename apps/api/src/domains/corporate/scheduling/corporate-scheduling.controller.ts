@@ -57,7 +57,12 @@ export class CorporateSchedulingController {
   @CorporateTenantScoped()
   @ApiOperation({ summary: 'List tenant-wide shift templates' })
   public async listShiftTemplates(@Query('tenantId') tenantId: string, @Req() req: any) {
-    return this.shifts.listShiftTemplates(requireTenant(tenantId), actorUserIdOf(req), actorRoleOf(req));
+    return this.shifts.listShiftTemplates(
+      requireTenant(tenantId),
+      actorUserIdOf(req),
+      actorRoleOf(req),
+      scopeOf(req),
+    );
   }
 
   @Post('shift-templates')
@@ -65,7 +70,14 @@ export class CorporateSchedulingController {
   @CorporateTenantScoped()
   @ApiOperation({ summary: 'Create a shift template (login/logout HH:mm, ISO weekdays; overnight derived from the times)' })
   public async createShiftTemplate(@Body() body: CreateShiftTemplateInput & { tenantId: string }, @Req() req: any) {
-    return this.shifts.createShiftTemplate(requireTenant(body?.tenantId), body, actorUserIdOf(req), actorRoleOf(req));
+    return this.shifts.createShiftTemplate(
+      requireTenant(body?.tenantId),
+      body,
+      actorUserIdOf(req),
+      actorRoleOf(req),
+      undefined,
+      scopeOf(req),
+    );
   }
 
   @Post('shift-templates/progress')
@@ -106,6 +118,7 @@ export class CorporateSchedulingController {
           activeStep = progress.step;
           send({ type: 'progress', progress });
         },
+        scopeOf(req),
       );
       send({ type: 'result', result: shift });
     } catch (error) {
@@ -139,6 +152,7 @@ export class CorporateSchedulingController {
       body,
       actorUserIdOf(req),
       actorRoleOf(req),
+      scopeOf(req),
     );
   }
 
@@ -156,6 +170,7 @@ export class CorporateSchedulingController {
       shiftId,
       actorUserIdOf(req),
       actorRoleOf(req),
+      scopeOf(req),
     );
   }
 
@@ -193,6 +208,7 @@ export class CorporateSchedulingController {
       file,
       actorUserIdOf(req),
       actorRoleOf(req),
+      scopeOf(req),
     );
   }
 

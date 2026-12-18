@@ -177,8 +177,9 @@ function CustomBookingsInner() {
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [page, setPage] = useState(1);
   const [expandedId, setExpandedId] = useState<string | null>(null);
-  const [detail, setDetail] = useState<any>(null);
+  const [detail, setDetail] = useState<{ id: string; data: any } | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
+  const detailSeq = useRef(0);
   const [actionBusy, setActionBusy] = useState<string | null>(null);
   const [cancelModal, setCancelModal] = useState<{ id: string; booking: CustomBookingListItem } | null>(null);
 
@@ -221,15 +222,17 @@ function CustomBookingsInner() {
       setDetail(null);
       return;
     }
+    const seq = ++detailSeq.current;
     setExpandedId(id);
     setDetailLoading(true);
     setDetail(null);
     try {
-      setDetail(await customBookingsApi.get(id));
-    } catch {
-      setDetail({ error: true });
+      const data = await customBookingsApi.get(id);
+      if (seq === detailSeq.current) setDetail({ id, data });
+    } catch (err: any) {
+      if (seq === detailSeq.current) setDetail({ id, data: { error: true, message: err?.message } });
     } finally {
-      setDetailLoading(false);
+      if (seq === detailSeq.current) setDetailLoading(false);
     }
   }, [expandedId]);
 
@@ -1559,12 +1562,12 @@ function BookingsList(props: any) {
 
               {expandedId === b.id && (
                 <div style={{ borderTop: '1px solid var(--border-subtle)', padding: '14px 18px', backgroundColor: 'var(--bg-surface-muted)' }}>
-                  {detailLoading ? (
+                  {detailLoading && expandedId === b.id ? (
                     <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>Loading details…</div>
-                  ) : detail?.error ? (
-                    <div style={{ fontSize: 12, color: '#DC2626' }}>Could not load booking details.</div>
-                  ) : detail ? (
-                    <BookingDetail detail={detail} />
+                  ) : detail?.id === b.id && detail.data?.error ? (
+                    <div style={{ fontSize: 12, color: '#DC2626' }}>{detail.data.message || 'Could not load booking details.'}</div>
+                  ) : detail?.id === b.id ? (
+                    <BookingDetail detail={detail.data} />
                   ) : null}
                 </div>
               )}

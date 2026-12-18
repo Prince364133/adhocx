@@ -25,6 +25,7 @@ export class RolesGuard implements CanActivate {
     const rawUserRole = String(user.role).trim().toUpperCase();
     const roleAliases: Record<string, string> = {
       CORP_ADMIN: UserRole.CORPORATE_ADMIN,
+      MANAGER: UserRole.CORPORATE_MANAGER,
       CORP_MANAGER: UserRole.CORPORATE_MANAGER,
       COMMUTER: UserRole.EMPLOYEE,
     };

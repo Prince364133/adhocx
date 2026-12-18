@@ -26,7 +26,13 @@ export class CorporateManagerRequestsController {
     @Query('status') status: string | undefined,
     @Req() req: any,
   ) {
-    return this.requests.listRequests(tenantId, req.user?.id, req.user?.role, status);
+    return this.requests.listRequests(
+      tenantId,
+      req.user?.id,
+      req.user?.role,
+      status,
+      req?.corporateOfficeScope,
+    );
   }
 
   @Post(':id/manager-requests/:requestId/review')
@@ -47,6 +53,7 @@ export class CorporateManagerRequestsController {
       req.user?.role,
       body?.decision,
       body?.notes,
+      req?.corporateOfficeScope,
     );
   }
 }

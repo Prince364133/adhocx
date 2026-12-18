@@ -175,6 +175,14 @@ export interface UpdateCorporateEmployeeDto {
   managerUserId?: string | null;
 }
 
+export interface SetEmployeeManagerAccessDto {
+  /** Corporate role to grant (CORP_SUPER_ADMIN, HR, TRANSPORT, FINANCE, SAFETY, READ_ONLY).
+   *  Pass null to remove manager access and return the login to EMPLOYEE. */
+  corporateRole?: string | null;
+  /** Office scope for the granted role; empty/omitted = all offices of the tenant. */
+  officeIds?: string[];
+}
+
 export interface CreateEmployeeLocationDto {
   addressText: string;
   landmark?: string;
