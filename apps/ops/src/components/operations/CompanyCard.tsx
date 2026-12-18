@@ -76,7 +76,6 @@ export const CompanyCard: React.FC<CompanyCardProps> = ({
 
   const quickActions = [
     { key: 'map', label: 'Map', title: 'Fleet Live Map', path: '/map', icon: <MapPin size={13} /> },
-    { key: 'employees', label: 'Staff', title: 'Employees Directory', path: '/employees', icon: <Users size={13} /> },
   ];
 
   return (

@@ -487,8 +487,110 @@ export class CorporateRoutingController {
     });
   }
 
-  private async queryRoutes(params: {
-    /** WS-F office scope of a corporate user (null = all offices). */
+  @Get('summary')
+  @Roles(UserRole.ADMIN, UserRole.OPS, UserRole.CORPORATE_ADMIN, UserRole.CORPORATE_MANAGER)
+  @CorporateTenantScoped()
+  @ApiOperation({ summary: 'Tenant-wide route counts, passenger totals, and status breakdown for routes & trips header/tabs' })
+  public async getRoutesSummary(
+    @Query('tenantId') tenantId?: string,
+    @Query('officeId') officeId?: string,
+    @Query('shiftDate') shiftDate?: string,
+    @Query('shiftTime') shiftTime?: string,
+    @Query('direction') direction?: 'LOGIN' | 'LOGOUT',
+    @Query('status') status?: string,
+    @Query('dispatchStatus') dispatchStatus?: string,
+    @Query('search') search?: string,
+    @Req() req?: any,
+  ) {
+    const role = req?.user?.role;
+    const isPlatformStaff = role === UserRole.ADMIN || role === UserRole.OPS;
+    if (!tenantId && !isPlatformStaff) {
+      throw new BadRequestException('tenantId query parameter is required');
+    }
+
+    const officeScope = req?.corporateOfficeScope ?? null;
+    const managerUserId = corporateManagerUserId(req?.user);
+    const tenantWhere = this.buildRouteWhere({
+      officeScope,
+      managerUserId,
+      tenantId: tenantId || undefined,
+    });
+
+    const hasFilters = Boolean(
+      officeId || shiftDate || shiftTime || direction || status || dispatchStatus || search?.trim(),
+    );
+    const filteredWhere = hasFilters
+      ? this.buildRouteWhere({
+          officeScope,
+          managerUserId,
+          tenantId: tenantId || undefined,
+          officeId: officeId || undefined,
+          shiftDate,
+          shiftTime,
+          direction,
+          status,
+          dispatchStatus,
+          search,
+        })
+      : tenantWhere;
+
+    const [statusGroups, driverAssigned, unfulfilled, filteredTotal] = await Promise.all([
+      this.db.corporateRoute.groupBy({
+        by: ['status'],
+        where: tenantWhere,
+        _count: { _all: true },
+        _sum: { assignedPassengerCount: true },
+      }),
+      this.db.corporateRoute.count({
+        where: {
+          ...tenantWhere,
+          OR: [
+            { driverId: { not: null } },
+            { status: { in: ['ASSIGNED', 'IN_TRANSIT', 'COMPLETED'] } },
+          ],
+        },
+      }),
+      this.db.corporateRoute.count({
+        where: {
+          ...tenantWhere,
+          dispatchStatus: 'NO_DRIVERS_FOUND',
+          driverId: null,
+        },
+      }),
+      hasFilters ? this.db.corporateRoute.count({ where: filteredWhere }) : Promise.resolve(-1),
+    ]);
+
+    const byStatus: Record<string, number> = {
+      PLANNED: 0,
+      DISPATCHING: 0,
+      ASSIGNED: 0,
+      IN_TRANSIT: 0,
+      COMPLETED: 0,
+      CANCELLED: 0,
+    };
+
+    let total = 0;
+    let passengers = 0;
+    for (const row of statusGroups) {
+      const count = row._count?._all ?? 0;
+      total += count;
+      passengers += row._sum?.assignedPassengerCount ?? 0;
+      if (row.status) {
+        byStatus[row.status] = count;
+      }
+    }
+
+    return {
+      total,
+      passengers,
+      driverAssigned,
+      unfulfilled,
+      byStatus,
+      filteredTotal: filteredTotal >= 0 ? filteredTotal : total,
+    };
+  }
+
+  private buildRouteWhere(params: {
     officeScope?: string[] | null;
     managerUserId?: string;
     tenantId?: string;
@@ -497,10 +599,6 @@ export class CorporateRoutingController {
     shiftTime?: string;
     direction?: 'LOGIN' | 'LOGOUT';
     status?: any;
-    limit?: string;
-    offset?: string;
-    includeStops?: string;
-    includeAnalytics?: string;
     dispatchStatus?: string;
     search?: string;
   }) {
@@ -511,18 +609,10 @@ export class CorporateRoutingController {
       shiftTime,
       direction,
       status,
-      limit,
-      offset,
-      includeStops,
-      includeAnalytics,
       dispatchStatus,
       search,
       managerUserId,
     } = params;
-
-    const take = Math.min(Math.max(Number.parseInt(limit ?? '', 10) || 500, 1), 1000);
-    const skip = Math.max(Number.parseInt(offset ?? '', 10) || 0, 0);
-    const shouldIncludeStops = includeStops === 'true' || Boolean(managerUserId);
 
     const where: any = {};
     if (tenantId) {
@@ -573,6 +663,40 @@ export class CorporateRoutingController {
         { stops: { some: { employee: { fullName: { contains: q, mode: 'insensitive' } } } } },
       ];
     }
+    return where;
+  }
+
+  private async queryRoutes(params: {
+    /** WS-F office scope of a corporate user (null = all offices). */
+    officeScope?: string[] | null;
+    managerUserId?: string;
+    tenantId?: string;
+    officeId?: string;
+    shiftDate?: string;
+    shiftTime?: string;
+    direction?: 'LOGIN' | 'LOGOUT';
+    status?: any;
+    limit?: string;
+    offset?: string;
+    includeStops?: string;
+    includeAnalytics?: string;
+    dispatchStatus?: string;
+    search?: string;
+  }) {
+    const {
+      tenantId,
+      limit,
+      offset,
+      includeStops,
+      includeAnalytics,
+      managerUserId,
+    } = params;
+
+    const take = Math.min(Math.max(Number.parseInt(limit ?? '', 10) || 500, 1), 1000);
+    const skip = Math.max(Number.parseInt(offset ?? '', 10) || 0, 0);
+    const shouldIncludeStops = includeStops === 'true' || Boolean(managerUserId);
+
+    const where = this.buildRouteWhere(params);
 
     const routes: any[] = await this.db.corporateRoute.findMany({
       where,

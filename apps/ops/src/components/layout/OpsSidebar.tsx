@@ -16,7 +16,6 @@ import {
   ShieldAlert,
   Truck,
   UserCheck,
-  Users,
 } from 'lucide-react';
 import { opsApi } from '../../lib/api/opsClient';
 import { CorporateTenantOption } from '../../lib/api/opsTypes';
@@ -31,7 +30,7 @@ interface NavItem {
 
 type SidebarPanel = 'operations' | 'company';
 
-type CompanyNavKey = 'routes' | 'map' | 'employees';
+type CompanyNavKey = 'routes' | 'map';
 
 interface CompanySubNavItem {
   key: CompanyNavKey;
@@ -109,13 +108,6 @@ const COMPANY_SUB_ITEMS: CompanySubNavItem[] = [
     description: 'Real-time vehicle tracking',
     icon: <MapPin size={16} />,
   },
-  {
-    key: 'employees',
-    label: 'Employees',
-    shortLabel: 'Employees',
-    description: 'Commuters & office hubs',
-    icon: <Users size={16} />,
-  },
 ];
 
 function isCompanyWorkspacePath(pathname: string): boolean {
@@ -124,8 +116,6 @@ function isCompanyWorkspacePath(pathname: string): boolean {
     pathname.startsWith('/routes/') ||
     pathname === '/map' ||
     pathname.startsWith('/map/') ||
-    pathname === '/employees' ||
-    pathname.startsWith('/employees/') ||
     pathname === '/planner' ||
     pathname.startsWith('/planner/')
   );
@@ -138,7 +128,6 @@ function resolveSidebarPanel(pathname: string): SidebarPanel {
 
 function resolveCompanyNavKey(pathname: string): CompanyNavKey {
   if (pathname === '/map' || pathname.startsWith('/map/')) return 'map';
-  if (pathname === '/employees' || pathname.startsWith('/employees/')) return 'employees';
   return 'routes';
 }
 
@@ -229,8 +218,6 @@ export const OpsSidebar: React.FC = () => {
     switch (key) {
       case 'map':
         return tenantQuery ? `/map?${tenantQuery}` : '/map';
-      case 'employees':
-        return tenantQuery ? `/employees?${tenantQuery}` : '/employees';
       case 'routes':
       default:
         return tenantQuery ? `/routes?${tenantQuery}` : '/routes';

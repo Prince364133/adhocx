@@ -1001,3 +1001,12 @@ export interface EligibleDriversResponse {
   totalDrivers: number;
   eligibleDriversCount: number;
 }
+
+export interface CorporateRoutesSummary {
+  total: number;
+  passengers: number;
+  driverAssigned: number;
+  unfulfilled: number;
+  byStatus: Record<string, number>;
+  filteredTotal?: number;
+}
