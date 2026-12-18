@@ -161,6 +161,7 @@ export const ManualAssignmentDrawer: React.FC<ManualAssignmentDrawerProps> = ({
   const [eligibleDriversData, setEligibleDriversData] = useState<EligibleDriversResponse | null>(null);
   const [driversLoading, setDriversLoading] = useState(false);
   const [selectedDriverId, setSelectedDriverId] = useState<string>('');
+  const [driverSearch, setDriverSearch] = useState<string>('');
 
   // Form Reason & Submission
   const [selectedReason, setSelectedReason] = useState<string>(ASSIGNMENT_REASONS[0]);
@@ -173,6 +174,7 @@ export const ManualAssignmentDrawer: React.FC<ManualAssignmentDrawerProps> = ({
     if (isOpen) {
       setFormError(null);
       setIsChangingRoute(false);
+      setDriverSearch('');
       if (initialRoute) {
         setActiveTab('OPTION_B');
         setSelectedExistingRouteId(initialRoute.id);
@@ -357,6 +359,30 @@ export const ManualAssignmentDrawer: React.FC<ManualAssignmentDrawerProps> = ({
   const ineligibleDrivers = useMemo(() => {
     return (eligibleDriversData?.drivers || []).filter((d) => !d.isEligible);
   }, [eligibleDriversData]);
+
+  const filteredEligibleDrivers = useMemo(() => {
+    const q = driverSearch.trim().toLowerCase();
+    if (!q) return eligibleDrivers;
+    return eligibleDrivers.filter((d) => {
+      const name = d.fullName.toLowerCase();
+      const phone = (d.phone || '').toLowerCase();
+      const plate = (d.matchedVehicle?.registrationNumber || '').toLowerCase();
+      const model = (d.matchedVehicle?.model || '').toLowerCase();
+      return name.includes(q) || phone.includes(q) || plate.includes(q) || model.includes(q);
+    });
+  }, [eligibleDrivers, driverSearch]);
+
+  const filteredIneligibleDrivers = useMemo(() => {
+    const q = driverSearch.trim().toLowerCase();
+    if (!q) return ineligibleDrivers;
+    return ineligibleDrivers.filter((d) => {
+      const name = d.fullName.toLowerCase();
+      const phone = (d.phone || '').toLowerCase();
+      const plate = (d.matchedVehicle?.registrationNumber || '').toLowerCase();
+      const model = (d.matchedVehicle?.model || '').toLowerCase();
+      return name.includes(q) || phone.includes(q) || plate.includes(q) || model.includes(q);
+    });
+  }, [ineligibleDrivers, driverSearch]);
 
   const selectedDriver = useMemo(() => {
     return eligibleDriversData?.drivers.find((d) => d.driverId === selectedDriverId);
@@ -1294,14 +1320,48 @@ export const ManualAssignmentDrawer: React.FC<ManualAssignmentDrawerProps> = ({
             </div>
           )}
 
+          {/* Search drivers */}
+          {activeRoute && (eligibleDrivers.length > 0 || ineligibleDrivers.length > 0) && (
+            <div style={{ position: 'relative' }}>
+              <Search
+                size={15}
+                style={{
+                  position: 'absolute',
+                  left: 12,
+                  top: '50%',
+                  transform: 'translateY(-50%)',
+                  color: '#64748B',
+                }}
+              />
+              <input
+                type="text"
+                value={driverSearch}
+                onChange={(e) => setDriverSearch(e.target.value)}
+                placeholder="Search driver by name, phone, or vehicle plate..."
+                style={{
+                  width: '100%',
+                  height: '38px',
+                  borderRadius: '8px',
+                  border: '1px solid #CBD5E1',
+                  padding: '0 12px 0 36px',
+                  fontSize: '13px',
+                  color: '#0F172A',
+                  backgroundColor: '#FFFFFF',
+                  outline: 'none',
+                  boxSizing: 'border-box',
+                }}
+              />
+            </div>
+          )}
+
           {/* Eligible drivers radio cards (when > 0) */}
-          {eligibleDrivers.length > 0 && (
+          {filteredEligibleDrivers.length > 0 && (
             <div
               role="radiogroup"
               aria-label="Select an eligible driver"
               style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '240px', overflowY: 'auto' }}
             >
-              {eligibleDrivers.map((driver) => {
+              {filteredEligibleDrivers.map((driver) => {
                 const isSelected = selectedDriverId === driver.driverId;
                 return (
                   <div
@@ -1376,7 +1436,7 @@ export const ManualAssignmentDrawer: React.FC<ManualAssignmentDrawerProps> = ({
           )}
 
           {/* Ineligible drivers collapsible panel */}
-          {ineligibleDrivers.length > 0 && (
+          {filteredIneligibleDrivers.length > 0 && (
             <div
               style={{
                 borderRadius: '10px',
@@ -1405,7 +1465,7 @@ export const ManualAssignmentDrawer: React.FC<ManualAssignmentDrawerProps> = ({
                 }}
               >
                 <span style={{ fontSize: '13px', fontWeight: 600, color: '#0F172A' }}>
-                  Ineligible drivers ({ineligibleDrivers.length})
+                  Ineligible drivers ({filteredIneligibleDrivers.length})
                 </span>
                 <span
                   style={{
@@ -1425,7 +1485,7 @@ export const ManualAssignmentDrawer: React.FC<ManualAssignmentDrawerProps> = ({
               {/* Scrollable Driver List */}
               {showIneligible && (
                 <div style={{ maxHeight: '236px', overflowY: 'auto' }}>
-                  {ineligibleDrivers.map((driver) => {
+                  {filteredIneligibleDrivers.map((driver) => {
                     const reason = (driver.rejectionReason || '').toLowerCase();
                     const isOffline = reason.includes('offline');
                     const isClash = reason.includes('overlap') || reason.includes('clash') || reason.includes('turnaround');

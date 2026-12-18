@@ -577,3 +577,36 @@ describe('E. GET my-offer and GET driver-offers agree', () => {
     expect(await ctrl.getDriverOffers({ user: { id: 'u-drv-new' } })).toEqual({ hasActiveOffer: false });
   });
 });
+
+describe('F. ops.offerDriverToRoute sends directed offer before assignment', () => {
+  const PICKUP = iso('2026-11-10T03:00:00.000Z');
+
+  it('sends offer to driver app (stays DISPATCHING/OFFERED) and assigns only after acceptRouteOffer', async () => {
+    const { db, dispatch, ops } = build();
+    attachDriverOffers(db);
+    const id = addRoute(db, PICKUP, { status: 'PLANNED', dispatchStatus: 'NO_DRIVERS_FOUND' });
+
+    const offered: any = await ops.offerDriverToRoute(
+      id,
+      { driverId: 'drv-new', reason: 'Manual ops driver request' },
+      { id: 'u-ops', role: 'OPS' },
+    );
+
+    expect(offered).toMatchObject({
+      success: true,
+      routeId: id,
+      status: 'OFFERED',
+      offeredToDriverId: 'drv-new',
+    });
+
+    const beforeAccept = db.tables.corporateRoute.get(id)!;
+    expect(beforeAccept.status).toBe('DISPATCHING');
+    expect(beforeAccept.dispatchStatus).toBe('OFFERED');
+    expect(beforeAccept.driverId).toBeFalsy();
+
+    await dispatch.acceptRouteOffer(id, 'drv-new');
+    const afterAccept = db.tables.corporateRoute.get(id)!;
+    expect(afterAccept.status).toBe('ASSIGNED');
+    expect(afterAccept.driverId).toBe('drv-new');
+  });
+});

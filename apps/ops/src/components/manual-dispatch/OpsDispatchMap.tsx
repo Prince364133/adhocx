@@ -11,11 +11,16 @@ import { resolveVehicleModelKey } from '../maps/vehicleModels';
 interface Props {
   routePoints: OpsRoutePointDto[];
   encodedPolyline?: string | null;
+  decodedPath?: Array<{ lat: number; lng: number }> | null;
   requirements?: OpsManualRequirementListItemDto[];
   selectedRequirementId?: string | null;
   onSelectRequirement?: (item: OpsManualRequirementListItemDto) => void;
   drivers: OpsOnlineDriverDto[];
   selectedDriverId: string | null;
+  hoveredDriverId?: string | null;
+  fitPoints?: Array<{ lat: number; lng: number }>;
+  fitKey?: string | null;
+  fitPaddingRight?: number;
   onSelectDriver: (driver: OpsOnlineDriverDto) => void;
   onAssignDriver: (driver: OpsOnlineDriverDto) => void;
   onOpenDrivers?: () => void;
@@ -165,11 +170,16 @@ function clusterKey(lat: number, lng: number, zoom: number): string {
 export const OpsDispatchMap: React.FC<Props> = ({
   routePoints,
   encodedPolyline,
+  decodedPath = null,
   requirements = [],
   selectedRequirementId,
   onSelectRequirement,
   drivers,
   selectedDriverId,
+  hoveredDriverId = null,
+  fitPoints,
+  fitKey = null,
+  fitPaddingRight = 44,
   onSelectDriver,
   onAssignDriver,
   onOpenDrivers,
@@ -186,14 +196,18 @@ export const OpsDispatchMap: React.FC<Props> = ({
   const pickupCircleRef = useRef<any>(null);
   const infoWindowRef = useRef<any>(null);
   const didInitialFitRef = useRef(false);
+  const lastFitKeyRef = useRef<string | null>(null);
   const driversRef = useRef(drivers);
   const selectedDriverIdRef = useRef(selectedDriverId);
+  const hoveredDriverIdRef = useRef(hoveredDriverId);
   const [mapReady, setMapReady] = useState(false);
+  const [mapInstanceReady, setMapInstanceReady] = useState(false);
   const [mapError, setMapError] = useState<string | null>(null);
   const [zoom, setZoom] = useState(12);
 
   driversRef.current = drivers;
   selectedDriverIdRef.current = selectedDriverId;
+  hoveredDriverIdRef.current = hoveredDriverId;
 
   const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_KEY || '';
 
@@ -271,6 +285,7 @@ export const OpsDispatchMap: React.FC<Props> = ({
       if (!infoWindowRef.current && google.maps.InfoWindow) {
         infoWindowRef.current = new google.maps.InfoWindow();
       }
+      setMapInstanceReady(true);
     })();
 
     return () => {
@@ -311,7 +326,7 @@ export const OpsDispatchMap: React.FC<Props> = ({
   useEffect(() => {
     const map = mapRef.current;
     const google = (window as any).google;
-    if (!map || !google?.maps || !mapReady) return;
+    if (!map || !google?.maps || !mapReady || !mapInstanceReady) return;
     let cancelled = false;
     clearRouteOverlay();
 
@@ -363,14 +378,15 @@ export const OpsDispatchMap: React.FC<Props> = ({
         map,
       });
       pickupCircleRef.current = circle;
-      const circleBounds = circle.getBounds?.();
-      if (circleBounds) {
-        bounds.union(circleBounds);
-      }
-
-      if (!bounds.isEmpty()) {
-        map.fitBounds(bounds, { top: 44, right: 44, bottom: 44, left: 44 });
-        didInitialFitRef.current = true;
+      if (!fitPoints) {
+        const circleBounds = circle.getBounds?.();
+        if (circleBounds) {
+          bounds.union(circleBounds);
+        }
+        if (!bounds.isEmpty()) {
+          map.fitBounds(bounds, { top: 44, right: fitPaddingRight, bottom: 44, left: 44 });
+          didInitialFitRef.current = true;
+        }
       }
     }
 
@@ -426,7 +442,7 @@ export const OpsDispatchMap: React.FC<Props> = ({
       });
     };
 
-    // Prefer server-computed shortest/optimized Google Routes v2 polyline, then client DirectionsService.
+    // Prefer server-computed shortest/optimized Google Routes v2 polyline, then decodedPath, then client DirectionsService.
     if (encodedPolyline && google.maps.geometry?.encoding?.decodePath) {
       try {
         const decoded = google.maps.geometry.encoding.decodePath(encodedPolyline);
@@ -438,7 +454,20 @@ export const OpsDispatchMap: React.FC<Props> = ({
           };
         }
       } catch {
-        // fall through to DirectionsService
+        // fall through to decodedPath / DirectionsService
+      }
+    }
+
+    if (decodedPath && decodedPath.length >= 2) {
+      const validPath = decodedPath.filter(
+        (p) => Number.isFinite(Number(p.lat)) && Number.isFinite(Number(p.lng)),
+      );
+      if (validPath.length >= 2) {
+        drawDetailedLine(validPath.map((p) => ({ lat: Number(p.lat), lng: Number(p.lng) })));
+        return () => {
+          cancelled = true;
+          clearRouteOverlay();
+        };
       }
     }
 
@@ -456,22 +485,10 @@ export const OpsDispatchMap: React.FC<Props> = ({
         },
         (result: any, status: string) => {
           if (cancelled) return;
-          if (status !== 'OK' || !result?.routes?.[0]) {
-            drawFallback();
-            return;
+          if (status === 'OK' && result?.routes?.[0]?.overview_path) {
+            drawDetailedLine(result.routes[0].overview_path);
           }
-          drawDetailedLine(result.routes[0].overview_path);
         },
-      );
-    } else {
-      drawFallback();
-    }
-
-    function drawFallback() {
-      if (cancelled || routePoints.length < 2) return;
-      drawDetailedLine(
-        routePoints.map((p) => ({ lat: p.latitude, lng: p.longitude })),
-        true,
       );
     }
 
@@ -479,7 +496,27 @@ export const OpsDispatchMap: React.FC<Props> = ({
       cancelled = true;
       clearRouteOverlay();
     };
-  }, [mapReady, routePoints, encodedPolyline]);
+  }, [mapReady, mapInstanceReady, routePoints, encodedPolyline, decodedPath, fitPoints, fitPaddingRight]);
+
+  // Fit bounds to explicit fitPoints (Pickup 1, office, and nearest 5 eligible drivers) once per fitKey
+  useEffect(() => {
+    const map = mapRef.current;
+    const google = (window as any).google;
+    if (!map || !google?.maps || !mapInstanceReady || !fitPoints || fitPoints.length === 0) return;
+    if (fitKey && lastFitKeyRef.current === fitKey) return;
+
+    const bounds = new google.maps.LatLngBounds();
+    for (const pt of fitPoints) {
+      if (Number.isFinite(pt.lat) && Number.isFinite(pt.lng)) {
+        bounds.extend({ lat: pt.lat, lng: pt.lng });
+      }
+    }
+    if (!bounds.isEmpty()) {
+      map.fitBounds(bounds, { top: 52, right: fitPaddingRight, bottom: 52, left: 52 });
+      didInitialFitRef.current = true;
+      lastFitKeyRef.current = fitKey ?? '__fitted__';
+    }
+  }, [mapInstanceReady, fitPoints, fitKey, fitPaddingRight]);
 
   // Keep Google Maps viewport crisp when the docked assignment panel opens/closes beside it.
   useEffect(() => {
@@ -539,34 +576,42 @@ export const OpsDispatchMap: React.FC<Props> = ({
   useEffect(() => {
     const map = mapRef.current;
     const google = (window as any).google;
-    if (!map || !google?.maps || !mapReady) return;
+    if (!map || !google?.maps || !mapReady || !mapInstanceReady) return;
     clearDriverOverlay();
 
     const locatedDrivers = drivers.filter(
       (d) => Number.isFinite(d.currentLat) && Number.isFinite(d.currentLng),
     );
 
-    if (!didInitialFitRef.current && routePoints.length === 0 && locatedDrivers.length > 0) {
+    if (!didInitialFitRef.current && !fitPoints && routePoints.length === 0 && locatedDrivers.length > 0) {
       const bounds = new google.maps.LatLngBounds();
       for (const d of locatedDrivers) {
         bounds.extend({ lat: d.currentLat!, lng: d.currentLng! });
       }
       if (!bounds.isEmpty()) {
-        map.fitBounds(bounds, { top: 48, right: 48, bottom: 48, left: 48 });
+        map.fitBounds(bounds, { top: 48, right: fitPaddingRight, bottom: 48, left: 48 });
         didInitialFitRef.current = true;
       }
     }
 
-    // Lightweight grid clustering for dense fleets.
+    // Lightweight grid clustering for dense fleets (always keep selected/hovered driver unclustered).
     const clusters = new Map<string, OpsOnlineDriverDto[]>();
+    const pinnedDrivers: OpsOnlineDriverDto[] = [];
     for (const driver of locatedDrivers) {
+      if (
+        driver.driverId === selectedDriverIdRef.current ||
+        driver.driverId === hoveredDriverIdRef.current
+      ) {
+        pinnedDrivers.push(driver);
+        continue;
+      }
       const key = clusterKey(driver.currentLat!, driver.currentLng!, zoom);
       const list = clusters.get(key) ?? [];
       list.push(driver);
       clusters.set(key, list);
     }
 
-    for (const group of clusters.values()) {
+    for (const group of [...clusters.values(), ...pinnedDrivers.map((d) => [d])]) {
       if (group.length > 1 && zoom < 15) {
         const avgLat = group.reduce((s, d) => s + d.currentLat!, 0) / group.length;
         const avgLng = group.reduce((s, d) => s + d.currentLng!, 0) / group.length;
@@ -596,12 +641,13 @@ export const OpsDispatchMap: React.FC<Props> = ({
       for (const driver of group) {
         const pos = { lat: driver.currentLat!, lng: driver.currentLng! };
         const selected = driver.driverId === selectedDriverIdRef.current;
+        const hovered = driver.driverId === hoveredDriverIdRef.current;
         const marker = new google.maps.Marker({
           position: pos,
           map,
-          icon: driverCarIcon(driver, selected),
+          icon: driverCarIcon(driver, selected || hovered),
           title: `${driver.name} · ${driver.vehicleType || 'Cab'}`,
-          zIndex: selected ? 400 : 250,
+          zIndex: hovered ? 450 : selected ? 400 : 250,
         });
         marker.addListener('click', () => {
           onSelectDriver(driver);
@@ -638,7 +684,7 @@ export const OpsDispatchMap: React.FC<Props> = ({
     return () => {
       clearDriverOverlay();
     };
-  }, [mapReady, drivers, selectedDriverId, zoom, routePoints.length, onSelectDriver, onAssignDriver]);
+  }, [mapReady, mapInstanceReady, drivers, selectedDriverId, hoveredDriverId, zoom, routePoints.length, fitPoints, fitPaddingRight, onSelectDriver, onAssignDriver]);
 
   if (mapError) {
     return (

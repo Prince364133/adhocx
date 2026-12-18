@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { Suspense, useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { useSearchParams } from 'next/navigation';
 import {
   RefreshCw,
   Search,
@@ -84,7 +85,12 @@ function getInitials(name?: string | null): string {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
-export default function AssignmentsPage() {
+function AssignmentsPageContent() {
+  const searchParams = useSearchParams();
+  const urlTenantId = searchParams.get('tenantId')?.trim() || '';
+  const urlRouteId = searchParams.get('routeId')?.trim() || '';
+  const autoOpenedRouteRef = useRef<string | null>(null);
+
   // Routes & Filter State
   const [routes, setRoutes] = useState<CorporateRouteItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -93,7 +99,7 @@ export default function AssignmentsPage() {
   // Filters
   const [activeTab, setActiveTab] = useState<string>('ALL');
   const [search, setSearch] = useState<string>('');
-  const [selectedTenantId, setSelectedTenantId] = useState<string>('ALL');
+  const [selectedTenantId, setSelectedTenantId] = useState<string>(urlTenantId || 'ALL');
   const [selectedOfficeId, setSelectedOfficeId] = useState<string>('ALL');
   const [selectedDirection, setSelectedDirection] = useState<string>('ALL');
 
@@ -188,6 +194,35 @@ export default function AssignmentsPage() {
   useEffect(() => {
     loadRoutes();
   }, [loadRoutes]);
+
+  // Auto-open ManualAssignmentDrawer when navigated with ?routeId=...
+  useEffect(() => {
+    if (!urlRouteId || autoOpenedRouteRef.current === urlRouteId) return;
+    const matched = routes.find((r) => r.id === urlRouteId);
+    if (matched) {
+      autoOpenedRouteRef.current = urlRouteId;
+      setAssignmentDrawerTargetRoute(matched);
+      setIsAssignmentDrawerOpen(true);
+      return;
+    }
+    if (loading) return;
+
+    let cancelled = false;
+    autoOpenedRouteRef.current = urlRouteId;
+    void opsApi
+      .getRouteById(urlRouteId, false)
+      .then((route) => {
+        if (cancelled) return;
+        setAssignmentDrawerTargetRoute(route);
+        setIsAssignmentDrawerOpen(true);
+      })
+      .catch(() => {
+        // leave list visible if route lookup fails
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [urlRouteId, routes, loading]);
 
   // Derived KPI Stats
   const stats = useMemo(() => {
@@ -1507,5 +1542,13 @@ export default function AssignmentsPage() {
         }}
       />
     </div>
+  );
+}
+
+export default function AssignmentsPage() {
+  return (
+    <Suspense fallback={<div style={{ padding: 32, fontSize: 13, color: '#64748B' }}>Loading assignments...</div>}>
+      <AssignmentsPageContent />
+    </Suspense>
   );
 }

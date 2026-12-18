@@ -111,6 +111,25 @@ export class CorporateOperationsController {
     return this.ops.assignDriverToRoute(routeId, dto, { id: req.user?.id, role: req.user?.role });
   }
 
+  @Post('routes/:id/offer')
+  @HttpCode(200)
+  @Roles(UserRole.ADMIN, UserRole.OPS)
+  @CorporateResource('route', 'id')
+  @ApiOperation({
+    summary:
+      'Send a directed corporate route request (60s offer card) to an eligible driver; route becomes ASSIGNED only after the driver accepts in the driver app.',
+  })
+  @ApiResponse({ status: 200, description: 'Offer request sent to driver app' })
+  @ApiResponse({ status: 400, description: 'Invalid driver or route state' })
+  @ApiResponse({ status: 409, description: 'Driver ineligible, holding another offer, or route conflict' })
+  public async offerDriver(
+    @Param('id') routeId: string,
+    @Body() dto: AssignDriverDto,
+    @Req() req: any,
+  ) {
+    return this.ops.offerDriverToRoute(routeId, dto, { id: req.user?.id, role: req.user?.role });
+  }
+
   @Get('routes/:id/eligible-drivers')
   @Roles(UserRole.ADMIN, UserRole.OPS)
   @CorporateResource('route', 'id')

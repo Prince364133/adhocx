@@ -42,6 +42,7 @@ import {
   OperationsAnalyticsDashboard,
   OperationsExceptionsResponse,
   EligibleDriversResponse,
+  CorporateRoutesSummary,
 } from './opsTypes';
 import {
   getStoredOpsToken,
@@ -515,12 +516,33 @@ export const opsApi = {
     if (params.dispatchStatus) q.set('dispatchStatus', params.dispatchStatus);
     if (params.search?.trim()) q.set('search', params.search.trim());
     if (params.limit) q.set('limit', String(params.limit));
-    if (params.offset) q.set('offset', String(params.offset));
+    if (params.offset !== undefined) q.set('offset', String(params.offset));
     if (params.includeStops) q.set('includeStops', 'true');
     if (params.includeAnalytics) q.set('includeAnalytics', 'true');
 
     const query = q.toString();
     return request<CorporateRouteItem[]>(`/corporate/routes${query ? `?${query}` : ''}`);
+  },
+
+  getRoutesSummary: async (params: {
+    tenantId?: string;
+    officeId?: string;
+    shiftDate?: string;
+    direction?: 'LOGIN' | 'LOGOUT';
+    status?: string;
+    dispatchStatus?: string;
+    search?: string;
+  }): Promise<CorporateRoutesSummary> => {
+    const q = new URLSearchParams();
+    if (params.tenantId && params.tenantId !== 'ALL') q.set('tenantId', params.tenantId);
+    if (params.officeId && params.officeId !== 'ALL') q.set('officeId', params.officeId);
+    if (params.shiftDate) q.set('shiftDate', params.shiftDate);
+    if (params.direction) q.set('direction', params.direction);
+    if (params.status) q.set('status', params.status);
+    if (params.dispatchStatus) q.set('dispatchStatus', params.dispatchStatus);
+    if (params.search?.trim()) q.set('search', params.search.trim());
+    const query = q.toString();
+    return request<CorporateRoutesSummary>(`/corporate/routes/summary${query ? `?${query}` : ''}`);
   },
 
   getRouteById: async (routeId: string, includeDirections = true): Promise<CorporateRouteItem> => {
@@ -705,6 +727,46 @@ export const opsApi = {
       method: 'POST',
       body: JSON.stringify(payload),
     });
+  },
+
+  offerDriverToRoute: async (
+    routeId: string,
+    payload: { driverId: string; reason?: string },
+  ): Promise<{
+    success: boolean;
+    routeId: string;
+    status: string;
+    offeredToDriverId?: string;
+    offeredDriverName?: string;
+    offerExpiresAt?: string;
+    message: string;
+  }> => {
+    return request<{
+      success: boolean;
+      routeId: string;
+      status: string;
+      offeredToDriverId?: string;
+      offeredDriverName?: string;
+      offerExpiresAt?: string;
+      message: string;
+    }>(`/corporate/ops/routes/${encodeURIComponent(routeId)}/offer`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  getCorporateRouteDispatchStatus: async (routeId: string): Promise<{
+    routeId: string;
+    hasActiveOffer: boolean;
+    remainingTtlSeconds: number;
+    activeOffer: {
+      routeId: string;
+      driverId: string;
+      offerExpiresAt?: string;
+      farePaise?: number;
+    } | null;
+  }> => {
+    return request(`/corporate/dispatch/routes/${encodeURIComponent(routeId)}/status`);
   },
 
   getEligibleDrivers: async (routeId: string): Promise<EligibleDriversResponse> => {

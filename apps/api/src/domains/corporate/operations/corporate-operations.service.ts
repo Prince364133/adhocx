@@ -594,6 +594,69 @@ export class CorporateOperationsService {
   }
 
   /**
+   * Sends a directed 60-second route request card to an ops-selected driver.
+   * For PLANNED / DISPATCHING routes, issues a live driver offer via CorporateDispatchService.offerRouteToDriver
+   * so the route transitions to ASSIGNED only after the driver accepts on their app.
+   * For ASSIGNED routes, delegates to reassignRoute (voiding prior unbatched earnings and issuing a direct offer).
+   */
+  async offerDriverToRoute(routeId: string, dto: AssignDriverDto, actor: OpsActor = {}) {
+    const driverId = dto?.driverId;
+    if (!driverId) throw new BadRequestException('driverId is required');
+    const reason =
+      typeof dto?.reason === 'string' && dto.reason.trim().length >= 3
+        ? dto.reason.trim()
+        : 'Manual driver request sent by operations desk';
+    if (reason.length > 500) throw new BadRequestException('reason must be at most 500 characters');
+
+    const db: any = this.db;
+    const route: any = await db.corporateRoute.findUnique({
+      where: { id: routeId },
+      select: { id: true, status: true, driverId: true },
+    });
+    if (!route) throw new NotFoundException(`Corporate route ${routeId} not found`);
+    if (route.status === 'COMPLETED' || route.status === 'CANCELLED') {
+      throw new ConflictException(`Cannot send driver request for a ${route.status} route`);
+    }
+
+    if (route.status === 'ASSIGNED') {
+      if (route.driverId === driverId) {
+        throw new ConflictException(`Driver is already assigned to route RT-${route.id.slice(0, 8).toUpperCase()}`);
+      }
+      const reassigned = await this.reassignRoute(routeId, { newDriverId: driverId, reason }, actor);
+      const dispatchRes = reassigned.dispatch ?? {};
+      if (dispatchRes.status === 'QUEUED') {
+        throw new ConflictException(dispatchRes.reason || 'Driver is no longer available for an offer');
+      }
+      return {
+        success: true,
+        routeId,
+        status: dispatchRes.status || 'OFFERED',
+        offeredToDriverId: dispatchRes.offeredToDriverId || driverId,
+        offeredDriverName: dispatchRes.offeredDriverName,
+        offerExpiresAt: dispatchRes.offerExpiresAt,
+        message: 'Route request sent to driver app',
+      };
+    }
+
+    const offerRes = await this.dispatch.offerRouteToDriver(routeId, driverId, {
+      actorUserId: actor.id,
+      actorRole: actor.role ?? 'ADMIN',
+      reason,
+      directedByOps: true,
+    });
+
+    return {
+      success: true,
+      routeId,
+      status: offerRes.status,
+      offeredToDriverId: offerRes.offeredToDriverId ?? driverId,
+      offeredDriverName: offerRes.offeredDriverName,
+      offerExpiresAt: offerRes.offerExpiresAt?.toISOString(),
+      message: 'Route request sent to driver app',
+    };
+  }
+
+  /**
    * Manually assigns or reassigns an eligible driver directly to a corporate route.
    * Works for PLANNED, DISPATCHING, and ASSIGNED routes.
    * Enforces all PRD eligibility checks, creates driver earnings, voids prior unbatched earnings on reassignment,
