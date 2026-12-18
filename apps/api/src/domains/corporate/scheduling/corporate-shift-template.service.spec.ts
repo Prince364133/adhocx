@@ -109,6 +109,7 @@ describe('CorporateShiftTemplateService manager workflows', () => {
       'tenant-1',
       'manager-1',
       UserRole.CORPORATE_MANAGER,
+      null,
     );
   });
 
@@ -455,9 +456,11 @@ describe('CorporateShiftTemplateService manager workflows', () => {
       employeeIds: ['employee-existing'],
       isActive: true,
     });
-    db.corporateEmployee.findMany.mockResolvedValue([
-      { id: 'employee-new', employeeCode: 'EMP-2', email: 'new@example.com' },
-    ]);
+    db.corporateEmployee.findMany
+      .mockResolvedValueOnce([{ id: 'employee-existing' }])
+      .mockResolvedValueOnce([
+        { id: 'employee-new', employeeCode: 'EMP-2', email: 'new@example.com' },
+      ]);
 
     const result = await service.importShiftEmployees(
       'tenant-1',

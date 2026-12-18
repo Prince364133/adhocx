@@ -6,7 +6,11 @@ import { ROLES_KEY } from '../src/common/decorators/roles.decorator';
 import { CORPORATE_RESOURCE_KEY } from '../src/common/decorators/corporate-resource.decorator';
 import { CorporateTenantController } from '../src/domains/corporate/tenants/corporate-tenant.controller';
 import { CorporateTenantService } from '../src/domains/corporate/tenants/corporate-tenant.service';
-import { CORPORATE_PERMISSION_KEY, CorporateRole } from '../src/domains/corporate/tenants/corporate-permissions';
+import {
+  CORPORATE_PERMISSION_KEY,
+  CORPORATE_ROLE_PERMISSIONS,
+  CorporateRole,
+} from '../src/domains/corporate/tenants/corporate-permissions';
 
 /**
  * GET /corporate/tenants/:id/employees/:employeeId/requests — commute history for the corporate
@@ -88,7 +92,7 @@ describe('Corporate portal: employee commute history endpoint', () => {
     expect(Reflect.getMetadata(CORPORATE_PERMISSION_KEY, fn)).toBe('employees:read');
   });
 
-  it('guard: own tenant allowed for HR / SAFETY / READ_ONLY; FINANCE (no employee PII) and cross-tenant are 403', async () => {
+  it('guard: own tenant allowed for portal Admin / Manager; FINANCE role lacks employee PII in matrix and cross-tenant/employee are 403', async () => {
     const guard = new CorporateAccessGuard(new Reflector(), db as any);
     const can = async (user: any, tenantId = T1.id) => {
       try {
@@ -101,11 +105,14 @@ describe('Corporate portal: employee commute history endpoint', () => {
         throw e;
       }
     };
+    expect(CORPORATE_ROLE_PERMISSIONS[CorporateRole.FINANCE].has('employees:read')).toBe(false);
+    expect(await can(corpUser(CorporateRole.CORP_SUPER_ADMIN))).toBe(true);
     expect(await can(corpUser(CorporateRole.HR))).toBe(true);
     expect(await can(corpUser(CorporateRole.SAFETY))).toBe(true);
     expect(await can(corpUser(CorporateRole.READ_ONLY))).toBe(true);
-    expect(await can(corpUser(CorporateRole.FINANCE))).toBe(false);
+    expect(await can(corpUser(CorporateRole.CORP_SUPER_ADMIN), T2.id)).toBe(false);
     expect(await can(corpUser(CorporateRole.HR), T2.id)).toBe(false);
+    expect(await can({ id: 'emp-user', role: UserRole.EMPLOYEE, corporateTenantId: T1.id, corporateEmployeeId: 'emp-a' })).toBe(false);
   });
 
   it('returns the employee requests newest first with stop timings and no OTP / pricing fields', async () => {

@@ -549,14 +549,15 @@ describe('D. invoice disputes and credit notes', () => {
     return inv;
   }
 
-  it('corporate roles may dispute only their own tenant invoices (FINANCE included)', async () => {
+  it('corporate admins may dispute only their own tenant invoices (managers/billing-restricted roles blocked)', async () => {
     const env = build();
     const inv = await invoiced(env);
     const other: any = env.db.insert('corporateInvoice', { id: 'inv-t2', tenantId: T2.id, invoiceNumber: 'INV-T2', subtotalPaise: 1000n, gstPaise: 50n, totalAmountPaise: 1050n, status: 'ISSUED' });
     const guard = new CorporateAccessGuard(new Reflector(), env.db as any);
 
     await expect(guard.canActivate(ctx(CorporateBillingController, 'raiseDispute', req(corpAdmin1, { params: { id: inv.id } })))).resolves.toBe(true);
-    await expect(guard.canActivate(ctx(CorporateBillingController, 'raiseDispute', req(finance1, { params: { id: inv.id } })))).resolves.toBe(true);
+    // Portal access uses authenticated portal role: CORPORATE_MANAGER (even with stale sub-role) is restricted from billing
+    await expect(guard.canActivate(ctx(CorporateBillingController, 'raiseDispute', req(finance1, { params: { id: inv.id } })))).rejects.toThrow(ForbiddenException);
     await expect(guard.canActivate(ctx(CorporateBillingController, 'raiseDispute', req(corpAdmin1, { params: { id: other.id } })))).rejects.toThrow(ForbiddenException);
     const readOnly = { ...finance1, corporateRole: 'READ_ONLY' };
     await expect(guard.canActivate(ctx(CorporateBillingController, 'raiseDispute', req(readOnly, { params: { id: inv.id } })))).rejects.toThrow(ForbiddenException);

@@ -117,7 +117,6 @@ export function SessionProvider({
     setTenantError(null);
 
     const MAX_RETRIES = 2;
-    let lastError: unknown = null;
 
     for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
       try {
@@ -138,17 +137,15 @@ export function SessionProvider({
           setOffices(officesResult.status === 'fulfilled' ? officesResult.value : []);
           return;
         } else {
-          lastError = tenantResult.reason;
           if (attempt < MAX_RETRIES) {
             await new Promise(resolve => setTimeout(resolve, 1000 * (attempt + 1)));
             continue;
           }
           setTenant(null);
-          setTenantError(lastError);
+          setTenantError(tenantResult.reason);
           setOffices(officesResult.status === 'fulfilled' ? officesResult.value : []);
         }
       } catch (err) {
-        lastError = err;
         if (attempt < MAX_RETRIES) {
           await new Promise(resolve => setTimeout(resolve, 1000 * (attempt + 1)));
           continue;

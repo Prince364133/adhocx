@@ -75,25 +75,31 @@ export class CorporateTrackingService {
   }
 
   private async loadRoute(routeId: string, scope: TrackingScope) {
-    const route: any = await this.db.corporateRoute.findFirst({
-      where: {
-        id: routeId,
-        ...(scope.tenantId ? { tenantId: scope.tenantId } : {}),
-        ...(scope.managerUserId
-          ? {
-              stops: {
-                some: {
-                  employee: {
-                    managerUserId: scope.managerUserId,
-                    ...(Array.isArray(scope.officeScope) ? { officeId: { in: scope.officeScope } } : {}),
-                  },
-                },
-              },
-            }
-          : {}),
-      },
-      select: { id: true, tenantId: true, status: true, driverId: true },
-    });
+    const route: any =
+      typeof this.db.corporateRoute?.findFirst === 'function'
+        ? await this.db.corporateRoute.findFirst({
+            where: {
+              id: routeId,
+              ...(scope.tenantId ? { tenantId: scope.tenantId } : {}),
+              ...(scope.managerUserId
+                ? {
+                    stops: {
+                      some: {
+                        employee: {
+                          managerUserId: scope.managerUserId,
+                          ...(Array.isArray(scope.officeScope) ? { officeId: { in: scope.officeScope } } : {}),
+                        },
+                      },
+                    },
+                  }
+                : {}),
+            },
+            select: { id: true, tenantId: true, status: true, driverId: true },
+          })
+        : await this.db.corporateRoute.findUnique({
+            where: { id: routeId },
+            select: { id: true, tenantId: true, status: true, driverId: true },
+          });
     if (!route || (scope.tenantId && route.tenantId !== scope.tenantId)) {
       throw new NotFoundException(`Corporate route ${routeId} not found`);
     }

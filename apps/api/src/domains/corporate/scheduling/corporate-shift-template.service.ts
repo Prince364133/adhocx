@@ -458,12 +458,16 @@ export class CorporateShiftTemplateService {
       },
     });
     if (!template) throw new NotFoundException('Shift template not found');
-    const managerEmployeeIds = actorRole === UserRole.CORPORATE_MANAGER
-      ? new Set(await this.managerEmployeeIds(tenantId, actorUserId!, officeScope))
-      : null;
+    const existingEmployeeIds: string[] = Array.isArray(template.employeeIds)
+      ? template.employeeIds
+      : [];
+    const managerEmployeeIds =
+      actorRole === UserRole.CORPORATE_MANAGER && existingEmployeeIds.length > 0
+        ? new Set(await this.managerEmployeeIds(tenantId, actorUserId!, officeScope))
+        : null;
     if (
       managerEmployeeIds &&
-      (template.employeeIds ?? []).some((id: string) => !managerEmployeeIds.has(id))
+      existingEmployeeIds.some((id: string) => !managerEmployeeIds.has(id))
     ) {
       throw new ForbiddenException('Shift template contains employees outside your assigned offices');
     }
@@ -868,7 +872,7 @@ export class CorporateShiftTemplateService {
       },
       select: { id: true },
     });
-    return rows.map((employee: { id: string }) => employee.id);
+    return (rows ?? []).map((employee: { id: string }) => employee.id);
   }
 
   private async validateEmployees(
