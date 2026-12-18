@@ -2,7 +2,7 @@ import { CorporateTenantService } from '../src/domains/corporate/tenants/corpora
 import { DatabaseService } from '../src/database/database.service';
 import { AuditService } from '../src/modules/audit/audit.service';
 import { H3Service } from '../src/modules/locations/h3.service';
-import { ConflictException, BadRequestException } from '@nestjs/common';
+import { ConflictException, BadRequestException, ServiceUnavailableException } from '@nestjs/common';
 import { CorporateTenantController } from '../src/domains/corporate/tenants/corporate-tenant.controller';
 
 describe('CorporateTenantService', () => {
@@ -344,6 +344,110 @@ describe('CorporateTenantService', () => {
         'tenant-101',
         expect.objectContaining({ managerUserId: 'manager-1' }),
       );
+    });
+
+    it('explains when a manager assignment phone belongs to a driver account', async () => {
+      mockDb.corporateEmployee.findFirst.mockResolvedValue({
+        id: 'emp-1',
+        fullName: 'Employee One',
+        email: 'employee@example.com',
+        phoneNumber: '9876543210',
+        userId: null,
+      });
+      mockDb.user.findFirst
+        .mockResolvedValueOnce({ id: 'driver-user-1', role: 'DRIVER' })
+        .mockResolvedValueOnce({ id: 'driver-user-1', role: 'DRIVER' });
+      mockDb.corporateEmployee.findUnique.mockResolvedValue({ userId: null });
+
+      await expect(
+        service.setEmployeeManagerAccess(
+          'tenant-101',
+          'emp-1',
+          { corporateRole: 'TRANSPORT' },
+          { role: 'ADMIN' },
+        ),
+      ).rejects.toThrow(
+        'This mobile number is already registered to a DRIVER account. Resolve the account conflict before assigning manager access.',
+      );
+    });
+
+    it('revokes existing sessions before promoting an employee account to manager', async () => {
+      const employee = {
+        id: 'emp-1',
+        fullName: 'Employee One',
+        email: 'employee@example.com',
+        phoneNumber: '9876543210',
+        userId: 'employee-user-1',
+      };
+      mockDb.corporateEmployee.findFirst.mockResolvedValue(employee);
+      mockDb.user.findFirst.mockResolvedValue({
+        id: 'employee-user-1',
+        role: 'EMPLOYEE',
+        corporateRole: null,
+        corporateOfficeIds: [],
+      });
+      const redis = { revokeUserSessions: jest.fn().mockResolvedValue(undefined) };
+      const serviceWithRedis = new CorporateTenantService(
+        mockDb as unknown as DatabaseService,
+        mockAudit as unknown as AuditService,
+        mockH3Service as unknown as H3Service,
+        mockGeocoder,
+        redis as any,
+        mockNotifications as any,
+      );
+
+      await serviceWithRedis.setEmployeeManagerAccess(
+        'tenant-101',
+        'emp-1',
+        { corporateRole: 'TRANSPORT', officeIds: [] },
+        { userId: 'admin-1', role: 'ADMIN' },
+      );
+
+      expect(redis.revokeUserSessions).toHaveBeenCalledWith('employee-user-1', true);
+      expect(mockDb.user.update).toHaveBeenCalledWith({
+        where: { id: 'employee-user-1' },
+        data: {
+          role: 'CORPORATE_MANAGER',
+          corporateRole: 'TRANSPORT',
+          corporateOfficeIds: [],
+        },
+      });
+    });
+
+    it('does not promote an employee if active sessions cannot be revoked', async () => {
+      const employee = {
+        id: 'emp-1',
+        fullName: 'Employee One',
+        email: 'employee@example.com',
+        phoneNumber: '9876543210',
+        userId: 'employee-user-1',
+      };
+      mockDb.corporateEmployee.findFirst.mockResolvedValue(employee);
+      mockDb.user.findFirst.mockResolvedValue({
+        id: 'employee-user-1',
+        role: 'EMPLOYEE',
+        corporateRole: null,
+        corporateOfficeIds: [],
+      });
+      const redis = { revokeUserSessions: jest.fn().mockRejectedValue(new Error('redis unavailable')) };
+      const serviceWithRedis = new CorporateTenantService(
+        mockDb as unknown as DatabaseService,
+        mockAudit as unknown as AuditService,
+        mockH3Service as unknown as H3Service,
+        mockGeocoder,
+        redis as any,
+        mockNotifications as any,
+      );
+
+      await expect(
+        serviceWithRedis.setEmployeeManagerAccess(
+          'tenant-101',
+          'emp-1',
+          { corporateRole: 'TRANSPORT', officeIds: [] },
+          { userId: 'admin-1', role: 'ADMIN' },
+        ),
+      ).rejects.toThrow(ServiceUnavailableException);
+      expect(mockDb.user.update).not.toHaveBeenCalled();
     });
 
     it('should create employee with geocoded coordinates and H3 cell index', async () => {

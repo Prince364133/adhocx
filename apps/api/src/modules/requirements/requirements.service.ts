@@ -851,7 +851,12 @@ export class RequirementsService implements OnModuleInit, OnModuleDestroy {
   /**
    * Get detailed requirement view including remaining slots, offer stats, and assigned drivers.
    */
-  async getRequirementDetails(id: string, vendorUserId: string, role?: string): Promise<RequirementDetailResponseDto> {
+  async getRequirementDetails(
+    id: string,
+    vendorUserId: string,
+    role?: string,
+    options?: { bypassVendorOwnership?: boolean },
+  ): Promise<RequirementDetailResponseDto> {
     if (!UUID_REGEX.test(id)) {
       throw new NotFoundException(`Requirement '${id}' not found`);
     }
@@ -893,7 +898,7 @@ export class RequirementsService implements OnModuleInit, OnModuleDestroy {
       throw new NotFoundException('Requirement not found');
     }
 
-    if (!isAdmin && (!vendor || requirement.vendorId !== vendor.id)) {
+    if (!isAdmin && !options?.bypassVendorOwnership && (!vendor || requirement.vendorId !== vendor.id)) {
       throw new ForbiddenException('Not authorized to access this requirement');
     }
     // The driver payout is internal: vendors never see it (pricing PRD 3 / 11), only admins do.
@@ -1002,7 +1007,11 @@ export class RequirementsService implements OnModuleInit, OnModuleDestroy {
   /**
    * Retry dispatch for a requirement marked NO_DRIVER_AVAILABLE.
    */
-  async retryRequirement(id: string, vendorUserId: string): Promise<RequirementDetailResponseDto> {
+  async retryRequirement(
+    id: string,
+    vendorUserId: string,
+    options?: { bypassVendorOwnership?: boolean },
+  ): Promise<RequirementDetailResponseDto> {
     if (!UUID_REGEX.test(id)) {
       throw new NotFoundException(`Requirement '${id}' not found`);
     }
@@ -1015,7 +1024,7 @@ export class RequirementsService implements OnModuleInit, OnModuleDestroy {
     }
 
     const isAdmin = user?.role === UserRole.ADMIN;
-    if (!isAdmin && (!vendor || requirement.vendorId !== vendor.id)) {
+    if (!isAdmin && !options?.bypassVendorOwnership && (!vendor || requirement.vendorId !== vendor.id)) {
       throw new ForbiddenException('Not authorized to retry this requirement');
     }
 
@@ -1044,7 +1053,7 @@ export class RequirementsService implements OnModuleInit, OnModuleDestroy {
       this.logger.warn(`Retry dispatch notice for ${id}: ${err.message}`);
     }
 
-    return this.getRequirementDetails(id, vendorUserId, user?.role);
+    return this.getRequirementDetails(id, vendorUserId, user?.role, options);
   }
 
   /**
@@ -1304,6 +1313,7 @@ export class RequirementsService implements OnModuleInit, OnModuleDestroy {
     vendorUserId: string,
     dto: CancelRequirementDto,
     role?: string,
+    options?: { bypassVendorOwnership?: boolean },
   ): Promise<RequirementResponseDto> {
     if (!UUID_REGEX.test(id)) {
       throw new NotFoundException(`Requirement '${id}' not found`);
@@ -1320,7 +1330,7 @@ export class RequirementsService implements OnModuleInit, OnModuleDestroy {
       throw new NotFoundException('Requirement not found');
     }
 
-    if (role !== UserRole.ADMIN && (!vendor || requirement.vendorId !== vendor.id)) {
+    if (role !== UserRole.ADMIN && !options?.bypassVendorOwnership && (!vendor || requirement.vendorId !== vendor.id)) {
       throw new ForbiddenException('Not authorized to cancel this requirement');
     }
 

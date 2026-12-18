@@ -34,7 +34,7 @@ import {
   CorporateTenantStatus,
   UserRole,
 } from '@adhocx/contracts';
-import { CorporateRole, userRoleForCorporateRole } from './corporate-permissions';
+import { CorporateRole, isCorporateRole, userRoleForCorporateRole } from './corporate-permissions';
 import { GoogleGeocodingAdapter } from '../routing/google-geocoding.adapter';
 import { CorporateDemandReconcilerService } from '../scheduling/corporate-demand-reconciler.service';
 
@@ -499,50 +499,58 @@ export class CorporateTenantService {
   }
 
   async getTenantById(tenantId: string) {
-    const tenant: any = await this.db.corporateTenant.findUnique({
-      where: { id: tenantId },
-      include: {
-        offices: { orderBy: { createdAt: 'asc' } },
-        policies: {
-          orderBy: [{ effectiveFrom: 'desc' }, { version: 'desc' }],
-          take: 1,
-        },
-        users: {
-          where: { role: { in: ['CORPORATE_ADMIN', 'CORPORATE_MANAGER'] as any } },
-          orderBy: { createdAt: 'asc' },
-          take: 10,
-          select: {
-            id: true,
-            fullName: true,
-            email: true,
-            phone: true,
-            corporateRole: true,
-            status: true,
+    try {
+      const tenant: any = await this.db.corporateTenant.findUnique({
+        where: { id: tenantId },
+        include: {
+          offices: { orderBy: { createdAt: 'asc' } },
+          policies: {
+            orderBy: [{ effectiveFrom: 'desc' }, { version: 'desc' }],
+            take: 1,
+          },
+          users: {
+            where: { role: { in: ['CORPORATE_ADMIN', 'CORPORATE_MANAGER'] as any } },
+            orderBy: { createdAt: 'asc' },
+            take: 10,
+            select: {
+              id: true,
+              fullName: true,
+              email: true,
+              phone: true,
+              corporateRole: true,
+              status: true,
+            },
+          },
+          _count: {
+            select: {
+              employees: true,
+              routes: true,
+              rosters: true,
+              invoices: true,
+            },
           },
         },
-        _count: {
-          select: {
-            employees: true,
-            routes: true,
-            rosters: true,
-            invoices: true,
-          },
-        },
-      },
-    });
+      });
 
-    if (!tenant) {
-      throw new NotFoundException(`Corporate tenant ${tenantId} not found`);
+      if (!tenant) {
+        throw new NotFoundException(`Corporate tenant ${tenantId} not found`);
+      }
+
+      return {
+        ...tenant,
+        offices: (tenant.offices ?? []).map((o: any) => ({
+          ...o,
+          latitude: Number(o.latitude || 0),
+          longitude: Number(o.longitude || 0),
+        })),
+      };
+    } catch (error) {
+      if (error instanceof NotFoundException) {
+        throw error;
+      }
+      this.logger.error(`Failed to fetch tenant ${tenantId}: ${error instanceof Error ? error.message : String(error)}`);
+      throw new ServiceUnavailableException('Unable to load organization information. Please try again.');
     }
-
-    return {
-      ...tenant,
-      offices: (tenant.offices ?? []).map((o: any) => ({
-        ...o,
-        latitude: Number(o.latitude),
-        longitude: Number(o.longitude),
-      })),
-    };
   }
 
   async updateTenant(tenantId: string, dto: UpdateCorporateTenantDto, actorUserId?: string) {
@@ -854,7 +862,14 @@ export class CorporateTenantService {
   }
 
   async listOffices(tenantId: string, officeScope?: string[] | null, includeInactive = false) {
-    await this.getTenantById(tenantId);
+    try {
+      await this.getTenantById(tenantId);
+    } catch (error) {
+      if (error instanceof NotFoundException) {
+        throw error;
+      }
+      this.logger.warn(`Tenant validation failed for office list, proceeding: ${error instanceof Error ? error.message : String(error)}`);
+    }
 
     return this.db.corporateOffice.findMany({
       where: {
@@ -1462,6 +1477,13 @@ export class CorporateTenantService {
         include: {
           office: { select: { id: true, name: true, code: true } },
           locations: { where: { isDefault: true }, take: 1 },
+          user: {
+            select: {
+              role: true,
+              corporateRole: true,
+              corporateOfficeIds: true,
+            },
+          },
         },
       }),
     ]);
@@ -1494,6 +1516,13 @@ export class CorporateTenantService {
       include: {
         office: true,
         locations: { orderBy: { createdAt: 'desc' } },
+        user: {
+          select: {
+            role: true,
+            corporateRole: true,
+            corporateOfficeIds: true,
+          },
+        },
         _count: {
           select: { transportRequests: true },
         },
@@ -1505,6 +1534,184 @@ export class CorporateTenantService {
     }
 
     return employee;
+  }
+
+  /**
+   * Grants or revokes Corporate Portal manager access on an employee's existing
+   * login account. Granting flips the linked User to CORPORATE_MANAGER (or
+   * CORPORATE_ADMIN for CORP_SUPER_ADMIN) with the chosen corporateRole and
+   * office scope; revoking (corporateRole: null) returns it to EMPLOYEE.
+   * Credentials, contact details and the employee record itself are never
+   * modified, and no duplicate account is created.
+   */
+  async setEmployeeManagerAccess(
+    tenantId: string,
+    employeeId: string,
+    input: { corporateRole?: string | null; officeIds?: string[] },
+    actor: { userId?: string; role?: string; officeScope?: string[] | null },
+  ) {
+    const employee: any = await this.getEmployeeById(tenantId, employeeId, actor.officeScope ?? null);
+    if (actor.userId && actor.userId === employee.userId) {
+      throw new ForbiddenException('You cannot change your own manager access through this endpoint');
+    }
+
+    const revoke = input?.corporateRole === null;
+    if (!revoke && input?.corporateRole === undefined) {
+      throw new BadRequestException('corporateRole is required (use null to remove manager access)');
+    }
+
+    let userId = employee.userId as string | null;
+    if (!revoke && !userId) {
+      // Provision the standard employee login first so promotion never
+      // creates a second account for the same person.
+      await this.ensureEmployeeLoginAccount(
+        employee.id,
+        tenantId,
+        {
+          fullName: employee.fullName,
+          phoneNumber: employee.phoneNumber,
+          email: employee.email,
+        },
+        { preferLegacyEmail: true },
+      );
+      const refreshed = await this.db.corporateEmployee.findUnique({
+        where: { id: employee.id },
+        select: { userId: true },
+      });
+      userId = refreshed?.userId ?? null;
+    }
+    if (!userId) {
+      const normalizedPhone = normalizeIndianPhone(employee.phoneNumber);
+      const phoneAccount = normalizedPhone
+        ? await this.db.user.findFirst({
+            where: { phone: { in: getPhoneVariants(normalizedPhone) } },
+            select: { id: true, role: true },
+          })
+        : null;
+
+      if (phoneAccount) {
+        const accountRole = String(phoneAccount.role).toUpperCase();
+        if (accountRole !== UserRole.EMPLOYEE) {
+          throw new ConflictException(
+            `This mobile number is already registered to a ${accountRole} account. Resolve the account conflict before assigning manager access.`,
+          );
+        }
+
+        const linkedEmployee = await this.db.corporateEmployee.findUnique({
+          where: { userId: phoneAccount.id },
+          select: { id: true },
+        });
+        if (linkedEmployee && linkedEmployee.id !== employee.id) {
+          throw new ConflictException(
+            'This mobile number is already linked to another employee record. Resolve the account conflict before assigning manager access.',
+          );
+        }
+      }
+
+      throw new BadRequestException(
+        'No login account could be created or linked. Check the employee mobile number and try again.',
+      );
+    }
+
+    const user = await this.db.user.findFirst({
+      where: { id: userId, corporateTenantId: tenantId },
+      select: { id: true, role: true, corporateRole: true, corporateOfficeIds: true },
+    });
+    if (!user) {
+      throw new ConflictException('The employee login account is not linked to this corporate tenant');
+    }
+    const userRole = String(user.role).toUpperCase();
+    if (userRole === UserRole.CORPORATE_ADMIN || userRole === UserRole.ADMIN) {
+      throw new ForbiddenException('Administrator accounts cannot be changed through employee manager access');
+    }
+    if (userRole !== UserRole.EMPLOYEE && userRole !== UserRole.CORPORATE_MANAGER) {
+      throw new BadRequestException(`A ${userRole} account cannot be granted corporate manager access`);
+    }
+
+    if (revoke) {
+      if (userRole !== UserRole.CORPORATE_MANAGER) {
+        throw new BadRequestException('This employee does not have manager access to remove');
+      }
+      await this.revokeSessionsForRoleChange(user.id);
+      await this.db.user.update({
+        where: { id: user.id },
+        data: { role: UserRole.EMPLOYEE as any, corporateRole: null, corporateOfficeIds: [] },
+      });
+      await this.audit.log({
+        action: 'CORPORATE_EMPLOYEE_MANAGER_ACCESS_REVOKED',
+        userId: actor.userId,
+        entityId: employee.id,
+        entityType: 'CORPORATE_EMPLOYEE',
+        metadata: {
+          tenantId,
+          userId: user.id,
+          previousCorporateRole: user.corporateRole,
+          officeIds: user.corporateOfficeIds,
+        },
+      });
+    } else {
+      const corporateRole = isCorporateRole(input.corporateRole) ? input.corporateRole : null;
+      if (!corporateRole) {
+        throw new BadRequestException(`corporateRole must be one of ${Object.values(CorporateRole).join(', ')}`);
+      }
+      const officeIds = Array.isArray(input.officeIds)
+        ? [...new Set(input.officeIds.filter((id): id is string => typeof id === 'string' && !!id))]
+        : [];
+      if (officeIds.length > 0) {
+        const found = await this.db.corporateOffice.findMany({
+          where: { tenantId, id: { in: officeIds } },
+          select: { id: true },
+        });
+        if (found.length !== officeIds.length) {
+          throw new BadRequestException('Every officeId must be an office of this tenant');
+        }
+      }
+      const actorRole = String(actor.role ?? '').toUpperCase();
+      if (
+        actorRole !== UserRole.ADMIN &&
+        actorRole !== UserRole.OPS &&
+        actor.officeScope &&
+        (officeIds.length === 0 || officeIds.some((id) => !actor.officeScope!.includes(id)))
+      ) {
+        throw new ForbiddenException('You can only grant access to offices inside your own office scope');
+      }
+      await this.revokeSessionsForRoleChange(user.id);
+      await this.db.user.update({
+        where: { id: user.id },
+        data: {
+          role: userRoleForCorporateRole(corporateRole) as any,
+          corporateRole: corporateRole as any,
+          corporateOfficeIds: officeIds,
+        },
+      });
+      await this.audit.log({
+        action: 'CORPORATE_EMPLOYEE_MANAGER_ACCESS_GRANTED',
+        userId: actor.userId,
+        entityId: employee.id,
+        entityType: 'CORPORATE_EMPLOYEE',
+        metadata: { tenantId, userId: user.id, corporateRole, officeIds, previousRole: userRole },
+      });
+    }
+
+    return this.getEmployeeById(tenantId, employeeId, actor.officeScope ?? null);
+  }
+
+  private async revokeSessionsForRoleChange(userId: string): Promise<void> {
+    if (!this.redis) {
+      throw new ServiceUnavailableException(
+        'Manager access was not changed because session revocation is unavailable.',
+      );
+    }
+
+    try {
+      await this.redis.revokeUserSessions(userId, true);
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error);
+      this.logger.error(`Could not revoke sessions for user ${userId}: ${message}`);
+      throw new ServiceUnavailableException(
+        'Manager access was not changed because active sessions could not be revoked.',
+      );
+    }
   }
 
   /**

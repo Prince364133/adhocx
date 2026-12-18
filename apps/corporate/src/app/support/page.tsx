@@ -20,7 +20,6 @@ import {
   RotateCcw,
   Search,
   Send,
-  ShieldAlert,
   Ticket,
   Timer,
   UserCheck,
@@ -56,7 +55,7 @@ const CATEGORIES = [
   ['OTHER', 'Other'],
 ] as const;
 const PRIORITIES = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'] as const;
-const STATUSES = ['OPEN', 'ASSIGNED', 'IN_PROGRESS', 'WAITING_FOR_CORPORATE', 'RESOLVED', 'CLOSED', 'REOPENED'];
+const STATUSES = ['Open', 'In Progress', 'Resolved', 'Closed'] as const;
 const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 
@@ -233,6 +232,89 @@ function StatusBadge({ status }: { status: string }) {
   );
 }
 
+type SupportRecordType = 'SOS_ALERT' | 'TICKET';
+type SupportStatusGroup = (typeof STATUSES)[number];
+
+interface UnifiedSupportRecord {
+  key: string;
+  type: SupportRecordType;
+  reference: string;
+  title: string;
+  detail: string;
+  contextLabel: string;
+  raisedAt: string;
+  statusGroup: SupportStatusGroup;
+  sortAt: number;
+  ticket?: SupportTicket;
+  alert?: SosAlert;
+}
+
+const RECORD_TYPE_META: Record<SupportRecordType, { label: string; bg: string; color: string }> = {
+  SOS_ALERT: { label: 'SOS Alert', bg: '#fef2f2', color: '#DC2626' },
+  TICKET: { label: 'Support Ticket', bg: '#f1efff', color: 'var(--support-accent-variant-3)' },
+};
+
+function RecordTypeBadge({ type }: { type: SupportRecordType }) {
+  const meta = RECORD_TYPE_META[type];
+  return (
+    <span style={{
+      display: 'inline-flex', alignItems: 'center', gap: 5, whiteSpace: 'nowrap',
+      background: meta.bg, color: meta.color, borderRadius: 5, padding: '4px 8px',
+      fontSize: 10, fontWeight: 700, letterSpacing: '.02em',
+    }}>
+      {meta.label}
+    </span>
+  );
+}
+
+function UnifiedStatusBadge({ status }: { status: SupportStatusGroup }) {
+  const colors = status === 'Resolved'
+    ? { bg: '#edf8f1', color: '#237548' }
+    : status === 'In Progress'
+      ? { bg: '#f1efff', color: 'var(--support-accent-variant-2)' }
+      : status === 'Closed'
+        ? { bg: '#eef2f7', color: '#4d5b70' }
+        : { bg: '#fff7e9', color: '#9b6500' };
+  return (
+    <span style={{
+      display: 'inline-flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap',
+      background: colors.bg, color: colors.color, borderRadius: 5, padding: '4px 8px',
+      fontSize: 11, fontWeight: 700,
+    }}>
+      <span style={{ width: 6, height: 6, borderRadius: 99, background: 'currentColor' }} />
+      {status}
+    </span>
+  );
+}
+
+function ticketStatusGroup(status?: string | null): SupportStatusGroup {
+  const normalized = (status || '').toUpperCase();
+  if (normalized === 'RESOLVED') return 'Resolved';
+  if (normalized === 'CLOSED') return 'Closed';
+  if (['ASSIGNED', 'IN_PROGRESS', 'WAITING_FOR_CORPORATE', 'REOPENED'].includes(normalized)) return 'In Progress';
+  return 'Open';
+}
+
+function sosStatusGroup(status?: string | null): SupportStatusGroup {
+  const normalized = (status || '').toUpperCase();
+  if (normalized === 'RESOLVED') return 'Resolved';
+  if (normalized === 'FALSE_ALARM') return 'Closed';
+  if (['ACKNOWLEDGED', 'INVESTIGATING', 'ESCALATED', 'RESPONDED'].includes(normalized)) return 'In Progress';
+  return 'Open';
+}
+
+function sosRouteLabel(alert: SosAlert): string {
+  const route = alert.route;
+  if (!route) return '—';
+  return [
+    route.direction ? pretty(route.direction) : null,
+    route.shiftDate ? route.shiftDate.slice(0, 10) : null,
+    route.shiftTime,
+    route.office?.name,
+    route.driver?.fullName ? `Driver: ${route.driver.fullName}` : null,
+  ].filter(Boolean).join(' · ') || '—';
+}
+
 export default function SupportOverviewPage() {
   const { tenantId, user, status: sessionStatus } = useSession();
   const isEmployee = String(user?.role ?? '').toUpperCase() === 'EMPLOYEE';
@@ -246,6 +328,7 @@ export default function SupportOverviewPage() {
   const [loadMoreError, setLoadMoreError] = useState('');
   const [notice, setNotice] = useState<{ kind: 'success' | 'error'; message: string } | null>(null);
   const [search, setSearch] = useState('');
+  const [typeFilter, setTypeFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [priorityFilter, setPriorityFilter] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('');
@@ -254,6 +337,7 @@ export default function SupportOverviewPage() {
   const requestSequence = useRef(0);
   const loadedCountRef = useRef(0);
   const [selected, setSelected] = useState<SupportTicket | null>(null);
+  const [selectedAlert, setSelectedAlert] = useState<SosAlert | null>(null);
   const [selectedMessages, setSelectedMessages] = useState<CorporateTicketMessage[]>([]);
   const [showCreate, setShowCreate] = useState(false);
   const [createClosing, setCreateClosing] = useState(false);
@@ -291,13 +375,12 @@ export default function SupportOverviewPage() {
   }, []);
 
   const buildListFilters = useCallback(() => ({
-    status: statusFilter || undefined,
     priority: priorityFilter || undefined,
     category: categoryFilter || undefined,
     search: search.trim() || undefined,
     from: dateFrom ? new Date(`${dateFrom}T00:00:00`).toISOString() : undefined,
     to: dateTo ? new Date(`${dateTo}T23:59:59`).toISOString() : undefined,
-  }), [categoryFilter, dateFrom, dateTo, priorityFilter, search, statusFilter]);
+  }), [categoryFilter, dateFrom, dateTo, priorityFilter, search]);
 
   const loadTickets = useCallback(async (preserveLoaded = false) => {
     const requestId = ++requestSequence.current;
@@ -472,7 +555,7 @@ export default function SupportOverviewPage() {
       const matchesFrom = !dateFrom || created >= new Date(`${dateFrom}T00:00:00`).getTime();
       const matchesTo = !dateTo || created <= new Date(`${dateTo}T23:59:59`).getTime();
       return matchesSearch
-        && (!statusFilter || ticket.status === statusFilter)
+        && (!statusFilter || ticketStatusGroup(ticket.status) === statusFilter)
         && (!priorityFilter || ticket.priority === priorityFilter)
         && (!categoryFilter || ticket.category === categoryFilter)
         && matchesFrom
@@ -480,8 +563,75 @@ export default function SupportOverviewPage() {
     });
   }, [tickets, search, statusFilter, priorityFilter, categoryFilter, dateFrom, dateTo]);
 
+  const filteredAlerts = useMemo(() => {
+    if (typeFilter === 'TICKET') return [];
+    const query = search.trim().toLowerCase();
+    const hasTicketOnlyFilters = Boolean(priorityFilter || categoryFilter);
+    const fromTime = dateFrom ? new Date(`${dateFrom}T00:00:00`).getTime() : null;
+    const toTime = dateTo ? new Date(`${dateTo}T23:59:59`).getTime() : null;
+    const createdTime = (alert: SosAlert) => new Date(alert.createdAt).getTime();
+
+    return sosAlerts.filter((alert) => {
+      if (hasTicketOnlyFilters) return false;
+      if (statusFilter && sosStatusGroup(alert.status) !== statusFilter) return false;
+      const created = createdTime(alert);
+      if (fromTime !== null && created < fromTime) return false;
+      if (toTime !== null && created > toTime) return false;
+      if (!query) return true;
+      const route = alert.route;
+      const haystack = [
+        alert.id,
+        `sos-${alert.id.slice(0, 8)}`,
+        alert.triggeredByRole,
+        sosStatusGroup(alert.status),
+        'sos alert',
+        route?.driver?.fullName,
+        route?.driver?.phone,
+        route?.office?.name,
+        route?.direction,
+        route?.shiftDate,
+        route?.shiftTime,
+      ].filter(Boolean).join(' ').toLowerCase();
+      return haystack.includes(query);
+    });
+  }, [sosAlerts, typeFilter, statusFilter, search, priorityFilter, categoryFilter, dateFrom, dateTo]);
+
+  const mergedRecords = useMemo<UnifiedSupportRecord[]>(() => {
+    const ticketRecords: UnifiedSupportRecord[] = (!typeFilter || typeFilter === 'TICKET')
+      ? filtered.map((ticket) => ({
+          key: `ticket-${ticket.id}`,
+          type: 'TICKET' as const,
+          reference: ticket.ticketNumber,
+          title: ticket.subject,
+          detail: ticket.description,
+          contextLabel: [pretty(ticket.category), pretty(ticket.priority)].filter(Boolean).join(' · '),
+          raisedAt: ticket.createdAt,
+          statusGroup: ticketStatusGroup(ticket.status),
+          sortAt: new Date(ticket.updatedAt || ticket.createdAt).getTime() || 0,
+          ticket,
+        }))
+      : [];
+    const alertRecords: UnifiedSupportRecord[] = filteredAlerts.map((alert) => ({
+        key: `alert-${alert.id}`,
+        type: 'SOS_ALERT',
+        reference: `SOS-${alert.id.slice(0, 8).toUpperCase()}`,
+        title: 'SOS alert',
+        detail: sosRouteLabel(alert),
+        contextLabel: [
+          alert.triggeredByRole ? pretty(alert.triggeredByRole) : null,
+          alert.autoEscalated ? 'Auto-escalated' : null,
+        ].filter(Boolean).join(' · ') || 'Safety alert',
+        raisedAt: alert.createdAt,
+        statusGroup: sosStatusGroup(alert.status),
+        sortAt: (new Date(alert.resolvedAt || alert.createdAt).getTime() || 0),
+        alert,
+      }));
+    return [...ticketRecords, ...alertRecords].sort((a, b) => b.sortAt - a.sortAt);
+  }, [filtered, filteredAlerts, typeFilter]);
+
   const clearFilters = () => {
     setSearch('');
+    setTypeFilter('');
     setStatusFilter('');
     setPriorityFilter('');
     setCategoryFilter('');
@@ -635,15 +785,17 @@ export default function SupportOverviewPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loading, tickets]);
 
-  const activeFilters = [statusFilter, priorityFilter, categoryFilter, dateFrom, dateTo, search.trim()].filter(Boolean).length;
+  const activeFilters = [typeFilter, statusFilter, priorityFilter, categoryFilter, dateFrom, dateTo, search.trim()].filter(Boolean).length;
   const selectedTimeline = selected ? buildTicketTimeline(selected, selectedMessages) : [];
-  const ticketSummary = useMemo(() => tickets.reduce((summary, ticket) => {
-    summary.total += 1;
-    if (ticket.status === 'RESOLVED' || ticket.status === 'CLOSED') summary.resolved += 1;
-    else if (['ASSIGNED', 'IN_PROGRESS', 'WAITING_FOR_CORPORATE'].includes(ticket.status)) summary.inProgress += 1;
-    else summary.open += 1;
+  const recordSummary = useMemo(() => {
+    const summary = { total: mergedRecords.length, open: 0, inProgress: 0, resolved: 0 };
+    mergedRecords.forEach((record) => {
+      if (record.statusGroup === 'Open') summary.open += 1;
+      else if (record.statusGroup === 'In Progress') summary.inProgress += 1;
+      else summary.resolved += 1;
+    });
     return summary;
-  }, { total: 0, open: 0, inProgress: 0, resolved: 0 }), [tickets]);
+  }, [mergedRecords]);
 
   return (
     <main className={styles.page}>
@@ -661,11 +813,11 @@ export default function SupportOverviewPage() {
         </button>
       </header>
 
-      <section className="cu-summary-grid" aria-label="Support ticket summary">
-        <MetricCard label="Loaded Tickets" value={ticketSummary.total} loading={loading} icon={<Ticket size={18} />} highlightColor="var(--brand-primary)" />
-        <MetricCard label="Open" value={ticketSummary.open} loading={loading} icon={<AlertCircle size={18} />} highlightColor="var(--color-warning)" />
-        <MetricCard label="In Progress" value={ticketSummary.inProgress} loading={loading} icon={<Clock size={18} />} highlightColor="var(--color-info)" />
-        <MetricCard label="Resolved" value={ticketSummary.resolved} loading={loading} icon={<CheckCircle2 size={18} />} highlightColor="var(--color-success)" />
+      <section className="cu-summary-grid" aria-label="Support request summary">
+        <MetricCard label="Total Requests" value={recordSummary.total} loading={loading || sosLoading} icon={<Ticket size={18} />} highlightColor="var(--brand-primary)" />
+        <MetricCard label="Open" value={recordSummary.open} loading={loading || sosLoading} icon={<AlertCircle size={18} />} highlightColor="var(--color-warning)" />
+        <MetricCard label="In Progress" value={recordSummary.inProgress} loading={loading || sosLoading} icon={<Clock size={18} />} highlightColor="var(--color-info)" />
+        <MetricCard label="Resolved / Closed" value={recordSummary.resolved} loading={loading || sosLoading} icon={<CheckCircle2 size={18} />} highlightColor="var(--color-success)" />
       </section>
 
       {notice && (
@@ -679,101 +831,20 @@ export default function SupportOverviewPage() {
         </div>
       )}
 
-      {!isEmployee && (
-        <section className={styles.ticketPanel} aria-labelledby="sos-alerts-heading">
-          <div className={styles.ticketPanelHeader}>
-            <div className={styles.panelTitle}>
-              <div className={styles.panelTitleIcon} style={{ background: '#fef2f2', color: '#DC2626' }}><ShieldAlert size={17} /></div>
-              <div>
-                <h2 id="sos-alerts-heading">SOS &amp; emergency alerts</h2>
-                <p>Panic alerts and emergencies reported across your employee routes.</p>
-              </div>
-            </div>
-            <div className={styles.panelCount}>{sosLoading ? 'Loading…' : `${sosAlerts.length} ${sosAlerts.length === 1 ? 'alert' : 'alerts'}`}</div>
-          </div>
-
-          {sosLoading ? (
-            <div style={{ padding: 20 }}>
-              <ContentLoadingSkeleton kind="table" count={3} label="Loading SOS alerts…" />
-            </div>
-          ) : sosAlerts.length === 0 ? (
-            <div className={styles.emptyState}>
-              <span className={styles.emptyStateIcon} style={{ background: '#edf8f1', color: '#237548' }}><ShieldAlert size={22} /></span>
-              <h3>No SOS alerts</h3>
-              <p>No panic or emergency alerts have been reported for your routes.</p>
-            </div>
-          ) : (
-            <div className={styles.tableWrap}>
-              <table className={styles.ticketTable} style={{ minWidth: 760 }}>
-                <thead>
-                  <tr style={{ background: 'var(--bg-surface-muted)', color: 'var(--text-muted)', fontSize: 11, textTransform: 'uppercase', letterSpacing: '.04em' }}>
-                    {['Alert', 'Raised By', 'Route / Trip', 'Status', 'Reported', ''].map((head) => (
-                      <th key={head} style={{ padding: '11px 12px', fontWeight: 650, whiteSpace: 'nowrap', textAlign: 'center' }}>{head}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {sosAlerts.slice(0, 10).map((alert) => {
-                    const route = alert.route;
-                    const routeLabel = route
-                      ? [
-                          route.direction ? pretty(route.direction) : null,
-                          route.shiftDate ? route.shiftDate.slice(0, 10) : null,
-                          route.shiftTime,
-                          route.office?.name,
-                        ].filter(Boolean).join(' · ')
-                      : '—';
-                    return (
-                      <tr key={alert.id} style={{ borderTop: '1px solid var(--border-color)' }}>
-                        <td style={{ padding: '12px', color: 'var(--support-accent-variant-3)', fontWeight: 700, fontSize: 12, whiteSpace: 'nowrap', textAlign: 'center' }}>
-                          SOS-{alert.id.slice(0, 8).toUpperCase()}
-                        </td>
-                        <td style={{ padding: '12px', fontSize: 13, color: 'var(--text-primary)' }}>
-                          {alert.triggeredByRole ? pretty(alert.triggeredByRole) : '—'}
-                          {route?.driver?.fullName ? <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{route.driver.fullName}</div> : null}
-                        </td>
-                        <td style={{ padding: '12px', fontSize: 12, color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>{routeLabel}</td>
-                        <td style={{ padding: '12px', textAlign: 'center' }}><StatusBadge status={alert.status} /></td>
-                        <td style={{ padding: '12px', fontSize: 12, color: 'var(--text-secondary)', whiteSpace: 'nowrap', textAlign: 'center' }}>{formatDate(alert.createdAt)}</td>
-                        <td style={{ padding: '12px', textAlign: 'center' }}>
-                          <Link
-                            href={`/safety/${alert.id}?id=${alert.id}`}
-                            style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '6px 10px', borderRadius: 6, border: '1px solid var(--border-color)', background: 'var(--bg-surface)', color: 'var(--support-accent-variant-3)', fontSize: 12, fontWeight: 650, textDecoration: 'none', whiteSpace: 'nowrap' }}
-                          >
-                            <Eye size={13} /> View
-                          </Link>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-
-          {!sosLoading && sosAlerts.length > 0 && (
-            <div style={{ padding: '10px 14px', borderTop: '1px solid var(--border-color)', display: 'flex', justifyContent: 'flex-end' }}>
-              <Link href="/safety" style={{ fontSize: 12, fontWeight: 650, color: 'var(--support-accent-variant-3)', textDecoration: 'none' }}>
-                Open Safety Center →
-              </Link>
-            </div>
-          )}
-        </section>
-      )}
-
-      <section className={styles.ticketPanel} aria-labelledby="support-tickets-heading">
+      <section className={styles.ticketPanel} aria-labelledby="support-requests-heading">
         <div className={styles.ticketPanelHeader}>
           <div className={styles.panelTitle}>
-            <div className={styles.panelTitleIcon}><Ticket size={17} /></div>
+            <div className={styles.panelTitleIcon}><LifeBuoy size={17} /></div>
             <div>
-              <h2 id="support-tickets-heading">Your tickets</h2>
-              <p>Responses and operational updates are synchronized automatically.</p>
+              <h2 id="support-requests-heading">Support requests</h2>
+              <p>Support tickets and SOS alerts in one place.</p>
             </div>
           </div>
-          <div className={styles.panelCount}>{loading ? 'Loading…' : `${filtered.length} ${filtered.length === 1 ? 'ticket' : 'tickets'}`}</div>
+          <div className={styles.panelCount}>{loading || sosLoading ? 'Loading…' : `${mergedRecords.length} ${mergedRecords.length === 1 ? 'record' : 'records'}`}</div>
         </div>
         <div className={styles.filters}>
-          <div className={styles.searchBox}><Search size={15} aria-hidden="true" /><input aria-label="Search tickets" placeholder="Search ticket number or title" value={search} onChange={(event) => setSearch(event.target.value)} /></div>
+          <div className={styles.searchBox}><Search size={15} aria-hidden="true" /><input aria-label="Search requests" placeholder="Search tickets, alerts, routes or people" value={search} onChange={(event) => setSearch(event.target.value)} /></div>
+          <select aria-label="Filter by request type" value={typeFilter} onChange={(event) => setTypeFilter(event.target.value)} style={controlStyle}><option value="">All types</option><option value="SOS_ALERT">SOS Alert</option><option value="TICKET">Support Ticket</option></select>
           <select aria-label="Filter by status" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} style={controlStyle}><option value="">All statuses</option>{STATUSES.map((status) => <option key={status} value={status}>{pretty(status)}</option>)}</select>
           <select aria-label="Filter by priority" value={priorityFilter} onChange={(event) => setPriorityFilter(event.target.value)} style={controlStyle}><option value="">All priorities</option>{PRIORITIES.map((value) => <option key={value} value={value}>{pretty(value)}</option>)}</select>
           <select aria-label="Filter by category" value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)} style={controlStyle}><option value="">All categories</option>{CATEGORIES.map(([value, name]) => <option key={value} value={value}>{name}</option>)}</select>
@@ -804,16 +875,16 @@ export default function SupportOverviewPage() {
           <div role="alert" style={{ textAlign: 'center', padding: 44, color: 'var(--text-secondary)' }}>
             <AlertCircle size={22} style={{ color: '#b5473c' }} /><p>{loadError}</p><button type="button" onClick={() => void loadTickets()} style={{ border: 0, background: 'none', color: 'var(--support-accent-variant-3)', fontWeight: 650, cursor: 'pointer' }}>Retry</button>
           </div>
-        ) : loading ? (
+        ) : loading || sosLoading ? (
           <div style={{ padding: 20 }}>
-            <ContentLoadingSkeleton kind="table" count={6} label="Loading support tickets…" />
+            <ContentLoadingSkeleton kind="table" count={6} label="Loading support requests…" />
           </div>
-        ) : filtered.length === 0 ? (
+        ) : mergedRecords.length === 0 ? (
           <div className={styles.emptyState}>
             <span className={styles.emptyStateIcon}><LifeBuoy size={22} /></span>
-            <h3>{activeFilters > 0 ? 'No tickets match your filters' : 'No tickets yet'}</h3>
+            <h3>{activeFilters > 0 ? 'No requests match your filters' : 'No requests yet'}</h3>
             <p>{activeFilters > 0
-              ? 'Try adjusting your search or filters to find a ticket.'
+              ? 'Try adjusting your search or filters to find a request.'
               : 'Create a support request and your team will follow up here.'}</p>
             {activeFilters > 0 ? (
               <button type="button" onClick={clearFilters} className={styles.emptyStateButton}>Clear filters</button>
@@ -827,34 +898,57 @@ export default function SupportOverviewPage() {
           <div className={styles.tableWrap}>
             <table className={styles.ticketTable}>
               <colgroup>
-                <col style={{ width: 105 }} />
+                <col style={{ width: 130 }} />
                 <col />
-                <col style={{ width: 125 }} />
-                <col style={{ width: 95 }} />
+                <col style={{ width: 170 }} />
+                <col style={{ width: 120 }} />
                 <col style={{ width: 150 }} />
-                <col style={{ width: 150 }} />
-                <col style={{ width: 115 }} />
-                <col style={{ width: 105 }} />
                 <col style={{ width: 60 }} />
               </colgroup>
               <thead><tr style={{ background: 'var(--bg-surface-muted)', color: 'var(--text-muted)', fontSize: 11, textTransform: 'uppercase', letterSpacing: '.04em' }}>
-                {['Ticket ID', 'Title', 'Category', 'Priority', 'Created', 'Last Updated', 'Assigned Team', 'Status', ''].map((head) => <th key={head} style={{ padding: '11px 12px', fontWeight: 650, whiteSpace: 'nowrap', textAlign: 'center' }}>{head}</th>)}
+                {['Type', 'Request', 'Context', 'Status', 'Reported', ''].map((head) => <th key={head} style={{ padding: '11px 12px', fontWeight: 650, whiteSpace: 'nowrap', textAlign: 'center' }}>{head}</th>)}
               </tr></thead>
-              <tbody>{filtered.map((ticket) => <tr key={ticket.id} style={{ borderTop: '1px solid var(--border-color)' }}>
-                <td style={{ padding: '12px', color: 'var(--support-accent-variant-3)', fontWeight: 700, fontSize: 12, whiteSpace: 'nowrap', textAlign: 'center' }}>{ticket.ticketNumber}</td>
-                <td style={{ padding: '12px', minWidth: 0 }}><div style={{ fontSize: 13, fontWeight: 650, color: 'var(--text-primary)', overflowWrap: 'anywhere' }}>{ticket.subject}</div><div style={{ marginTop: 3, fontSize: 11, color: 'var(--text-muted)', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{ticket.description}</div></td>
-                <td style={{ padding: '12px', color: 'var(--text-secondary)', fontSize: 12, whiteSpace: 'nowrap', textAlign: 'center' }}>{pretty(ticket.category)}</td>
-                <td style={{ padding: '12px', color: ticket.priority === 'CRITICAL' || ticket.priority === 'HIGH' ? '#a13f38' : 'var(--text-secondary)', fontSize: 12, fontWeight: 650, whiteSpace: 'nowrap', textAlign: 'center' }}>{pretty(ticket.priority)}</td>
-                <td style={{ padding: '12px', color: 'var(--text-secondary)', fontSize: 12, whiteSpace: 'nowrap', textAlign: 'center' }}>{formatDate(ticket.createdAt)}</td>
-                <td style={{ padding: '12px', color: 'var(--text-secondary)', fontSize: 12, whiteSpace: 'nowrap', textAlign: 'center' }}>{formatDate(ticket.updatedAt)}</td>
-                <td style={{ padding: '12px', color: 'var(--text-secondary)', fontSize: 12, textAlign: 'center' }}>{ticket.assignedTeam || '—'}</td>
-                <td style={{ padding: '12px', textAlign: 'center' }}><StatusBadge status={ticket.status} /></td>
-                <td style={{ padding: '12px', textAlign: 'center' }}><button type="button" title="View ticket" aria-label={`View ${ticket.ticketNumber}${ticket.unreadForCorporate ? ' with unread updates' : ''}`} onClick={() => void openTicket(ticket)} style={{ position: 'relative', display: 'inline-flex', border: '1px solid var(--border-color)', borderRadius: 6, padding: 6, background: 'var(--bg-surface)', color: 'var(--text-secondary)', cursor: 'pointer' }}><Eye size={15} />{ticket.unreadForCorporate && <span role="status" aria-label="Unread ticket updates" style={{ position: 'absolute', top: 3, right: 3, width: 8, height: 8, border: '2px solid var(--bg-surface)', borderRadius: '50%', background: 'var(--color-danger, #dc2626)' }} />}</button></td>
-              </tr>)}</tbody>
+              <tbody>{mergedRecords.map((record) => {
+                const ticket = record.ticket;
+                const alert = record.alert;
+                const unread = ticket?.unreadForCorporate === true;
+                const openRecord = () => {
+                  if (ticket) void openTicket(ticket);
+                  else if (alert) setSelectedAlert(alert);
+                };
+                return (
+                  <tr key={record.key} onClick={openRecord} style={{ borderTop: '1px solid var(--border-color)', cursor: 'pointer' }}>
+                    <td style={{ padding: '12px', textAlign: 'center' }}><RecordTypeBadge type={record.type} /></td>
+                    <td style={{ padding: '12px', minWidth: 0 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                        <span style={{ color: 'var(--support-accent-variant-3)', fontWeight: 700, fontSize: 12, whiteSpace: 'nowrap' }}>{record.reference}</span>
+                        {unread && <span role="status" aria-label="Unread ticket updates" style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--color-danger, #dc2626)', flexShrink: 0 }} />}
+                      </div>
+                      <div style={{ fontSize: 13, fontWeight: 650, color: 'var(--text-primary)', overflowWrap: 'anywhere' }}>{record.title}</div>
+                      <div style={{ marginTop: 3, fontSize: 11, color: 'var(--text-muted)', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{record.detail}</div>
+                    </td>
+                    <td style={{ padding: '12px', color: 'var(--text-secondary)', fontSize: 12, textAlign: 'center' }}>{record.contextLabel || '—'}</td>
+                    <td style={{ padding: '12px', textAlign: 'center' }}><UnifiedStatusBadge status={record.statusGroup} /></td>
+                    <td style={{ padding: '12px', color: 'var(--text-secondary)', fontSize: 12, whiteSpace: 'nowrap', textAlign: 'center' }}>{formatDate(record.raisedAt)}</td>
+                    <td style={{ padding: '12px', textAlign: 'center' }}>
+                      <button
+                        type="button"
+                        title={ticket ? 'View ticket' : 'View alert'}
+                        aria-label={`View ${record.reference}${unread ? ' with unread updates' : ''}`}
+                        onClick={(event) => { event.stopPropagation(); openRecord(); }}
+                        style={{ position: 'relative', display: 'inline-flex', border: '1px solid var(--border-color)', borderRadius: 6, padding: 6, background: 'var(--bg-surface)', color: 'var(--text-secondary)', cursor: 'pointer' }}
+                      >
+                        <Eye size={15} />
+                        {unread && <span role="status" aria-label="Unread ticket updates" style={{ position: 'absolute', top: 3, right: 3, width: 8, height: 8, border: '2px solid var(--bg-surface)', borderRadius: '50%', background: 'var(--color-danger, #dc2626)' }} />}
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}</tbody>
             </table>
           </div>
         )}
-        {!loading && !loadError && (
+        {!loading && !sosLoading && !loadError && (!typeFilter || typeFilter === 'TICKET') && (
           <LazyScrollSentinel
             sentinelRef={sentinelRef}
             hasMore={hasMore}
@@ -1060,6 +1154,65 @@ export default function SupportOverviewPage() {
                 </div>
                 {replyError && <p role="alert" style={validationStyle}>{replyError}</p>}
               </form>}
+            </div>
+          </section>
+        </div>
+      )}
+
+      {selectedAlert && (
+        <div role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelectedAlert(null); }} style={overlayStyle}>
+          <section role="dialog" aria-modal="true" aria-labelledby="alert-detail-title" style={drawerStyle}>
+            <div style={drawerHeaderStyle}>
+              <div>
+                <div style={eyebrowStyle}>{`SOS-${selectedAlert.id.slice(0, 8).toUpperCase()}`}</div>
+                <h2 id="alert-detail-title" style={drawerTitleStyle}>
+                  SOS alert
+                </h2>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
+                  <RecordTypeBadge type="SOS_ALERT" />
+                  <UnifiedStatusBadge status={sosStatusGroup(selectedAlert.status)} />
+                  {selectedAlert.autoEscalated && (
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '4px 8px', borderRadius: 5, background: '#fef2f2', color: '#a13f38', fontSize: 11, fontWeight: 700 }}>
+                      Auto-escalated · Level {selectedAlert.escalationLevel ?? 0}
+                    </span>
+                  )}
+                </div>
+              </div>
+              <button type="button" aria-label="Close" onClick={() => setSelectedAlert(null)} style={iconButton}><X size={18} /></button>
+            </div>
+            <div style={{ padding: 20, overflowY: 'auto', flex: 1, display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 10 }}>
+                <DrawerInfoCard icon={UserRound} label="Triggered by" value={selectedAlert.triggeredByRole ? pretty(selectedAlert.triggeredByRole) : '—'} />
+                <DrawerInfoCard icon={Clock} label="Reported" value={formatDate(selectedAlert.createdAt)} />
+                <DrawerInfoCard icon={CheckCircle2} label="Acknowledged" value={formatDate(selectedAlert.acknowledgedAt)} />
+                <DrawerInfoCard icon={Timer} label="Escalated" value={formatDate(selectedAlert.escalatedAt)} />
+                <DrawerInfoCard icon={CheckCircle2} label="Resolved" value={formatDate(selectedAlert.resolvedAt)} />
+                <DrawerInfoCard icon={CarFront} label="Route / Trip" value={sosRouteLabel(selectedAlert)} />
+              </div>
+
+              <section style={whiteCardStyle}>
+                <h3 style={sectionTitleStyle}>Location</h3>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 16px', fontSize: 12, color: 'var(--text-secondary)' }}>
+                  <span>Coordinates: <strong style={{ color: 'var(--text-primary)', fontWeight: 650 }}>{selectedAlert.latitude}, {selectedAlert.longitude}</strong></span>
+                  {selectedAlert.stopId && <span>Stop: <strong style={{ color: 'var(--text-primary)', fontWeight: 650 }}>{selectedAlert.stopId}</strong></span>}
+                </div>
+              </section>
+
+              {selectedAlert.resolutionNotes && (
+                <section style={whiteCardStyle}>
+                  <h3 style={sectionTitleStyle}>Resolution</h3>
+                  <p style={{ color: 'var(--text-secondary)', fontSize: 13, margin: 0, whiteSpace: 'pre-wrap' }}>{selectedAlert.resolutionNotes}</p>
+                </section>
+              )}
+
+              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                <Link
+                  href={`/safety/${selectedAlert.id}?id=${selectedAlert.id}`}
+                  style={{ ...primaryButton, display: 'inline-flex', alignItems: 'center', gap: 7, textDecoration: 'none' }}
+                >
+                  <Eye size={14} /> Open Safety Dossier
+                </Link>
+              </div>
             </div>
           </section>
         </div>

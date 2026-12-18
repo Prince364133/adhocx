@@ -325,7 +325,7 @@ export class AuthService implements OnModuleInit {
     if (upper === "CORPORATE_ADMIN" || upper === "CORP_ADMIN") {
       return UserRole.CORPORATE_ADMIN;
     }
-    if (upper === "CORPORATE_MANAGER" || upper === "CORP_MANAGER") {
+    if (upper === "MANAGER" || upper === "CORPORATE_MANAGER" || upper === "CORP_MANAGER") {
       return UserRole.CORPORATE_MANAGER;
     }
     if (upper === "EMPLOYEE" || upper === "COMMUTER") {

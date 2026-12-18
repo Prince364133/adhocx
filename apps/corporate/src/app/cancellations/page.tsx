@@ -115,7 +115,7 @@ async function loadRoutesWithNoShows(tenantId: string): Promise<RouteListItem[]>
 }
 
 export default function CancellationRequestsPage() {
-  const { tenantId, offices, status: sessionStatus } = useSession();
+  const { tenantId, offices, status: sessionStatus, isCorporateManager } = useSession();
   const [records, setRecords] = useState<BookingRequestItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<unknown>(null);
@@ -273,12 +273,12 @@ export default function CancellationRequestsPage() {
     () =>
       Array.from(
         new Set([
-          ...offices.map((item) => item.name),
+          ...(!isCorporateManager ? offices.map((item) => item.name) : []),
           ...records.map((record) => record.roster?.office?.name ?? ""),
           ...noShowRoutes.map((route) => route.office?.name ?? ""),
         ].filter(Boolean)),
       ).sort(),
-    [offices, records, noShowRoutes],
+    [isCorporateManager, offices, records, noShowRoutes],
   );
 
   const filteredRecords = useMemo(() => {

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Mail, Phone, Trash2, UserCheck, X } from 'lucide-react';
+import { Mail, Phone, ShieldCheck, Trash2, UserCheck, X } from 'lucide-react';
 import type { AttendanceRow, CorporateUser } from '../../../lib/api/types';
 import { computeRideHealth, type EmployeeDirectoryRecord } from '../employeeMetrics';
 import styles from '../EmployeeDirectory.module.css';
@@ -17,6 +17,7 @@ interface EmployeeDrawerProps {
   managers: CorporateUser[];
   assigningManager?: boolean;
   onAssignManager: (employee: EmployeeDirectoryRecord, managerUserId: string) => Promise<void>;
+  onManagerAccess?: (employee: EmployeeDirectoryRecord) => void;
   onDelete: (employee: EmployeeDirectoryRecord) => void;
   onClose: () => void;
   editAction?: React.ReactNode;
@@ -42,6 +43,7 @@ export function EmployeeDrawer({
   managers,
   assigningManager = false,
   onAssignManager,
+  onManagerAccess,
   onDelete,
   onClose,
   editAction,
@@ -160,6 +162,14 @@ export function EmployeeDrawer({
               <span>Assigned manager</span>
               <strong>{managerName || 'No manager assigned'}</strong>
             </div>
+            <div className={styles.detailItem}>
+              <span>Portal access</span>
+              <strong>
+                {employee.portalRole === 'CORPORATE_MANAGER'
+                  ? `Manager${employee.corporateRole ? ` · ${employee.corporateRole}` : ''}`
+                  : 'Employee'}
+              </strong>
+            </div>
             {canAssignManager && showAssignPicker && (
               <div style={{ marginTop: 10, display: 'flex', gap: 8, alignItems: 'center' }}>
                 <select
@@ -233,6 +243,16 @@ export function EmployeeDrawer({
         <footer className={styles.drawerFooter} style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             {editAction}
+            {canAssignManager && onManagerAccess && (
+              <button
+                type="button"
+                className={styles.secondaryButton}
+                onClick={() => onManagerAccess(employee)}
+              >
+                <ShieldCheck size={14} />{' '}
+                {employee.portalRole === 'CORPORATE_MANAGER' ? 'Manager access' : 'Assign as manager'}
+              </button>
+            )}
             {canAssignManager && (
               <button
                 type="button"

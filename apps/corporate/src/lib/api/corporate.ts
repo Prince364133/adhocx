@@ -145,6 +145,14 @@ export const tenantApi = {
       method: 'PATCH',
       body,
     }),
+  uploadLogo: (tenantId: string, file: File) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    return apiRequest<{ logoUrl: string }>(`/corporate/tenants/${tenantId}/logo`, {
+      method: 'POST',
+      formData,
+    });
+  },
   offices: (tenantId: string, includeInactive?: boolean) =>
     apiRequest<Office[]>(
       `/corporate/tenants/${tenantId}/offices${qs({ includeInactive: includeInactive ? 'true' : undefined })}`,
@@ -310,6 +318,15 @@ export const employeeApi = {
       body,
     }),
   update: (tenantId: string, employeeId: string, body: EmployeeUpdate) => apiRequest<Employee>(`/corporate/tenants/${tenantId}/employees/${employeeId}`, { method: 'PATCH', body }),
+  setManagerAccess: (
+    tenantId: string,
+    employeeId: string,
+    body: { corporateRole: string | null; officeIds?: string[] },
+  ) =>
+    apiRequest<Employee>(`/corporate/tenants/${tenantId}/employees/${employeeId}/manager-access`, {
+      method: 'PATCH',
+      body,
+    }),
   resetPassword: (tenantId: string, employeeId: string) =>
     apiRequest<{ success: boolean; emailSent: boolean }>(`/corporate/tenants/${tenantId}/employees/${employeeId}/password/reset`, {
       method: 'POST',
@@ -749,6 +766,11 @@ export const usersApi = {
     }),
   update: (tenantId: string, userId: string, body: { corporateRole?: string; officeIds?: string[]; password?: string }) =>
     apiRequest<CorporateUser>(`/corporate/tenants/${tenantId}/users/${userId}`, { method: 'PATCH', body }),
+  removeManagerAccess: (tenantId: string, userId: string) =>
+    apiRequest<CorporateUser>(`/corporate/tenants/${tenantId}/users/${userId}/manager-access`, {
+      method: 'PATCH',
+      body: {},
+    }),
   delete: (tenantId: string, userId: string) =>
     apiRequest<{ success: boolean; id: string }>(`/corporate/tenants/${tenantId}/users/${userId}`, { method: 'DELETE' }),
 };

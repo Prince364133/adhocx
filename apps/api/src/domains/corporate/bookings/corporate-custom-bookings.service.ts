@@ -140,6 +140,7 @@ export class CorporateCustomBookingsService {
     dto: CreateCorporateBookingsDto,
     bookedByUserId: string,
     managerUserId?: string,
+    officeScope?: string[] | null,
   ) {
     if (!dto.bookings?.length) {
       throw new BadRequestException('At least one booking is required');
@@ -154,7 +155,12 @@ export class CorporateCustomBookingsService {
     ]).filter(Boolean))] as string[];
     const riders = riderIds.length
       ? await this.db.corporateEmployee.findMany({
-          where: { id: { in: riderIds }, tenantId, ...(managerUserId ? { managerUserId } : {}) },
+          where: {
+            id: { in: riderIds },
+            tenantId,
+            ...(managerUserId ? { managerUserId } : {}),
+            ...(managerUserId && Array.isArray(officeScope) ? { officeId: { in: officeScope } } : {}),
+          },
           select: { id: true, fullName: true, employeeCode: true },
         })
       : [];
@@ -279,10 +285,18 @@ export class CorporateCustomBookingsService {
     return { batchId: batchId ?? null, batchName: dto.batchName ?? null, total: dto.bookings.length, succeeded, results };
   }
 
-  private async managerEmployeeIds(tenantId: string, managerUserId?: string): Promise<string[] | undefined> {
+  private async managerEmployeeIds(
+    tenantId: string,
+    managerUserId?: string,
+    officeScope?: string[] | null,
+  ): Promise<string[] | undefined> {
     if (!managerUserId) return undefined;
     const employees = await this.db.corporateEmployee.findMany({
-      where: { tenantId, managerUserId },
+      where: {
+        tenantId,
+        managerUserId,
+        ...(Array.isArray(officeScope) ? { officeId: { in: officeScope } } : {}),
+      },
       select: { id: true },
     });
     return employees.map((employee) => employee.id);
@@ -311,10 +325,15 @@ export class CorporateCustomBookingsService {
     return passengers.some((passenger) => ids.has(passenger.id));
   }
 
-  async listBookings(tenantId: string, query: CorporateBookingQueryDto, managerUserId?: string) {
+  async listBookings(
+    tenantId: string,
+    query: CorporateBookingQueryDto,
+    managerUserId?: string,
+    officeScope?: string[] | null,
+  ) {
     const page = query.page ?? 1;
     const limit = Math.min(query.limit ?? 20, 100);
-    const managerEmployeeIds = await this.managerEmployeeIds(tenantId, managerUserId);
+    const managerEmployeeIds = await this.managerEmployeeIds(tenantId, managerUserId, officeScope);
     const where: any = {
       corporateTenantId: tenantId,
       ...(managerEmployeeIds ? this.managerBookingWhere(managerEmployeeIds) : {}),
@@ -444,7 +463,12 @@ export class CorporateCustomBookingsService {
   }
 
   /** Tenant check then delegate to the shared requirement detail (offers, drivers, trip ids). */
-  async getBooking(tenantId: string, id: string, managerUserId?: string) {
+  async getBooking(
+    tenantId: string,
+    id: string,
+    managerUserId?: string,
+    officeScope?: string[] | null,
+  ) {
     const requirement = await this.db.requirement.findUnique({
       where: { id },
       select: {
@@ -458,13 +482,17 @@ export class CorporateCustomBookingsService {
     if (!requirement || requirement.corporateTenantId !== tenantId) {
       throw new NotFoundException('Booking not found');
     }
-    const managerEmployeeIds = await this.managerEmployeeIds(tenantId, managerUserId);
+    const managerEmployeeIds = await this.managerEmployeeIds(tenantId, managerUserId, officeScope);
     if (!this.bookingHasManagerEmployee(requirement, managerEmployeeIds)) {
       throw new NotFoundException('Booking not found');
     }
     const { vendorUserId } = await this.getTenantVendor(tenantId);
     // 'CORPORATE_ADMIN' is not ADMIN/OPS, so the shared mapper hides driver payout like a vendor view.
-    const detail = await this.requirementsService.getRequirementDetails(id, vendorUserId, UserRole.CORPORATE_ADMIN);
+    // Tenant ownership was verified above; corporate bookings may be owned by a vendor row other
+    // than the tenant's provisioned one, so the shared vendor-ownership check is bypassed.
+    const detail = await this.requirementsService.getRequirementDetails(id, vendorUserId, UserRole.CORPORATE_ADMIN, {
+      bypassVendorOwnership: true,
+    });
 
     const [rider, booker] = await Promise.all([
       requirement.riderEmployeeId
@@ -504,19 +532,32 @@ export class CorporateCustomBookingsService {
     dto: CancelCorporateBookingDto,
     actorRole?: string,
     managerUserId?: string,
+    officeScope?: string[] | null,
   ) {
-    await this.assertTenantBooking(tenantId, id, managerUserId);
+    await this.assertTenantBooking(tenantId, id, managerUserId, officeScope);
     const { vendorUserId } = await this.getTenantVendor(tenantId);
-    return this.requirementsService.cancelRequirement(id, vendorUserId, dto, actorRole ?? UserRole.CORPORATE_ADMIN);
+    return this.requirementsService.cancelRequirement(id, vendorUserId, dto, actorRole ?? UserRole.CORPORATE_ADMIN, {
+      bypassVendorOwnership: true,
+    });
   }
 
-  async retryBooking(tenantId: string, id: string, managerUserId?: string) {
-    await this.assertTenantBooking(tenantId, id, managerUserId);
+  async retryBooking(
+    tenantId: string,
+    id: string,
+    managerUserId?: string,
+    officeScope?: string[] | null,
+  ) {
+    await this.assertTenantBooking(tenantId, id, managerUserId, officeScope);
     const { vendorUserId } = await this.getTenantVendor(tenantId);
-    return this.requirementsService.retryRequirement(id, vendorUserId);
+    return this.requirementsService.retryRequirement(id, vendorUserId, { bypassVendorOwnership: true });
   }
 
-  private async assertTenantBooking(tenantId: string, id: string, managerUserId?: string) {
+  private async assertTenantBooking(
+    tenantId: string,
+    id: string,
+    managerUserId?: string,
+    officeScope?: string[] | null,
+  ) {
     const requirement = await this.db.requirement.findUnique({
       where: { id },
       select: {
@@ -528,14 +569,14 @@ export class CorporateCustomBookingsService {
     if (!requirement || requirement.corporateTenantId !== tenantId) {
       throw new NotFoundException('Booking not found');
     }
-    const managerEmployeeIds = await this.managerEmployeeIds(tenantId, managerUserId);
+    const managerEmployeeIds = await this.managerEmployeeIds(tenantId, managerUserId, officeScope);
     if (!this.bookingHasManagerEmployee(requirement, managerEmployeeIds)) {
       throw new NotFoundException('Booking not found');
     }
   }
 
-  async getSummary(tenantId: string, managerUserId?: string) {
-    const managerEmployeeIds = await this.managerEmployeeIds(tenantId, managerUserId);
+  async getSummary(tenantId: string, managerUserId?: string, officeScope?: string[] | null) {
+    const managerEmployeeIds = await this.managerEmployeeIds(tenantId, managerUserId, officeScope);
     const rows = await this.db.requirement.findMany({
       where: {
         corporateTenantId: tenantId,

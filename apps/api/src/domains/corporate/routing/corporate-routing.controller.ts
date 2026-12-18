@@ -43,7 +43,10 @@ import { RolesGuard } from '../../../common/guards/roles.guard';
 import { CorporateAccessGuard } from '../../../common/guards/corporate-access.guard';
 import { Roles } from '../../../common/decorators/roles.decorator';
 import { CorporateResource, CorporateTenantScoped } from '../../../common/decorators/corporate-resource.decorator';
-import { corporateManagerUserId } from '../../../common/utils/corporate-manager';
+import {
+  corporateManagerOfficeScope,
+  corporateManagerUserId,
+} from '../../../common/utils/corporate-manager';
 
 const ROUTE_STATUSES = ['PLANNED', 'DISPATCHING', 'ASSIGNED', 'IN_TRANSIT', 'COMPLETED', 'CANCELLED'];
 /** Only platform staff see boarding OTPs; drivers must get them from the employee at the door. */
@@ -435,7 +438,7 @@ export class CorporateRoutingController {
       throw new BadRequestException('tenantId query parameter is required');
     }
     return this.queryRoutes({
-      officeScope: req?.corporateOfficeScope ?? null,
+      officeScope: corporateManagerOfficeScope(req?.user, req?.corporateOfficeScope),
       managerUserId: corporateManagerUserId(req?.user),
       tenantId: tenantId || undefined,
       officeId: officeId || undefined,
@@ -471,7 +474,7 @@ export class CorporateRoutingController {
     @Req() req?: any,
   ) {
     return this.queryRoutes({
-      officeScope: req?.corporateOfficeScope ?? null,
+      officeScope: corporateManagerOfficeScope(req?.user, req?.corporateOfficeScope),
       managerUserId: corporateManagerUserId(req?.user),
       tenantId: tenantId || undefined,
       shiftDate,
@@ -531,11 +534,18 @@ export class CorporateRoutingController {
     if (officeId) {
       where.officeId = officeId;
     }
-    if (params.officeScope && params.officeScope.length > 0) {
+    if (Array.isArray(params.officeScope)) {
       where.officeId = { in: params.officeScope };
     }
     if (managerUserId) {
-      where.stops = { some: { employee: { managerUserId } } };
+      where.stops = {
+        some: {
+          employee: {
+            managerUserId,
+            ...(Array.isArray(params.officeScope) ? { officeId: { in: params.officeScope } } : {}),
+          },
+        },
+      };
     }
     if (shiftDate) {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(shiftDate) || Number.isNaN(new Date(shiftDate).getTime())) {
@@ -595,7 +605,18 @@ export class CorporateRoutingController {
         ...(shouldIncludeStops
           ? {
               stops: {
-                ...(managerUserId ? { where: { employee: { managerUserId } } } : {}),
+                ...(managerUserId
+                  ? {
+                      where: {
+                        employee: {
+                          managerUserId,
+                          ...(Array.isArray(params.officeScope)
+                            ? { officeId: { in: params.officeScope } }
+                            : {}),
+                        },
+                      },
+                    }
+                  : {}),
                 orderBy: { stopSequence: 'asc' as const },
                 select: {
                   id: true,
@@ -799,15 +820,21 @@ export class CorporateRoutingController {
     }
     const managerUserId = corporateManagerUserId(req?.user);
     if (managerUserId) {
+      const employeeWhere = {
+        managerUserId,
+        ...(Array.isArray(req?.corporateOfficeScope)
+          ? { officeId: { in: req.corporateOfficeScope } }
+          : {}),
+      };
       const routeRecord = await this.db.corporateRoute.findFirst({
         where: {
           id,
-          stops: { some: { employee: { managerUserId } } },
+          stops: { some: { employee: employeeWhere } },
         },
         include: {
           office: true,
           stops: {
-            where: { employee: { managerUserId } },
+            where: { employee: employeeWhere },
             include: {
               employee: {
                 select: {
@@ -856,6 +883,14 @@ export class CorporateRoutingController {
     const callerRole = String(req?.user?.role ?? '').toUpperCase();
     const isEmployeeCaller = callerRole === UserRole.EMPLOYEE;
     const managerUserId = corporateManagerUserId(req?.user);
+    const managerEmployeeWhere = managerUserId
+      ? {
+          managerUserId,
+          ...(Array.isArray(req?.corporateOfficeScope)
+            ? { officeId: { in: req.corporateOfficeScope } }
+            : {}),
+        }
+      : undefined;
     const callerEmployeeId = req?.user?.corporateEmployeeId;
     const showOtp = OTP_VISIBLE_ROLES.has(callerRole);
     const routeInclude = {
@@ -877,7 +912,7 @@ export class CorporateRoutingController {
           select: { id: true, registrationNumber: true, model: true, vehicleType: true },
         },
         stops: {
-          ...(managerUserId ? { where: { employee: { managerUserId } } } : {}),
+          ...(managerEmployeeWhere ? { where: { employee: managerEmployeeWhere } } : {}),
           include: {
             employee: {
               select: {
@@ -911,7 +946,7 @@ export class CorporateRoutingController {
       } as const;
     const route: any = managerUserId
       ? await this.db.corporateRoute.findFirst({
-          where: { id, stops: { some: { employee: { managerUserId } } } },
+          where: { id, stops: { some: { employee: managerEmployeeWhere } } },
           include: routeInclude,
         })
       : await this.db.corporateRoute.findUnique({ where: { id }, include: routeInclude });

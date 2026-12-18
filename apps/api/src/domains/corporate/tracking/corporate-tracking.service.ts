@@ -20,6 +20,7 @@ export interface TrackingScope {
   tenantId?: string | null;
   /** CORPORATE_MANAGER: only routes that carry stops for this manager's employees. */
   managerUserId?: string | null;
+  officeScope?: string[] | null;
 }
 
 export const PLAYBACK_DEFAULT_LIMIT = 1000;
@@ -74,8 +75,23 @@ export class CorporateTrackingService {
   }
 
   private async loadRoute(routeId: string, scope: TrackingScope) {
-    const route: any = await this.db.corporateRoute.findUnique({
-      where: { id: routeId },
+    const route: any = await this.db.corporateRoute.findFirst({
+      where: {
+        id: routeId,
+        ...(scope.tenantId ? { tenantId: scope.tenantId } : {}),
+        ...(scope.managerUserId
+          ? {
+              stops: {
+                some: {
+                  employee: {
+                    managerUserId: scope.managerUserId,
+                    ...(Array.isArray(scope.officeScope) ? { officeId: { in: scope.officeScope } } : {}),
+                  },
+                },
+              },
+            }
+          : {}),
+      },
       select: { id: true, tenantId: true, status: true, driverId: true },
     });
     if (!route || (scope.tenantId && route.tenantId !== scope.tenantId)) {
@@ -95,7 +111,16 @@ export class CorporateTrackingService {
         status: { in: ['DISPATCHING', 'ASSIGNED', 'IN_TRANSIT'] as any },
         ...(tenantScoped ? { tenantId: scope.tenantId ?? '__none__' } : {}),
         ...(scope.managerUserId
-          ? { stops: { some: { employee: { managerUserId: scope.managerUserId } } } }
+          ? {
+              stops: {
+                some: {
+                  employee: {
+                    managerUserId: scope.managerUserId,
+                    ...(Array.isArray(scope.officeScope) ? { officeId: { in: scope.officeScope } } : {}),
+                  },
+                },
+              },
+            }
           : {}),
       },
       select: {
@@ -128,11 +153,22 @@ export class CorporateTrackingService {
   }
 
   /** Route ids a CORPORATE_MANAGER may see live fixes for (routes carrying their employees' stops). */
-  async listManagerRouteIds(tenantId: string, managerUserId: string): Promise<Set<string>> {
+  async listManagerRouteIds(
+    tenantId: string,
+    managerUserId: string,
+    officeScope?: string[] | null,
+  ): Promise<Set<string>> {
     const rows: Array<{ id: string }> = await this.db.corporateRoute.findMany({
       where: {
         tenantId,
-        stops: { some: { employee: { managerUserId } } },
+        stops: {
+          some: {
+            employee: {
+              managerUserId,
+              ...(Array.isArray(officeScope) ? { officeId: { in: officeScope } } : {}),
+            },
+          },
+        },
       },
       select: { id: true },
     });

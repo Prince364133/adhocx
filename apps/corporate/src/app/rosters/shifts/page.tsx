@@ -62,9 +62,8 @@ const shiftFormKey = (value: {
   });
 
 export default function ShiftManagementPage() {
-  const { tenantId, corporateRole, user } = useSession();
+  const { tenantId, corporateRole, user, isCorporateManager } = useSession();
   const canCreateShifts = corporateRole === 'CORP_SUPER_ADMIN' || corporateRole === 'TRANSPORT';
-  const isCorporateManager = user?.role === 'CORPORATE_MANAGER';
   const canEditShift = (shift: ShiftTemplate) =>
     canCreateShifts && (!isCorporateManager || !!shift.managerUserId || (shift.employeeIds?.length ?? 0) > 0);
   const canDeleteShift = (shift: ShiftTemplate) =>

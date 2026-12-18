@@ -3,8 +3,17 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { tenantApi, authApi } from '../api/corporate';
 import type { Office, Tenant } from '../api/types';
-import { CorporatePermission, CorporateRole, effectiveCorporateRole, roleHas } from './permissions';
-import { clearSession, decodeToken, getStoredToken, getStoredUser, isPortalRole, SessionUser, TokenClaims } from './session';
+import { CorporatePermission, CorporateRole, effectivePortalCorporateRole, roleHas } from './permissions';
+import {
+  clearSession,
+  decodeToken,
+  getStoredToken,
+  getStoredUser,
+  isCorporateManagerRole,
+  isPortalRole,
+  SessionUser,
+  TokenClaims,
+} from './session';
 
 export interface PortalSession {
   status: 'loading' | 'anonymous' | 'forbidden' | 'ready';
@@ -15,6 +24,7 @@ export interface PortalSession {
   offices: Office[];
   officeScope: string[] | null;
   corporateRole: CorporateRole | null;
+  isCorporateManager: boolean;
   isCorporateAdmin: boolean;
   tenantError: unknown;
   can: (permission: CorporatePermission) => boolean;
@@ -83,8 +93,14 @@ export function SessionProvider({
   const corporateRole =
     opsMode && claims?.role && ['ADMIN', 'OPS'].includes(claims.role.toUpperCase())
       ? 'CORP_SUPER_ADMIN'
-      : effectiveCorporateRole(claims?.role, claims?.corporateRole);
-  const officeScope = selectedOfficeScope || (claims?.corporateOfficeIds && claims.corporateOfficeIds.length > 0 ? claims.corporateOfficeIds : null);
+      : effectivePortalCorporateRole(claims?.role);
+  const isCorporateManager = !opsMode && isCorporateManagerRole(claims?.role);
+  const officeScope = isCorporateManager
+    ? null
+    : selectedOfficeScope
+      || (claims?.corporateOfficeIds && claims.corporateOfficeIds.length > 0
+        ? claims.corporateOfficeIds
+        : null);
 
   const acceptSession = useCallback((accessToken: string, sessionUser: SessionUser) => {
     setToken(accessToken);
@@ -95,19 +111,54 @@ export function SessionProvider({
     if (!token || !tenantId) {
       setTenant(null);
       setOffices([]);
+      setTenantError(null);
       return;
     }
     setTenantError(null);
-    try {
-      const [t, o] = await Promise.all([tenantApi.get(tenantId), tenantApi.offices(tenantId)]);
-      setTenant(t);
-      setOffices(o);
-    } catch (err) {
-      setTenantError(err);
-      setTenant(null);
-      setOffices([]);
+
+    const MAX_RETRIES = 2;
+    let lastError: unknown = null;
+
+    for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+      try {
+        if (isCorporateManager) {
+          setOffices(await tenantApi.offices(tenantId));
+          setTenant(null);
+          setTenantError(null);
+          return;
+        }
+
+        const [tenantResult, officesResult] = await Promise.allSettled([
+          tenantApi.get(tenantId),
+          tenantApi.offices(tenantId),
+        ]);
+
+        if (tenantResult.status === 'fulfilled') {
+          setTenant(tenantResult.value);
+          setOffices(officesResult.status === 'fulfilled' ? officesResult.value : []);
+          return;
+        } else {
+          lastError = tenantResult.reason;
+          if (attempt < MAX_RETRIES) {
+            await new Promise(resolve => setTimeout(resolve, 1000 * (attempt + 1)));
+            continue;
+          }
+          setTenant(null);
+          setTenantError(lastError);
+          setOffices(officesResult.status === 'fulfilled' ? officesResult.value : []);
+        }
+      } catch (err) {
+        lastError = err;
+        if (attempt < MAX_RETRIES) {
+          await new Promise(resolve => setTimeout(resolve, 1000 * (attempt + 1)));
+          continue;
+        }
+        setTenantError(err);
+        setTenant(null);
+        setOffices([]);
+      }
     }
-  }, [tenantId, token]);
+  }, [isCorporateManager, tenantId, token]);
 
   useEffect(() => {
     if (booted && tenantId && (claims?.corporateTenantId || opsMode)) {
@@ -142,6 +193,7 @@ export function SessionProvider({
     offices,
     officeScope,
     corporateRole: corporateRole || null,
+    isCorporateManager,
     isCorporateAdmin: corporateRole === 'CORP_SUPER_ADMIN',
     tenantError,
     can: (p) => roleHas(corporateRole, p),

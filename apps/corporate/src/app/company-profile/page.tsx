@@ -1,8 +1,8 @@
 'use client';
 
-import React, { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
+import React, { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ContentLoadingSkeleton } from '@adhocx/ui/page-loading';
-import { Building2, CircleAlert, Eye, EyeOff, FileText, KeyRound, Plus, Search, Shield, Trash2, Users, X } from 'lucide-react';
+import { Building2, CircleAlert, Eye, EyeOff, FileText, KeyRound, Pencil, Search, Shield, Users, X } from 'lucide-react';
 import { StatusBadge } from '../../components/common/Badge/StatusBadge';
 import { ApiError } from '../../lib/api/client';
 import { authApi, tenantApi, usersApi } from '../../lib/api/corporate';
@@ -13,12 +13,6 @@ import styles from './CompanyProfile.module.css';
 
 type SectionId = 'organization' | 'legal' | 'managers';
 type Feedback = { kind: 'success' | 'error'; text: string } | null;
-type ManagerDraft = {
-  fullName: string;
-  email: string;
-  phone: string;
-  password: string;
-};
 type PasswordDraft = {
   password: string;
   confirmPassword: string;
@@ -37,7 +31,7 @@ type OrganizationDraft = {
   primaryContactEmail: string;
   primaryContactPhone: string;
 };
-type ProfileDialog = 'manager' | 'change-password' | 'delete-manager' | null;
+type ProfileDialog = 'change-password' | 'remove-manager-access' | null;
 
 const SECTIONS: Array<{ id: SectionId; label: string; icon: React.ReactNode }> = [
   {
@@ -49,12 +43,6 @@ const SECTIONS: Array<{ id: SectionId; label: string; icon: React.ReactNode }> =
   { id: 'managers', label: 'Managers', icon: <Users size={16} /> },
 ];
 
-const initialManagerDraft: ManagerDraft = {
-  fullName: '',
-  email: '',
-  phone: '',
-  password: '',
-};
 const initialPasswordDraft: PasswordDraft = {
   password: '',
   confirmPassword: '',
@@ -75,8 +63,28 @@ const emptyOrganizationDraft: OrganizationDraft = {
 };
 
 function errorText(error: unknown): string {
-  if (error instanceof ApiError) return error.message;
-  if (error instanceof Error) return error.message;
+  if (error instanceof ApiError) {
+    if (error.status === 500) {
+      return 'The server encountered an unexpected error. This may be temporary. Please try again.';
+    }
+    if (error.status === 503) {
+      return 'The service is temporarily unavailable. Please try again shortly.';
+    }
+    if (error.status === 504) {
+      return 'The request timed out. Please check your connection and try again.';
+    }
+    return error.message;
+  }
+  if (error instanceof Error) {
+    const message = error.message.toLowerCase();
+    if (message.includes('network') || message.includes('fetch')) {
+      return 'Unable to connect to the server. Please check your internet connection.';
+    }
+    if (message.includes('timeout')) {
+      return 'The request timed out. Please try again.';
+    }
+    return error.message;
+  }
   return 'The request could not be completed. Please try again.';
 }
 
@@ -270,17 +278,6 @@ function valueOrDash(value?: string | null) {
   return value?.trim() || 'Not provided';
 }
 
-function normalizeMobileNumber(raw: string): string | null {
-  const trimmed = raw.trim().replace(/[\s-]/g, '');
-  if (!trimmed) return null;
-  const digits = trimmed.replace(/\D/g, '');
-  if (digits.length === 10) return `+91${digits}`;
-  if (digits.length === 12 && digits.startsWith('91')) return `+${digits}`;
-  if (digits.length === 11 && digits.startsWith('0')) return `+91${digits.slice(1)}`;
-  if (trimmed.startsWith('+') && digits.length >= 10) return `+${digits}`;
-  return null;
-}
-
 function isPhoneLike(value?: string | null): boolean {
   const trimmed = (value || '').trim();
   return Boolean(trimmed) && /^[+\d\s().-]{6,}$/.test(trimmed);
@@ -297,7 +294,7 @@ function managerDisplayName(manager: CorporateUser, fallbackAdminName?: string |
 }
 
 export default function CompanyProfilePage() {
-  const { status, user, tenant, tenantId, tenantError, offices, officeScope, can, acceptSession, reloadTenant } =
+  const { status, user, tenant, tenantId, tenantError, offices, can, acceptSession, reloadTenant } =
     useSession();
   const [activeSection, setActiveSection] = useState<SectionId>('organization');
   const [feedback, setFeedback] = useState<Feedback>(null);
@@ -305,21 +302,23 @@ export default function CompanyProfilePage() {
   const [managers, setManagers] = useState<CorporateUser[]>([]);
   const [managersLoading, setManagersLoading] = useState(false);
   const [managersError, setManagersError] = useState<string | null>(null);
-  const [managerDraft, setManagerDraft] = useState<ManagerDraft>(initialManagerDraft);
-  const [showManagerPassword, setShowManagerPassword] = useState(false);
   const [passwordTarget, setPasswordTarget] = useState<CorporateUser | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<CorporateUser | null>(null);
+  const [removeManagerTarget, setRemoveManagerTarget] = useState<CorporateUser | null>(null);
   const [passwordDraft, setPasswordDraft] = useState<PasswordDraft>(initialPasswordDraft);
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [organizationDraft, setOrganizationDraft] = useState<OrganizationDraft>(emptyOrganizationDraft);
   const [editingOrganization, setEditingOrganization] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [uploadingLogo, setUploadingLogo] = useState(false);
+  const logoInputRef = useRef<HTMLInputElement>(null);
   const submissionInProgress = React.useRef(false);
   const [search, setSearch] = useState('');
+  const [isRetryingTenant, setIsRetryingTenant] = useState(false);
   const profileTenant = tenant;
   const profileOffices = offices;
   const canReadManagers = can('users:read');
   const canInviteManagers = can('users:invite');
+  const canEditCompany = can('tenant:write');
   const profileCompletionFields = profileTenant
     ? [
         profileTenant.name,
@@ -362,6 +361,18 @@ export default function CompanyProfilePage() {
     }
   }, [canReadManagers, tenantId]);
 
+  const handleRetryTenantLoad = useCallback(async () => {
+    setIsRetryingTenant(true);
+    try {
+      await reloadTenant();
+      setFeedback({ kind: 'success', text: 'Organization information loaded successfully.' });
+    } catch (error) {
+      setFeedback({ kind: 'error', text: errorText(error) });
+    } finally {
+      setIsRetryingTenant(false);
+    }
+  }, [reloadTenant]);
+
   useEffect(() => {
     void loadManagers();
   }, [loadManagers]);
@@ -382,14 +393,6 @@ export default function CompanyProfilePage() {
     setFeedback(null);
   }
 
-  function openAddManager() {
-    setManagerDraft(initialManagerDraft);
-    setShowManagerPassword(false);
-    setPasswordTarget(null);
-    setFeedback(null);
-    setDialog('manager');
-  }
-
   function openChangePassword(manager: CorporateUser) {
     setPasswordTarget(manager);
     setPasswordDraft(initialPasswordDraft);
@@ -398,19 +401,17 @@ export default function CompanyProfilePage() {
     setDialog('change-password');
   }
 
-  function openDeleteManager(manager: CorporateUser) {
-    setDeleteTarget(manager);
+  function openRemoveManagerAccess(manager: CorporateUser) {
+    setRemoveManagerTarget(manager);
     setFeedback(null);
-    setDialog('delete-manager');
+    setDialog('remove-manager-access');
   }
 
   function closeDialog() {
     if (submitting) return;
     setDialog(null);
-    setManagerDraft(initialManagerDraft);
-    setShowManagerPassword(false);
     setPasswordTarget(null);
-    setDeleteTarget(null);
+    setRemoveManagerTarget(null);
     setPasswordDraft(initialPasswordDraft);
     setShowNewPassword(false);
     setFeedback(null);
@@ -490,68 +491,6 @@ export default function CompanyProfilePage() {
     }
   }
 
-  async function submitManager(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!tenantId || submissionInProgress.current) return;
-    const fullName = managerDraft.fullName.trim();
-    const email = managerDraft.email.trim().toLowerCase();
-    const normalizedPhone = normalizeMobileNumber(managerDraft.phone);
-    const password = managerDraft.password;
-
-    if (fullName.length < 2) {
-      setFeedback({
-        kind: 'error',
-        text: 'Enter a manager name (at least 2 characters).',
-      });
-      return;
-    }
-    if (isPhoneLike(fullName)) {
-      setFeedback({
-        kind: 'error',
-        text: 'Enter the manager’s name, not a mobile number.',
-      });
-      return;
-    }
-    if (!normalizedPhone) {
-      setFeedback({
-        kind: 'error',
-        text: 'Enter a valid 10-digit mobile number.',
-      });
-      return;
-    }
-    if (password.length < 8) {
-      setFeedback({
-        kind: 'error',
-        text: 'Password must be at least 8 characters.',
-      });
-      return;
-    }
-
-    submissionInProgress.current = true;
-    setSubmitting(true);
-    setFeedback(null);
-    try {
-      await usersApi.invite(tenantId, {
-        fullName,
-        email: email || undefined,
-        phone: normalizedPhone,
-        password,
-        corporateRole: 'TRANSPORT',
-        officeIds: officeScope ?? [],
-      });
-      await loadManagers();
-      setDialog(null);
-      setManagerDraft(initialManagerDraft);
-      setShowManagerPassword(false);
-      setFeedback({ kind: 'success', text: 'Manager added.' });
-    } catch (error) {
-      setFeedback({ kind: 'error', text: errorText(error) });
-    } finally {
-      submissionInProgress.current = false;
-      setSubmitting(false);
-    }
-  }
-
   async function submitChangePassword(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!tenantId || !passwordTarget || submissionInProgress.current) return;
@@ -597,22 +536,48 @@ export default function CompanyProfilePage() {
     }
   }
 
-  async function submitDeleteManager() {
-    if (!tenantId || !deleteTarget || submissionInProgress.current) return;
+  async function submitRemoveManagerAccess() {
+    if (!tenantId || !removeManagerTarget || submissionInProgress.current) return;
     submissionInProgress.current = true;
     setSubmitting(true);
     setFeedback(null);
     try {
-      await usersApi.delete(tenantId, deleteTarget.id);
+      await usersApi.removeManagerAccess(tenantId, removeManagerTarget.id);
       await loadManagers();
       setDialog(null);
-      setDeleteTarget(null);
-      setFeedback({ kind: 'success', text: 'Manager deleted.' });
+      setRemoveManagerTarget(null);
+      setFeedback({ kind: 'success', text: 'Manager access removed. The account is now an employee.' });
     } catch (error) {
       setFeedback({ kind: 'error', text: errorText(error) });
     } finally {
       submissionInProgress.current = false;
       setSubmitting(false);
+    }
+  }
+
+  async function uploadCompanyLogo(file?: File) {
+    if (!file || !tenantId || submissionInProgress.current) return;
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      setFeedback({ kind: 'error', text: 'Choose a JPEG, PNG, or WebP logo image.' });
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      setFeedback({ kind: 'error', text: 'Logo image must be 2 MB or smaller.' });
+      return;
+    }
+
+    submissionInProgress.current = true;
+    setUploadingLogo(true);
+    setFeedback(null);
+    try {
+      await tenantApi.uploadLogo(tenantId, file);
+      await reloadTenant();
+      setFeedback({ kind: 'success', text: 'Company logo updated.' });
+    } catch (error) {
+      setFeedback({ kind: 'error', text: errorText(error) });
+    } finally {
+      submissionInProgress.current = false;
+      setUploadingLogo(false);
     }
   }
 
@@ -637,12 +602,42 @@ export default function CompanyProfilePage() {
       {profileTenant && (
         <section className={styles.profileOverview} aria-label="Company profile overview">
           <div className={styles.summaryIdentity}>
-            <div className={styles.organizationLogo}>
-              {profileTenant.logoUrl ? (
-                <img src={profileTenant.logoUrl} alt={`${profileTenant.name} logo`} />
-              ) : (
-                <Building2 size={28} />
+            {canEditCompany && (
+              <input
+                ref={logoInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                hidden
+                aria-label="Choose company logo image"
+                disabled={uploadingLogo}
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  event.target.value = '';
+                  void uploadCompanyLogo(file);
+                }}
+              />
+            )}
+            <div className={styles.organizationLogoWrap}>
+              <div className={styles.organizationLogo}>
+                {profileTenant.logoUrl ? (
+                  <img src={profileTenant.logoUrl} alt={`${profileTenant.name} logo`} />
+                ) : (
+                  <Building2 size={28} />
+                )}
+              </div>
+              {canEditCompany && (
+                <button
+                  type="button"
+                  className={styles.logoEditButton}
+                  disabled={uploadingLogo}
+                  onClick={() => logoInputRef.current?.click()}
+                  aria-label={uploadingLogo ? 'Uploading company logo' : 'Edit company logo'}
+                  title={uploadingLogo ? 'Uploading…' : 'Edit company logo'}
+                >
+                  <Pencil size={14} aria-hidden="true" />
+                </button>
               )}
+              {uploadingLogo && <span className={styles.logoUploadStatus}>Uploading…</span>}
             </div>
             <div className={styles.organizationIdentity}>
               <div className={styles.summaryNameRow}>
@@ -694,8 +689,13 @@ export default function CompanyProfilePage() {
           {tenantError ? (
             <Notice error>
               Organization information could not be loaded. {errorText(tenantError)}{' '}
-              <button type="button" onClick={() => void reloadTenant()} className={styles.textAction}>
-                Try again
+              <button
+                type="button"
+                onClick={() => void handleRetryTenantLoad()}
+                disabled={isRetryingTenant}
+                className={styles.textAction}
+              >
+                {isRetryingTenant ? 'Retrying...' : 'Try again'}
               </button>
             </Notice>
           ) : !profileTenant ? (
@@ -938,15 +938,7 @@ export default function CompanyProfilePage() {
                 <Card>
                   <SectionHeading
                     title="Managers"
-                    description={`Manager accounts and contact details for ${profileTenant.name}.`}
-                    action={
-                      canInviteManagers ? (
-                        <ActionButton onClick={openAddManager}>
-                          <Plus size={15} aria-hidden="true" />
-                          <span>Add manager</span>
-                        </ActionButton>
-                      ) : undefined
-                    }
+                    description={`Manager accounts for ${profileTenant.name}. Assign manager access from the Employees page.`}
                   />
                   {!canReadManagers ? (
                     <EmptyState>Manager directory access requires Corporate Admin or HR permissions.</EmptyState>
@@ -987,7 +979,7 @@ export default function CompanyProfilePage() {
                             {visibleManagers.map((manager) => {
                               const isSelf = Boolean(user?.id) && manager.id === user?.id;
                               const canChangePassword = canInviteManagers || isSelf;
-                              const canDelete = canInviteManagers && !isSelf;
+                              const canRemoveManagerAccess = canInviteManagers && !isSelf;
                               return (
                                 <tr key={manager.id}>
                                   <Td strong>
@@ -1012,14 +1004,14 @@ export default function CompanyProfilePage() {
                                       ) : (
                                         '—'
                                       )}
-                                      {canDelete ? (
+                                      {canRemoveManagerAccess ? (
                                         <button
                                           type="button"
-                                          onClick={() => openDeleteManager(manager)}
-                                          className={`${styles.textAction} ${styles.textActionDanger}`}
+                                          onClick={() => openRemoveManagerAccess(manager)}
+                                          className={styles.textAction}
                                         >
-                                          <Trash2 size={13} aria-hidden="true" style={{ marginRight: 5, verticalAlign: '-2px' }} />
-                                          Delete
+                                          <Shield size={13} aria-hidden="true" style={{ marginRight: 5, verticalAlign: '-2px' }} />
+                                          Remove manager access
                                         </button>
                                       ) : null}
                                     </div>
@@ -1040,74 +1032,6 @@ export default function CompanyProfilePage() {
           )}
         </div>
       </main>
-
-      <ProfileDrawer
-        isOpen={dialog === 'manager'}
-        onClose={closeDialog}
-        title="Add manager"
-        subtitle="Create a manager account with a name, email, mobile number, and password."
-      >
-        <form onSubmit={submitManager} className={styles.form}>
-          <Field
-            label="Manager name"
-            value={managerDraft.fullName}
-            required
-            placeholder="e.g. Priya Sharma"
-            onChange={(fullName) => setManagerDraft((draft) => ({ ...draft, fullName }))}
-          />
-          <Field
-            label="Email address"
-            type="email"
-            value={managerDraft.email}
-            placeholder="e.g. priya@example.com"
-            onChange={(email) => setManagerDraft((draft) => ({ ...draft, email }))}
-          />
-          <Field
-            label="Mobile number"
-            type="tel"
-            value={managerDraft.phone}
-            required
-            placeholder="10-digit mobile number"
-            onChange={(phone) => setManagerDraft((draft) => ({ ...draft, phone }))}
-          />
-          <label className={styles.field}>
-            Password *
-            <div className={styles.passwordInputWrap}>
-              <input
-                required
-                type={showManagerPassword ? 'text' : 'password'}
-                value={managerDraft.password}
-                minLength={8}
-                placeholder="Minimum 8 characters"
-                onChange={(event) =>
-                  setManagerDraft((draft) => ({ ...draft, password: event.target.value }))
-                }
-                className={styles.fieldInput}
-              />
-              <button
-                type="button"
-                className={styles.passwordToggle}
-                onClick={() => setShowManagerPassword((shown) => !shown)}
-                aria-label={showManagerPassword ? 'Hide password' : 'Show password'}
-              >
-                {showManagerPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-              </button>
-            </div>
-          </label>
-          <p className={styles.fieldHelp}>
-            Minimum 8 characters. The manager can sign in with this mobile number and password.
-          </p>
-          {feedback?.kind === 'error' && <Notice error>{feedback.text}</Notice>}
-          <div className={styles.formActions}>
-            <ActionButton secondary onClick={closeDialog} disabled={submitting}>
-              Cancel
-            </ActionButton>
-            <ActionButton type="submit" disabled={submitting}>
-              {submitting ? 'Creating…' : 'Create manager'}
-            </ActionButton>
-          </div>
-        </form>
-      </ProfileDrawer>
 
       <ProfileDrawer
         isOpen={dialog === 'change-password'}
@@ -1168,29 +1092,28 @@ export default function CompanyProfilePage() {
       </ProfileDrawer>
 
       <ProfileDrawer
-        isOpen={dialog === 'delete-manager'}
+        isOpen={dialog === 'remove-manager-access'}
         onClose={closeDialog}
-        title="Delete manager"
+        title="Remove manager access"
         subtitle={
-          deleteTarget
-            ? `Permanently remove ${managerDisplayName(deleteTarget, profileTenant?.primaryContactName)}${deleteTarget.phone ? ` (${deleteTarget.phone})` : ''} from this organization.`
+          removeManagerTarget
+            ? `Remove Corporate Portal manager access from ${managerDisplayName(removeManagerTarget, profileTenant?.primaryContactName)}${removeManagerTarget.phone ? ` (${removeManagerTarget.phone})` : ''}.`
             : undefined
         }
       >
         <div className={styles.form}>
-          <Notice error>
-            This permanently deletes the manager account from the database. The manager will
-            immediately lose portal access and any employees assigned to them will be unassigned.
-            This action cannot be undone.
+          <Notice>
+            This does not delete the account or employee record. The account role changes to
+            employee, active sessions are revoked, and they must sign in again for employee access.
           </Notice>
           {feedback?.kind === 'error' && <Notice error>{feedback.text}</Notice>}
           <div className={styles.formActions}>
             <ActionButton secondary onClick={closeDialog} disabled={submitting}>
               Cancel
             </ActionButton>
-            <ActionButton onClick={() => void submitDeleteManager()} disabled={submitting} danger>
-              <Trash2 size={14} aria-hidden="true" />
-              {submitting ? 'Deleting…' : 'Delete manager'}
+            <ActionButton onClick={() => void submitRemoveManagerAccess()} disabled={submitting}>
+              <Shield size={14} aria-hidden="true" />
+              {submitting ? 'Removing access…' : 'Remove manager access'}
             </ActionButton>
           </div>
         </div>

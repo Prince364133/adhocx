@@ -20,6 +20,7 @@ import { CorporateResource, CorporateTenantScoped, CorporateDriverSelfScoped } f
 import { CorporatePermission } from '../tenants/corporate-permissions';
 import { CorporateTripExecutionService } from './corporate-trip-execution.service';
 import { CorporateRiderService } from '../rider/corporate-rider.service';
+import { corporateManagerOfficeScope, isCorporateManagerRole } from '../../../common/utils/corporate-manager';
 import {
   toLegacySchedule,
   toLegacyTripHistory,
@@ -430,8 +431,14 @@ export class CorporateTripExecutionController {
     const skip = (pageNum - 1) * take;
 
     const where: any = { tenantId: scopedTenantId };
-    if (req?.user?.role === UserRole.CORPORATE_MANAGER) {
-      where.employee = { managerUserId: req?.user?.id || req?.user?.sub };
+    if (isCorporateManagerRole(req?.user?.role)) {
+      const officeScope = corporateManagerOfficeScope(req.user, req?.corporateOfficeScope);
+      where.employee = {
+        managerUserId: req?.user?.id || req?.user?.sub,
+        ...(Array.isArray(officeScope)
+          ? { officeId: { in: officeScope } }
+          : {}),
+      };
     }
     if (status && status !== 'ALL') {
       where.status = status;
@@ -500,6 +507,7 @@ export class CorporateTripExecutionController {
   @Post('requests/:id/review')
   @Roles(UserRole.ADMIN, UserRole.OPS, UserRole.CORPORATE_ADMIN, UserRole.CORPORATE_MANAGER)
   @CorporateResource('request', 'id')
+  @CorporatePermission('bookings:write')
   @ApiOperation({ summary: 'Approve or reject an ad-hoc or exception transport booking request' })
   public async reviewRequest(
     @Param('id') requestId: string,

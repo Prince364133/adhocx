@@ -573,11 +573,16 @@ export class CorporateRiderService {
     tenantId: string,
     status: 'PENDING' | 'APPROVED' | 'REJECTED' = 'PENDING',
     managerUserId?: string,
+    officeScope?: string[] | null,
   ) {
     return this.db.corporateNoShowReactivationRequest.findMany({
       where: {
         status,
-        employee: { tenantId, ...(managerUserId ? { managerUserId } : {}) },
+        employee: {
+          tenantId,
+          ...(managerUserId ? { managerUserId } : {}),
+          ...(managerUserId && Array.isArray(officeScope) ? { officeId: { in: officeScope } } : {}),
+        },
       },
       orderBy: { submittedAt: 'asc' },
       include: {

@@ -542,17 +542,18 @@ describe('wire/safety-support: SOS lifecycle, escalation scheduler, support tick
       for (const m of ['createTicket', 'listTickets']) {
         expect(meta(CorporateSupportTicketController, m, CORPORATE_TENANT_SCOPED_KEY)).toBe(true);
         expect(meta(CorporateSupportTicketController, m, ROLES_KEY)).toEqual(
-          expect.arrayContaining([UserRole.ADMIN, UserRole.CORPORATE_ADMIN, UserRole.CORPORATE_MANAGER]),
+          expect.arrayContaining([UserRole.ADMIN, UserRole.CORPORATE_ADMIN]),
         );
+        expect(meta(CorporateSupportTicketController, m, ROLES_KEY)).not.toContain(UserRole.CORPORATE_MANAGER);
       }
-      // Platform + tenant corporate roles move tickets through the workflow;
+      // Platform and corporate admins can move tickets through the workflow;
       // tenant scoping is enforced by CorporateAccessGuard.
       expect(meta(CorporateSupportTicketController, 'updateStatus', ROLES_KEY)).toEqual([
         UserRole.ADMIN,
         UserRole.OPS,
         UserRole.CORPORATE_ADMIN,
-        UserRole.CORPORATE_MANAGER,
       ]);
+      expect(meta(CorporateSupportTicketController, 'getTicket', ROLES_KEY)).not.toContain(UserRole.CORPORATE_MANAGER);
       expect(meta(CorporateSupportTicketController, 'getTicket', ROLES_KEY)).toContain(UserRole.EMPLOYEE);
       expect(meta(CorporateSupportTicketController, 'getTicket', CORPORATE_RESOURCE_KEY)).toEqual(
         expect.objectContaining({ kind: 'ticket', param: 'id' }),
@@ -565,9 +566,8 @@ describe('wire/safety-support: SOS lifecycle, escalation scheduler, support tick
         rolesGuard.canActivate(ctx(CorporateSupportTicketController, 'listTickets', req({ id: 'legacy', role })));
 
       expect(listAs('CORP_ADMIN')).toBe(true);
-      expect(listAs('CORP_MANAGER')).toBe(true);
-      // Legacy aliases map to CORPORATE_ADMIN/MANAGER, which are allowed on
-      // updateStatus; unrelated roles remain forbidden.
+      expect(() => listAs('CORP_MANAGER')).toThrow(ForbiddenException);
+      // Unrelated roles remain forbidden on manager-only ticket actions.
       expect(() =>
         rolesGuard.canActivate(
           ctx(CorporateSupportTicketController, 'updateStatus', req({ id: 'legacy', role: 'DRIVER' })),

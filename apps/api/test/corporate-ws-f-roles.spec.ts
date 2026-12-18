@@ -5,11 +5,14 @@ import { UserRole } from '@adhocx/contracts';
 import { CorporateAccessGuard } from '../src/common/guards/corporate-access.guard';
 import { RolesGuard } from '../src/common/guards/roles.guard';
 import { ROLES_KEY } from '../src/common/decorators/roles.decorator';
+import { CorporateBillingController } from '../src/domains/corporate/billing/corporate-billing.controller';
 import { CorporateTenantController } from '../src/domains/corporate/tenants/corporate-tenant.controller';
 import { CorporateRosterController } from '../src/domains/corporate/rosters/corporate-roster.controller';
 import { CorporateRoutingController } from '../src/domains/corporate/routing/corporate-routing.controller';
 import { CorporateTripExecutionController } from '../src/domains/corporate/execution/corporate-trip-execution.controller';
+import { CorporateNoShowReactivationController } from '../src/domains/corporate/rider/corporate-no-show-reactivation.controller';
 import { CorporateSafetyController } from '../src/domains/corporate/safety/corporate-safety.controller';
+import { CorporateSupportTicketController } from '../src/domains/corporate/safety/corporate-support-ticket.controller';
 import { CorporateDispatchController } from '../src/domains/corporate/dispatch/corporate-dispatch.controller';
 import { CorporateAnalyticsController } from '../src/domains/corporate/analytics/corporate-analytics.controller';
 import {
@@ -18,6 +21,7 @@ import {
   CORPORATE_ROLE_PERMISSIONS,
   CorporateRole,
   effectiveCorporateRole,
+  effectivePortalCorporateRole,
 } from '../src/domains/corporate/tenants/corporate-permissions';
 import { CorporateTenantService } from '../src/domains/corporate/tenants/corporate-tenant.service';
 import { CorporateTenantUsersService } from '../src/domains/corporate/tenants/corporate-tenant-users.service';
@@ -46,7 +50,10 @@ const ctx = (controller: any, method: string, req: any): ExecutionContext =>
     getClass: () => controller,
   }) as unknown as ExecutionContext;
 
-const req = (user: any, init: { params?: any; query?: any; body?: any } = {}) =>
+const req = (
+  user: any,
+  init: { params?: any; query?: any; body?: any; corporateOfficeScope?: string[] | null } = {},
+) =>
   ({ user, params: {}, query: {}, body: {}, headers: {}, ...init }) as any;
 
 const corpUser = (corporateRole: CorporateRole | null, extra: any = {}) => ({
@@ -76,11 +83,7 @@ describe('WS-F corporate roles, permission matrix and office scope', () => {
   // Each role: one allowed and one denied endpoint, through the real guard + real controller metadata.
   const MATRIX: Array<[CorporateRole, string, string]> = [
     [CorporateRole.CORP_SUPER_ADMIN, 'inviteUser', '(none)'],
-    [CorporateRole.HR, 'updateEmployee', 'createPolicyVersion'],
     [CorporateRole.TRANSPORT, 'createOffice', 'inviteUser'],
-    [CorporateRole.FINANCE, 'listCostCenters', 'updateEmployee'],
-    [CorporateRole.SAFETY, 'listEmployees', 'createDepartment'],
-    [CorporateRole.READ_ONLY, 'listEmployees', 'updateEmployee'],
   ];
 
   it.each(MATRIX)('%s: allowed %s, denied %s (tenant controller)', async (role, allowed, denied) => {
@@ -141,12 +144,6 @@ describe('WS-F corporate roles, permission matrix and office scope', () => {
         query: { tenantId: T1.id },
       })).toBe(true);
     }
-    for (const role of [CorporateRole.HR, CorporateRole.FINANCE, CorporateRole.SAFETY]) {
-      expect(await can(corpUser(role), CorporateTripExecutionController, 'listRequests', {
-        query: { tenantId: T1.id },
-      })).toBe(false);
-    }
-
     const crossTenantRequest = req(corpUser(CorporateRole.CORP_SUPER_ADMIN), {
       query: { tenantId: 'tenant-2' },
     });
@@ -159,10 +156,111 @@ describe('WS-F corporate roles, permission matrix and office scope', () => {
     expect(scopedRequest.query.tenantId).toBe(T1.id);
   });
 
+  it('allows the MANAGER role to read cancellations through the corporate portal', async () => {
+    const manager = { ...corpUser(CorporateRole.TRANSPORT), role: 'MANAGER' };
+    expect(await can(manager, CorporateTripExecutionController, 'listRequests', {
+      method: 'GET',
+      path: '/api/v1/corporate/trips/requests',
+      query: { tenantId: T1.id, status: 'CANCELLED' },
+    })).toBe(true);
+    expect(
+      new RolesGuard(new Reflector()).canActivate(
+        ctx(CorporateTripExecutionController, 'listRequests', req(manager)),
+      ),
+    ).toBe(true);
+  });
+
+  it('filters cancellation searches and no-show route results to manager employees and assigned offices', async () => {
+    const manager = { ...corpUser(CorporateRole.TRANSPORT, {
+      id: 'manager-1',
+      corporateOfficeIds: [OFFICE_A],
+    }), role: 'MANAGER' };
+    expect(await can(manager, CorporateRoutingController, 'listPortalRoutes', {
+      method: 'GET',
+      path: '/api/v1/corporate/routes/portal',
+      query: { tenantId: T1.id },
+    })).toBe(true);
+
+    const requestsDb = {
+      corporateTransportRequest: {
+        count: jest.fn().mockResolvedValue(0),
+        findMany: jest.fn().mockResolvedValue([]),
+      },
+    };
+    const tripController = new CorporateTripExecutionController(
+      {} as any,
+      {} as any,
+      requestsDb as any,
+    );
+    await tripController.listRequests(
+      T1.id,
+      'CANCELLED',
+      undefined,
+      undefined,
+      'employee',
+      undefined,
+      undefined,
+      req(manager, { corporateOfficeScope: null }),
+    );
+    expect(requestsDb.corporateTransportRequest.count).toHaveBeenCalledWith({
+      where: {
+        tenantId: T1.id,
+        employee: { managerUserId: 'manager-1', officeId: { in: [OFFICE_A] } },
+        status: 'CANCELLED',
+        OR: [
+          { employee: { fullName: { contains: 'employee', mode: 'insensitive' } } },
+          { employee: { employeeCode: { contains: 'employee', mode: 'insensitive' } } },
+        ],
+      },
+    });
+
+    const routesDb = { corporateRoute: { findMany: jest.fn().mockResolvedValue([]) } };
+    const routingController = new CorporateRoutingController({} as any, routesDb as any);
+    await routingController.listPortalRoutes(
+      T1.id,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      'true',
+      undefined,
+      undefined,
+      undefined,
+      req(manager, { corporateOfficeScope: null }),
+    );
+    expect(routesDb.corporateRoute.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          tenantId: T1.id,
+          officeId: { in: [OFFICE_A] },
+          stops: {
+            some: {
+              employee: { managerUserId: 'manager-1', officeId: { in: [OFFICE_A] } },
+            },
+          },
+        },
+        include: expect.objectContaining({
+          stops: expect.objectContaining({
+            where: {
+              employee: { managerUserId: 'manager-1', officeId: { in: [OFFICE_A] } },
+            },
+          }),
+        }),
+      }),
+    );
+
+  });
+
   it('READ_ONLY has no mutation permission and FINANCE has invoices but no employee PII edit', () => {
     const ro = CORPORATE_ROLE_PERMISSIONS[CorporateRole.READ_ONLY];
     expect([...ro].every((p) => p.endsWith(':read'))).toBe(true);
     expect(ro.size).toBe(CORPORATE_PERMISSIONS.filter((p) => p.endsWith(':read')).length);
+    const transport = CORPORATE_ROLE_PERMISSIONS[CorporateRole.TRANSPORT];
+    expect(transport.has('users:read')).toBe(false);
+    expect(transport.has('invoices:read')).toBe(false);
+    expect(transport.has('billing:write')).toBe(false);
     const fin = CORPORATE_ROLE_PERMISSIONS[CorporateRole.FINANCE];
     expect(fin.has('invoices:read')).toBe(true);
     expect(fin.has('employees:write')).toBe(false);
@@ -170,11 +268,137 @@ describe('WS-F corporate roles, permission matrix and office scope', () => {
     expect(CORPORATE_ROLE_PERMISSIONS[CorporateRole.CORP_SUPER_ADMIN].size).toBe(CORPORATE_PERMISSIONS.length);
   });
 
-  it('legacy roles map: CORPORATE_ADMIN -> CORP_SUPER_ADMIN, CORPORATE_MANAGER -> TRANSPORT; unknown role fails closed', async () => {
+  it('transport managers cannot access company-profile user APIs while corporate admins retain access', async () => {
+    expect(await can(corpUser(CorporateRole.TRANSPORT), CorporateTenantController, 'listUsers')).toBe(false);
+    expect(await can(corpUser(CorporateRole.TRANSPORT), CorporateTenantController, 'updateTenantProfile')).toBe(false);
+    expect(await can(corpUser(CorporateRole.CORP_SUPER_ADMIN), CorporateTenantController, 'listUsers')).toBe(true);
+    expect(await can(corpUser(CorporateRole.CORP_SUPER_ADMIN), CorporateTenantController, 'updateTenantProfile')).toBe(true);
+  });
+
+  it('enforces manager module restrictions at the API boundary while preserving Corporate Admin access', async () => {
+    const manager = corpUser(CorporateRole.TRANSPORT);
+    const corporateAdmin = corpUser(CorporateRole.CORP_SUPER_ADMIN);
+    const request = (user: any, path: string, method: string, init: any = {}) =>
+      req(user, { ...init, path, method });
+
+    await expect(
+      guard.canActivate(ctx(CorporateBillingController, 'listInvoices', request(
+        manager,
+        '/api/v1/corporate/billing/invoices',
+        'GET',
+        { query: {} },
+      ))),
+    ).rejects.toThrow(ForbiddenException);
+    await expect(
+      guard.canActivate(ctx(CorporateTenantController, 'getTenantById', request(
+        manager,
+        `/api/v1/corporate/tenants/${T1.id}`,
+        'GET',
+        { params: { id: T1.id } },
+      ))),
+    ).rejects.toThrow(ForbiddenException);
+    await expect(
+      guard.canActivate(ctx(CorporateSupportTicketController, 'listTickets', request(
+        manager,
+        '/api/v1/corporate/support/tickets',
+        'GET',
+        { query: {} },
+      ))),
+    ).rejects.toThrow(ForbiddenException);
+    await expect(
+      guard.canActivate(ctx(CorporateRoutingController, 'toggleRouteEnabled', request(
+        manager,
+        '/api/v1/corporate/routes/route-1/toggle',
+        'PATCH',
+        { params: { id: 'route-1' } },
+      ))),
+    ).rejects.toThrow(ForbiddenException);
+    const elevatedManager = { ...manager, corporateRole: CorporateRole.CORP_SUPER_ADMIN };
+    await expect(
+      guard.canActivate(ctx(CorporateTenantController, 'getPolicy', request(
+        manager,
+        `/api/v1/corporate/tenants/${T1.id}/policy`,
+        'GET',
+        { params: { id: T1.id } },
+      ))),
+    ).resolves.toBe(true);
+    await expect(
+      guard.canActivate(ctx(CorporateTenantController, 'createPolicyVersion', request(
+        elevatedManager,
+        `/api/v1/corporate/tenants/${T1.id}/policy`,
+        'POST',
+        { params: { id: T1.id }, body: {} },
+      ))),
+    ).rejects.toThrow(ForbiddenException);
+    await expect(
+      guard.canActivate(ctx(CorporateNoShowReactivationController, 'list', request(
+        manager,
+        '/api/v1/corporate/no-show-reactivation-requests',
+        'GET',
+        { query: {} },
+      ))),
+    ).resolves.toBe(true);
+    await expect(
+      guard.canActivate(ctx(CorporateTenantController, 'approveNoShowReactivation', request(
+        manager,
+        `/api/v1/corporate/tenants/${T1.id}/no-show-reactivations/request-1/approve`,
+        'PATCH',
+        { params: { id: T1.id, requestId: 'request-1' } },
+      ))),
+    ).rejects.toThrow(ForbiddenException);
+    await expect(
+      guard.canActivate(ctx(CorporateTripExecutionController, 'adminRescheduleOrCancel', request(
+        manager,
+        '/api/v1/corporate/trips/requests/request-1/admin-reschedule',
+        'POST',
+        { params: { id: 'request-1' } },
+      ))),
+    ).rejects.toThrow(ForbiddenException);
+
+    await expect(
+      guard.canActivate(ctx(CorporateBillingController, 'listInvoices', request(
+        corporateAdmin,
+        '/api/v1/corporate/billing/invoices',
+        'GET',
+        { query: {} },
+      ))),
+    ).resolves.toBe(true);
+    await expect(
+      guard.canActivate(ctx(CorporateTenantController, 'getTenantById', request(
+        corporateAdmin,
+        `/api/v1/corporate/tenants/${T1.id}`,
+        'GET',
+        { params: { id: T1.id } },
+      ))),
+    ).resolves.toBe(true);
+    await expect(
+      guard.canActivate(ctx(CorporateTenantController, 'createPolicyVersion', request(
+        corporateAdmin,
+        `/api/v1/corporate/tenants/${T1.id}/policy`,
+        'POST',
+        { params: { id: T1.id }, body: {} },
+      ))),
+    ).resolves.toBe(true);
+    await expect(
+      guard.canActivate(ctx(CorporateSupportTicketController, 'listTickets', request(
+        corporateAdmin,
+        '/api/v1/corporate/support/tickets',
+        'GET',
+        { query: {} },
+      ))),
+    ).resolves.toBe(true);
+  });
+
+  it('only authenticated Corporate Admin and Manager roles determine corporate access', async () => {
     expect(effectiveCorporateRole({ role: UserRole.CORPORATE_ADMIN })).toBe(CorporateRole.CORP_SUPER_ADMIN);
     expect(effectiveCorporateRole({ role: UserRole.CORPORATE_MANAGER })).toBe(CorporateRole.TRANSPORT);
-    expect(effectiveCorporateRole({ role: UserRole.CORPORATE_MANAGER, corporateRole: 'ROOT' })).toBe(CorporateRole.READ_ONLY);
+    expect(effectiveCorporateRole({ role: 'MANAGER' })).toBe(CorporateRole.TRANSPORT);
+    expect(effectiveCorporateRole({ role: UserRole.CORPORATE_MANAGER, corporateRole: CorporateRole.READ_ONLY })).toBe(CorporateRole.READ_ONLY);
+    expect(effectiveCorporateRole({ role: UserRole.CORPORATE_ADMIN, corporateRole: CorporateRole.READ_ONLY })).toBe(CorporateRole.READ_ONLY);
     expect(effectiveCorporateRole({ role: UserRole.EMPLOYEE })).toBeNull();
+    expect(effectivePortalCorporateRole({ role: UserRole.CORPORATE_MANAGER })).toBe(CorporateRole.TRANSPORT);
+    expect(effectivePortalCorporateRole({ role: 'MANAGER' })).toBe(CorporateRole.TRANSPORT);
+    expect(effectivePortalCorporateRole({ role: UserRole.CORPORATE_ADMIN })).toBe(CorporateRole.CORP_SUPER_ADMIN);
 
     const legacyManager = { id: 'm', role: UserRole.CORPORATE_MANAGER, corporateTenantId: T1.id };
     expect(() =>
@@ -185,12 +409,29 @@ describe('WS-F corporate roles, permission matrix and office scope', () => {
     expect(await can(legacyAdmin, CorporateTenantController, 'inviteUser')).toBe(true);
   });
 
+  it('uses the two authenticated portal roles for permissions despite stale sub-role claims', async () => {
+    const manager = { ...corpUser(CorporateRole.READ_ONLY), role: 'MANAGER' };
+    const admin = { ...corpUser(CorporateRole.READ_ONLY), role: UserRole.CORPORATE_ADMIN };
+    expect(await can(manager, CorporateTripExecutionController, 'listRequests', {
+      method: 'GET',
+      path: '/api/v1/corporate/trips/requests',
+      query: { tenantId: T1.id, status: 'CANCELLED' },
+    })).toBe(true);
+    expect(await can(admin, CorporateTripExecutionController, 'listRequests', {
+      method: 'GET',
+      path: '/api/v1/corporate/trips/requests',
+      query: { tenantId: T1.id, status: 'CANCELLED' },
+    })).toBe(true);
+    expect(await can(admin, CorporateTenantController, 'updateTenantProfile')).toBe(true);
+    expect(await can(manager, CorporateTenantController, 'updateTenantProfile')).toBe(false);
+  });
+
   it('platform ADMIN bypasses the corporate permission matrix', async () => {
     expect(await can({ id: 'x', role: UserRole.ADMIN }, CorporateTenantController, 'createPolicyVersion')).toBe(true);
   });
 
   it('office scope: out-of-scope officeId in query/params and out-of-scope roster resources are 403', async () => {
-    const scoped = corpUser(CorporateRole.TRANSPORT, { corporateOfficeIds: [OFFICE_A] });
+    const scoped = corpUser(CorporateRole.CORP_SUPER_ADMIN, { corporateOfficeIds: [OFFICE_A] });
     expect(await can(scoped, CorporateTenantController, 'listEmployees', { params: { id: T1.id }, query: { officeId: OFFICE_A } })).toBe(true);
     expect(await can(scoped, CorporateTenantController, 'listEmployees', { params: { id: T1.id }, query: { officeId: OFFICE_B } })).toBe(false);
     expect(await can(scoped, CorporateTenantController, 'getOfficeById', { params: { id: T1.id, officeId: OFFICE_B } })).toBe(false);
@@ -200,7 +441,17 @@ describe('WS-F corporate roles, permission matrix and office scope', () => {
     const r = req(scoped, { params: { id: T1.id } });
     await guard.canActivate(ctx(CorporateTenantController, 'listEmployees', r));
     expect(r.corporateOfficeScope).toEqual([OFFICE_A]);
-    expect(r.corporateRole).toBe(CorporateRole.TRANSPORT);
+    expect(r.corporateRole).toBe(CorporateRole.CORP_SUPER_ADMIN);
+  });
+
+  it('manager access ignores office IDs and remains scoped by employee assignment', async () => {
+    const manager = corpUser(CorporateRole.TRANSPORT, { corporateOfficeIds: [OFFICE_A] });
+    const r = req(manager, { params: { id: T1.id }, query: { officeId: OFFICE_B } });
+
+    await guard.canActivate(ctx(CorporateTenantController, 'listEmployees', r));
+
+    expect(r.corporateOfficeScope).toBeNull();
+    expect(r.query.officeId).toBe(OFFICE_B);
   });
 
   it('office scope filters employee and roster lists and hides out-of-scope employees (404)', async () => {

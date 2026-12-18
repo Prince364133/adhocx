@@ -104,6 +104,7 @@ export class CorporateShiftTemplateService {
     actorUserId?: string,
     actorRole?: UserRole,
     onProgress?: (update: ShiftCreationProgressUpdate) => void,
+    officeScope?: string[] | null,
   ) {
     const name = String(input?.name ?? '').trim();
     if (name.length < 1 || name.length > 64) throw new BadRequestException('name must be 1-64 characters');
@@ -122,7 +123,7 @@ export class CorporateShiftTemplateService {
       );
     }
     const employeeIds = [...new Set(input.employeeIds ?? [])];
-    await this.validateEmployees(tenantId, employeeIds, actorUserId, actorRole);
+    await this.validateEmployees(tenantId, employeeIds, actorUserId, actorRole, officeScope);
     await this.assertNoShiftAssignmentConflicts(tenantId, employeeIds);
     if (actorRole === UserRole.CORPORATE_MANAGER && !actorUserId) {
       throw new ForbiddenException('Manager identity is required to create a shift template');
@@ -190,12 +191,17 @@ export class CorporateShiftTemplateService {
     return template;
   }
 
-  async listShiftTemplates(tenantId: string, actorUserId?: string, actorRole?: UserRole) {
+  async listShiftTemplates(
+    tenantId: string,
+    actorUserId?: string,
+    actorRole?: UserRole,
+    officeScope?: string[] | null,
+  ) {
     if (actorRole === UserRole.CORPORATE_MANAGER && !actorUserId) {
       throw new ForbiddenException('Manager identity is required to list shift templates');
     }
     const employeeIds = actorRole === UserRole.CORPORATE_MANAGER
-      ? await this.managerEmployeeIds(tenantId, actorUserId!)
+      ? await this.managerEmployeeIds(tenantId, actorUserId!, officeScope)
       : undefined;
     if (employeeIds && employeeIds.length === 0) return [];
 
@@ -228,13 +234,14 @@ export class CorporateShiftTemplateService {
     input: UpdateShiftTemplateInput,
     actorUserId?: string,
     actorRole?: UserRole,
+    officeScope?: string[] | null,
   ) {
     if (actorRole === UserRole.CORPORATE_MANAGER && !actorUserId) {
       throw new ForbiddenException('Manager identity is required to update a shift template');
     }
     const isManager = actorRole === UserRole.CORPORATE_MANAGER;
     const managerEmployeeIds = isManager
-      ? await this.managerEmployeeIds(tenantId, actorUserId!)
+      ? await this.managerEmployeeIds(tenantId, actorUserId!, officeScope)
       : undefined;
     const managerEmployeeIdSet = new Set(managerEmployeeIds ?? []);
     const current = await this.db.corporateShiftTemplate.findFirst({
@@ -291,6 +298,7 @@ export class CorporateShiftTemplateService {
       isManager ? (submittedEmployeeIds ?? []) : employeeIds,
       actorUserId,
       actorRole,
+      officeScope,
     );
     const newlyAssignedEmployeeIds = (submittedEmployeeIds ?? []).filter((id) => !currentEmployeeIds.has(id));
     await this.assertNoShiftAssignmentConflicts(tenantId, newlyAssignedEmployeeIds, shiftId);
@@ -367,6 +375,7 @@ export class CorporateShiftTemplateService {
     shiftId: string,
     actorUserId?: string,
     actorRole?: UserRole,
+    officeScope?: string[] | null,
   ) {
     if (actorRole === UserRole.CORPORATE_MANAGER && !actorUserId) {
       throw new ForbiddenException('Manager identity is required to delete a shift template');
@@ -382,6 +391,15 @@ export class CorporateShiftTemplateService {
             },
           })
         : null;
+
+    if (actorRole === UserRole.CORPORATE_MANAGER && existingBeforeDelete) {
+      const visibleEmployeeIds = new Set(
+        await this.managerEmployeeIds(tenantId, actorUserId!, officeScope),
+      );
+      if ((existingBeforeDelete.employeeIds ?? []).some((id: string) => !visibleEmployeeIds.has(id))) {
+        throw new ForbiddenException('Shift template contains employees outside your assigned offices');
+      }
+    }
 
     const deleted = await this.db.corporateShiftTemplate.deleteMany({
       where: {
@@ -421,6 +439,7 @@ export class CorporateShiftTemplateService {
     file: Express.Multer.File,
     actorUserId?: string,
     actorRole?: UserRole,
+    officeScope?: string[] | null,
   ): Promise<ShiftAssignmentImportResult> {
     if (!file?.buffer) throw new BadRequestException('An employee file is required');
     const extension = file.originalname.split('.').pop()?.toLowerCase();
@@ -439,6 +458,15 @@ export class CorporateShiftTemplateService {
       },
     });
     if (!template) throw new NotFoundException('Shift template not found');
+    const managerEmployeeIds = actorRole === UserRole.CORPORATE_MANAGER
+      ? new Set(await this.managerEmployeeIds(tenantId, actorUserId!, officeScope))
+      : null;
+    if (
+      managerEmployeeIds &&
+      (template.employeeIds ?? []).some((id: string) => !managerEmployeeIds.has(id))
+    ) {
+      throw new ForbiddenException('Shift template contains employees outside your assigned offices');
+    }
 
     let rows: unknown[][];
     try {
@@ -535,7 +563,12 @@ export class CorporateShiftTemplateService {
         ? await this.db.corporateEmployee.findMany({
             where: {
               tenantId,
-              ...(actorRole === UserRole.CORPORATE_MANAGER ? { managerUserId: actorUserId } : {}),
+              ...(actorRole === UserRole.CORPORATE_MANAGER
+                ? {
+                    managerUserId: actorUserId,
+                    ...(Array.isArray(officeScope) ? { officeId: { in: officeScope } } : {}),
+                  }
+                : {}),
               OR: [
                 { employeeCode: { in: rowsToMatch.map((row) => row.employeeId), mode: 'insensitive' } },
                 { email: { in: rowsToMatch.map((row) => row.email), mode: 'insensitive' } },
@@ -822,9 +855,17 @@ export class CorporateShiftTemplateService {
     }
   }
 
-  private async managerEmployeeIds(tenantId: string, managerUserId: string): Promise<string[]> {
+  private async managerEmployeeIds(
+    tenantId: string,
+    managerUserId: string,
+    officeScope?: string[] | null,
+  ): Promise<string[]> {
     const rows = await this.db.corporateEmployee.findMany({
-      where: { tenantId, managerUserId },
+      where: {
+        tenantId,
+        managerUserId,
+        ...(Array.isArray(officeScope) ? { officeId: { in: officeScope } } : {}),
+      },
       select: { id: true },
     });
     return rows.map((employee: { id: string }) => employee.id);
@@ -835,6 +876,7 @@ export class CorporateShiftTemplateService {
     employeeIds: string[],
     actorUserId?: string,
     actorRole?: UserRole,
+    officeScope?: string[] | null,
   ): Promise<void> {
     if (employeeIds.length === 0) return;
     const ownedEmployees = await this.db.corporateEmployee.count({
@@ -842,7 +884,10 @@ export class CorporateShiftTemplateService {
         tenantId,
         id: { in: employeeIds },
         ...(actorRole === UserRole.CORPORATE_MANAGER
-          ? { managerUserId: actorUserId }
+          ? {
+              managerUserId: actorUserId,
+              ...(Array.isArray(officeScope) ? { officeId: { in: officeScope } } : {}),
+            }
           : {}),
       },
     });

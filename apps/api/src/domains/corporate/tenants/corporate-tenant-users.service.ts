@@ -6,6 +6,7 @@ import {
   Logger,
   NotFoundException,
   Optional,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { UserRole } from '@adhocx/contracts';
 import { DatabaseService } from '../../../database/database.service';
@@ -263,6 +264,65 @@ export class CorporateTenantUsersService {
       } as any,
     });
     return updated;
+  }
+
+  /** Removes portal manager access while preserving the account as an employee login. */
+  async removeManagerAccess(tenantId: string, userId: string, actor: CorporateActor) {
+    const existing: any = await this.db.user.findFirst({
+      where: { id: userId, corporateTenantId: tenantId, role: UserRole.CORPORATE_MANAGER as any },
+      select: PUBLIC_USER_SELECT,
+    });
+    if (!existing) throw new NotFoundException(`Corporate manager ${userId} not found in tenant ${tenantId}`);
+    if (userId === actor.id) throw new ForbiddenException('You cannot remove your own manager access');
+
+    this.assertActorMayGrant(
+      actor,
+      effectiveCorporateRole(existing) as CorporateRole,
+      existing.corporateOfficeIds ?? [],
+    );
+
+    await this.revokeSessionsForRoleChange(userId);
+    const updated = await this.db.user.update({
+      where: { id: userId },
+      data: {
+        role: UserRole.EMPLOYEE as any,
+        corporateRole: null,
+        corporateOfficeIds: [],
+      },
+      select: PUBLIC_USER_SELECT,
+    });
+    await this.audit.log({
+      action: 'CORPORATE_EMPLOYEE_MANAGER_ACCESS_REVOKED',
+      userId: actor.id,
+      actorRole: actor.role,
+      entityId: userId,
+      entityType: 'USER',
+      metadata: {
+        tenantId,
+        previousCorporateRole: existing.corporateRole,
+        officeIds: existing.corporateOfficeIds,
+        note: 'All existing sessions revoked; sign in again to continue as an employee.',
+      },
+    });
+    return updated;
+  }
+
+  private async revokeSessionsForRoleChange(userId: string): Promise<void> {
+    if (!this.redis) {
+      throw new ServiceUnavailableException(
+        'Manager access was not changed because session revocation is unavailable.',
+      );
+    }
+
+    try {
+      await this.redis.revokeUserSessions(userId, true);
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error);
+      this.logger.error(`Could not revoke sessions for user ${userId}: ${message}`);
+      throw new ServiceUnavailableException(
+        'Manager access was not changed because active sessions could not be revoked.',
+      );
+    }
   }
 
   /** Permanently deletes (or detaches if driver/vendor linked) a tenant corporate user row; employees/managers keep working with managerUserId SetNull. */

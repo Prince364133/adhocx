@@ -30,6 +30,7 @@ import {
   UpdateCorporateTransportZoneDto,
   CreateCorporateEmployeeDto,
   UpdateCorporateEmployeeDto,
+  SetEmployeeManagerAccessDto,
   CreateEmployeeLocationDto,
   CorporateTenantStatus,
   UserRole,
@@ -133,6 +134,8 @@ export class CorporateTenantController {
   @CorporatePermission('tenant:read')
   @ApiOperation({ summary: 'Get corporate tenant profile with offices and metrics' })
   @ApiResponse({ status: 200, description: 'Tenant details' })
+  @ApiResponse({ status: 404, description: 'Tenant not found' })
+  @ApiResponse({ status: 503, description: 'Service temporarily unavailable' })
   public async getTenantById(@Param('id') id: string) {
     return this.tenantService.getTenantById(id);
   }
@@ -239,6 +242,19 @@ export class CorporateTenantController {
     @Req() req: any,
   ) {
     return this.usersService.updateUser(tenantId, userId, body, req.user);
+  }
+
+  @Patch(':id/users/:userId/manager-access')
+  @Roles(...CORPORATE_PORTAL_ROLES, UserRole.OPS)
+  @CorporateResource('tenant', 'id')
+  @CorporatePermission('users:invite')
+  @ApiOperation({ summary: 'Remove a manager account’s portal access and return it to employee role' })
+  public async removeManagerAccess(
+    @Param('id') tenantId: string,
+    @Param('userId') userId: string,
+    @Req() req: any,
+  ) {
+    return this.usersService.removeManagerAccess(tenantId, userId, req.user);
   }
 
   @Delete(':id/users/:userId')
@@ -621,6 +637,27 @@ export class CorporateTenantController {
       managerOf(req),
       req.user?.role,
     );
+  }
+
+  @Patch(':id/employees/:employeeId/manager-access')
+  @Roles(...CORPORATE_PORTAL_ROLES, UserRole.OPS)
+  @CorporateResource('tenant', 'id')
+  @CorporatePermission('users:invite')
+  @ApiOperation({
+    summary: 'Grant or revoke Corporate Portal manager access on an employee\'s existing login account (corporateRole + office scope; null revokes)',
+  })
+  @ApiResponse({ status: 200, description: 'Manager access updated; employee record returned' })
+  public async setEmployeeManagerAccess(
+    @Param('id') tenantId: string,
+    @Param('employeeId') employeeId: string,
+    @Body() body: SetEmployeeManagerAccessDto,
+    @Req() req: any,
+  ) {
+    return this.tenantService.setEmployeeManagerAccess(tenantId, employeeId, body ?? {}, {
+      userId: req.user?.id || req.user?.sub,
+      role: req.user?.role,
+      officeScope: scopeOf(req),
+    });
   }
 
   @Delete(':id/employees/:employeeId')

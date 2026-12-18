@@ -4,7 +4,7 @@ import { UserRole } from '@adhocx/contracts';
 export function normalizeCorporateManagerRole(role: unknown): string | undefined {
   const normalized = String(role ?? '').trim().toUpperCase();
   if (!normalized) return undefined;
-  return normalized === 'CORP_MANAGER' ? UserRole.CORPORATE_MANAGER : normalized;
+  return ['MANAGER', 'CORP_MANAGER'].includes(normalized) ? UserRole.CORPORATE_MANAGER : normalized;
 }
 
 export function isCorporateManagerRole(role: unknown): boolean {
@@ -23,4 +23,15 @@ export function corporateManagerUserId(user?: {
     throw new ForbiddenException('Authenticated corporate manager identity is missing');
   }
   return userId;
+}
+
+export function corporateManagerOfficeScope(
+  user?: { role?: unknown; corporateOfficeIds?: unknown } | null,
+  fallback?: string[] | null,
+): string[] | null {
+  if (!isCorporateManagerRole(user?.role)) return fallback ?? null;
+  const officeIds = Array.isArray(user?.corporateOfficeIds)
+    ? user.corporateOfficeIds.filter((id): id is string => typeof id === 'string' && id.trim().length > 0)
+    : [];
+  return officeIds.length > 0 ? officeIds : fallback ?? null;
 }

@@ -113,7 +113,16 @@ export function clearSession(): void {
 export const PORTAL_USER_ROLES = ['CORPORATE_ADMIN', 'CORPORATE_MANAGER'] as const;
 
 export function isPortalRole(role: string | undefined | null): boolean {
-  return !!role && (PORTAL_USER_ROLES as readonly string[]).includes(role.toUpperCase());
+  if (!role) return false;
+  const normalized = role.trim().toUpperCase();
+  return (PORTAL_USER_ROLES as readonly string[]).includes(
+    normalized === 'MANAGER' || normalized === 'CORP_MANAGER' ? 'CORPORATE_MANAGER' : normalized,
+  );
+}
+
+export function isCorporateManagerRole(role: string | undefined | null): boolean {
+  if (!role) return false;
+  return ['MANAGER', 'CORP_MANAGER', 'CORPORATE_MANAGER'].includes(role.trim().toUpperCase());
 }
 
 export function getSessionClaims(): TokenClaims | null {

@@ -39,7 +39,9 @@ export function trackingScopeOf(req: any): TrackingScope {
     role === UserRole.CORPORATE_MANAGER ? String(req?.user?.id || req?.user?.sub || '') || undefined : undefined;
   return {
     tenantId: req?.user?.corporateTenantId ?? null,
-    ...(managerUserId ? { managerUserId } : {}),
+    ...(managerUserId
+      ? { managerUserId, officeScope: req?.corporateOfficeScope ?? null }
+      : {}),
   };
 }
 
@@ -140,7 +142,11 @@ export class CorporateTrackingController {
     if (scope.managerUserId && scope.tenantId) {
       // Managers only receive fixes for routes carrying their own employees' stops.
       return from(
-        this.tracking.listManagerRouteIds(scope.tenantId, scope.managerUserId),
+        this.tracking.listManagerRouteIds(
+          scope.tenantId,
+          scope.managerUserId,
+          scope.officeScope,
+        ),
       ).pipe(
         mergeMap((routeIds) =>
           this.hub.openFleetStream(channel, streamContext(req), (fix) => routeIds.has(fix.routeId)),

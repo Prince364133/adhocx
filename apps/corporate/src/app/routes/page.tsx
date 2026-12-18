@@ -426,29 +426,27 @@ export default function CorporateRoutesPage() {
         <div>
           <div className="field-label" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <span>Trip Status</span>
-            {session.corporateRole !== 'TRANSPORT' && (
-              <button
-                type="button"
-                aria-label="Route planning settings"
-                aria-haspopup="dialog"
-                aria-expanded={showRouteSettings}
-                onClick={() => setShowRouteSettings(true)}
-                style={{
-                  width: 28,
-                  height: 28,
-                  borderRadius: 6,
-                  padding: 0,
-                  cursor: 'pointer',
-                  backgroundColor: showRouteSettings ? 'var(--brand-primary-subtle)' : 'var(--bg-surface-muted)',
-                  border: `1px solid ${showRouteSettings ? 'var(--brand-primary)' : 'var(--border-subtle)'}`,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <Settings size={14} color={showRouteSettings ? 'var(--brand-primary)' : 'var(--text-secondary)'} />
-              </button>
-            )}
+            <button
+              type="button"
+              aria-label="Route planning settings"
+              aria-haspopup="dialog"
+              aria-expanded={showRouteSettings}
+              onClick={() => setShowRouteSettings(true)}
+              style={{
+                width: 28,
+                height: 28,
+                borderRadius: 6,
+                padding: 0,
+                cursor: 'pointer',
+                backgroundColor: showRouteSettings ? 'var(--brand-primary-subtle)' : 'var(--bg-surface-muted)',
+                border: `1px solid ${showRouteSettings ? 'var(--brand-primary)' : 'var(--border-subtle)'}`,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Settings size={14} color={showRouteSettings ? 'var(--brand-primary)' : 'var(--text-secondary)'} />
+            </button>
           </div>
           <select
             className="cu-select"
@@ -634,7 +632,7 @@ export default function CorporateRoutesPage() {
                 </div>
 
                 <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 10 }}>
-                  {(() => {
+                  {!session.isCorporateManager && (() => {
                     const isOn = route.isEnabled !== false && route.status !== 'CANCELLED';
                     const withinSixHours = route.targetPickup1Time
                       ? Date.now() >= new Date(route.targetPickup1Time).getTime() - 6 * 3600_000

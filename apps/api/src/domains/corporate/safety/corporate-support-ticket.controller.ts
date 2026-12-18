@@ -117,7 +117,7 @@ export class CorporateSupportTicketController {
   }
 
   @Post()
-  @Roles(UserRole.ADMIN, UserRole.OPS, UserRole.CORPORATE_ADMIN, UserRole.CORPORATE_MANAGER, UserRole.EMPLOYEE)
+  @Roles(UserRole.ADMIN, UserRole.OPS, UserRole.CORPORATE_ADMIN, UserRole.EMPLOYEE)
   @CorporateTenantScoped()
   @UseInterceptors(FilesInterceptor('attachments', MAX_FILES, { limits: { fileSize: MAX_FILE_SIZE } }))
   @ApiOperation({ summary: 'Create a tenant-scoped support ticket with optional images' })
@@ -158,7 +158,7 @@ export class CorporateSupportTicketController {
   }
 
   @Get()
-  @Roles(UserRole.ADMIN, UserRole.OPS, UserRole.CORPORATE_ADMIN, UserRole.CORPORATE_MANAGER, UserRole.EMPLOYEE)
+  @Roles(UserRole.ADMIN, UserRole.OPS, UserRole.CORPORATE_ADMIN, UserRole.EMPLOYEE)
   @CorporateTenantScoped()
   @ApiOperation({ summary: 'List authorized corporate tickets; platform Admin may filter across tenants' })
   public async listTickets(
@@ -198,7 +198,7 @@ export class CorporateSupportTicketController {
   }
 
   @Get('summary')
-  @Roles(UserRole.ADMIN, UserRole.OPS, UserRole.CORPORATE_ADMIN, UserRole.CORPORATE_MANAGER, UserRole.EMPLOYEE)
+  @Roles(UserRole.ADMIN, UserRole.OPS, UserRole.CORPORATE_ADMIN, UserRole.EMPLOYEE)
   @CorporateTenantScoped()
   public async summary(@Req() req: any, @Query('tenantId') tenantId?: string) {
     const actor = actorFromRequest(req);
@@ -212,7 +212,7 @@ export class CorporateSupportTicketController {
   }
 
   @Get(':id')
-  @Roles(UserRole.ADMIN, UserRole.OPS, UserRole.CORPORATE_ADMIN, UserRole.CORPORATE_MANAGER, UserRole.EMPLOYEE, UserRole.DRIVER)
+  @Roles(UserRole.ADMIN, UserRole.OPS, UserRole.CORPORATE_ADMIN, UserRole.EMPLOYEE, UserRole.DRIVER)
   @CorporateResource('ticket', 'id')
   @ApiOperation({ summary: 'Get authorized ticket details, replies, public timeline, and signed image URLs' })
   public async getTicket(@Param('id') id: string, @Req() req: any = { user: { role: UserRole.ADMIN } }) {
@@ -220,7 +220,7 @@ export class CorporateSupportTicketController {
   }
 
   @Post(':id/replies')
-  @Roles(UserRole.ADMIN, UserRole.OPS, UserRole.CORPORATE_ADMIN, UserRole.CORPORATE_MANAGER, UserRole.EMPLOYEE)
+  @Roles(UserRole.ADMIN, UserRole.OPS, UserRole.CORPORATE_ADMIN, UserRole.EMPLOYEE)
   @CorporateResource('ticket', 'id')
   @UseInterceptors(FilesInterceptor('attachments', MAX_FILES, { limits: { fileSize: MAX_FILE_SIZE } }))
   public async reply(
@@ -251,7 +251,7 @@ export class CorporateSupportTicketController {
   // Single POST :id/reopen. There used to be two handlers on this path; Nest only ever reached the
   // first, so admin/ops reopen (which sends a reason) got 403.
   @Post(':id/reopen')
-  @Roles(UserRole.ADMIN, UserRole.OPS, UserRole.CORPORATE_ADMIN, UserRole.CORPORATE_MANAGER, UserRole.EMPLOYEE)
+  @Roles(UserRole.ADMIN, UserRole.OPS, UserRole.CORPORATE_ADMIN, UserRole.EMPLOYEE)
   @CorporateResource('ticket', 'id')
   @ApiOperation({ summary: 'Reopen a resolved or closed ticket (with a reason), or a resolved one via the legacy reasonless call' })
   @ApiBody({ schema: { type: 'object', properties: { reason: { type: 'string' } } } })
@@ -265,7 +265,7 @@ export class CorporateSupportTicketController {
   }
 
   @Patch(':id/status')
-  @Roles(UserRole.ADMIN, UserRole.OPS, UserRole.CORPORATE_ADMIN, UserRole.CORPORATE_MANAGER)
+  @Roles(UserRole.ADMIN, UserRole.OPS, UserRole.CORPORATE_ADMIN)
   @CorporateResource('ticket', 'id')
   @ApiOperation({ summary: 'Change ticket status within the shared workflow' })
   @ApiBody({ schema: { type: 'object', properties: { status: { type: 'string', enum: Object.values(CorporateTicketStatus) }, notes: { type: 'string' } }, required: ['status'] } })
@@ -324,7 +324,7 @@ export class CorporateSupportTicketController {
   }
 
   @Get(':id/messages')
-  @Roles(UserRole.ADMIN, UserRole.OPS, UserRole.CORPORATE_ADMIN, UserRole.CORPORATE_MANAGER, UserRole.EMPLOYEE, UserRole.DRIVER)
+  @Roles(UserRole.ADMIN, UserRole.OPS, UserRole.CORPORATE_ADMIN, UserRole.EMPLOYEE, UserRole.DRIVER)
   @CorporateResource('ticket', 'id')
   @ApiOperation({ summary: 'List conversation messages for a support ticket' })
   public async listMessages(@Param('id') id: string, @Req() req: any) {
@@ -332,7 +332,7 @@ export class CorporateSupportTicketController {
   }
 
   @Post(':id/messages/read')
-  @Roles(UserRole.ADMIN, UserRole.OPS, UserRole.CORPORATE_ADMIN, UserRole.CORPORATE_MANAGER, UserRole.EMPLOYEE, UserRole.DRIVER)
+  @Roles(UserRole.ADMIN, UserRole.OPS, UserRole.CORPORATE_ADMIN, UserRole.EMPLOYEE, UserRole.DRIVER)
   @CorporateResource('ticket', 'id')
   @ApiOperation({ summary: 'Mark visible ticket messages as read for the current audience' })
   public async markMessagesRead(@Param('id') id: string, @Req() req: any) {
@@ -341,7 +341,7 @@ export class CorporateSupportTicketController {
   }
 
   @Post(':id/messages')
-  @Roles(UserRole.ADMIN, UserRole.OPS, UserRole.CORPORATE_ADMIN, UserRole.CORPORATE_MANAGER, UserRole.EMPLOYEE, UserRole.DRIVER)
+  @Roles(UserRole.ADMIN, UserRole.OPS, UserRole.CORPORATE_ADMIN, UserRole.EMPLOYEE, UserRole.DRIVER)
   @CorporateResource('ticket', 'id')
   @ApiOperation({ summary: 'Post a reply or internal note on a support ticket' })
   @ApiBody({
@@ -359,7 +359,7 @@ export class CorporateSupportTicketController {
   }
 
   @Get(':id/activity')
-  @Roles(UserRole.ADMIN, UserRole.OPS, UserRole.CORPORATE_ADMIN, UserRole.CORPORATE_MANAGER)
+  @Roles(UserRole.ADMIN, UserRole.OPS, UserRole.CORPORATE_ADMIN)
   @CorporateResource('ticket', 'id')
   @ApiOperation({ summary: 'Get ticket audit and activity history' })
   public async getActivity(@Param('id') id: string, @Req() req: any) {

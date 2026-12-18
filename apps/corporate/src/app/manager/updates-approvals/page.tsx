@@ -89,7 +89,7 @@ function StatusBadge({ status }: { status: string }) {
 }
 
 export default function ManagerUpdatesApprovalsPage() {
-  const { tenantId, status: sessionStatus, can } = useSession();
+  const { tenantId, status: sessionStatus, can, isCorporateManager } = useSession();
   const [requests, setRequests] = useState<CorporateManagerRequest[]>([]);
   const [noShowRequests, setNoShowRequests] = useState<NoShowReactivationRequest[]>([]);
   const [loading, setLoading] = useState(true);
@@ -206,6 +206,7 @@ export default function ManagerUpdatesApprovalsPage() {
   const selectedRequest = requests.find((request) => request.id === selectedRequestId) ?? null;
   const selectedNoShowRequest = unifiedNoShowRequests.find((request) => request.id === selectedNoShowRequestId) ?? null;
   const canReview = can('employees:write');
+  const canReviewNoShow = canReview && !isCorporateManager;
 
   const openRequest = (request: any) => {
     if (request.type === 'NO_SHOW_REACTIVATION') {
@@ -221,7 +222,7 @@ export default function ManagerUpdatesApprovalsPage() {
   };
 
   const review = async (decision: Decision) => {
-    if (!canReview) return;
+    if (!canReview || (selectedNoShowRequest && !canReviewNoShow)) return;
     setActionError(null);
     setSuccessMessage(null);
 
@@ -456,7 +457,11 @@ export default function ManagerUpdatesApprovalsPage() {
                         onClick={() => openRequest(request)}
                         style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '7px 10px', border: '1px solid #DDD6FE', borderRadius: 7, background: '#F5F3FF', color: '#6D28D9', fontSize: 12, fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }}
                       >
-                        {request.status === 'PENDING' && canReview ? 'Review' : 'View'}
+                        {request.status === 'PENDING' &&
+                        canReview &&
+                        (request.type !== 'NO_SHOW_REACTIVATION' || canReviewNoShow)
+                          ? 'Review'
+                          : 'View'}
                       </button>
                     </td>
                   </tr>
@@ -547,7 +552,10 @@ export default function ManagerUpdatesApprovalsPage() {
 
               <section style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, paddingTop: 12, borderTop: '1px solid var(--border-subtle)' }}>
                 <StatusBadge status={selectedNoShowRequest.status} />
-                {selectedNoShowRequest.status === 'PENDING' && canReview && (
+                {isCorporateManager && (
+                  <span style={{ color: 'var(--text-muted)', fontSize: 12 }}>Read-only</span>
+                )}
+                {selectedNoShowRequest.status === 'PENDING' && canReviewNoShow && (
                   <div style={{ display: 'flex', gap: 8 }}>
                     <button
                       type="button"
@@ -574,6 +582,7 @@ export default function ManagerUpdatesApprovalsPage() {
                 <textarea
                   value={managerRemarks}
                   onChange={(event) => setManagerRemarks(event.target.value)}
+                  disabled={isCorporateManager}
                   rows={3}
                   placeholder="Add optional notes for the employee..."
                   style={{ width: '100%', boxSizing: 'border-box', resize: 'vertical', padding: 10, borderRadius: 6, border: '1px solid var(--border-color)', background: 'var(--bg-surface)', color: 'var(--text-primary)', font: 'inherit', fontSize: 12 }}
@@ -581,7 +590,7 @@ export default function ManagerUpdatesApprovalsPage() {
               </label>
             </div>
 
-            {selectedNoShowRequest.status === 'PENDING' && canReview && (
+            {selectedNoShowRequest.status === 'PENDING' && canReviewNoShow && (
               <footer style={{ display: 'flex', justifyContent: 'flex-end', gap: 9, padding: '15px 24px', borderTop: '1px solid var(--border-subtle)' }}>
                 <button
                   type="button"

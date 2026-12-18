@@ -22,8 +22,9 @@ import {
   CorporateRole,
   corporateOfficeScope,
   corporateRoleHas,
-  effectiveCorporateRole,
+  effectivePortalCorporateRole,
 } from '../../domains/corporate/tenants/corporate-permissions';
+import { normalizeCorporateManagerRole } from '../utils/corporate-manager';
 
 const TENANT_SELECT = { id: true, code: true, name: true, status: true } as const;
 const OWNED_SELECT = { id: true, tenantId: true, tenant: { select: TENANT_SELECT } } as const;
@@ -49,6 +50,8 @@ interface ResolvedResource {
   employeeId?: string | null;
   /** request / ticket / stop / employee: the owning employee's manager (CORPORATE_MANAGER scope). */
   employeeManagerUserId?: string | null;
+  /** stop: the owning employee's office, checked in addition to the route office. */
+  employeeOfficeId?: string | null;
   /** ticket: author of a company-wide (employee-less) ticket. */
   ticketRaisedByUserId?: string | null;
   /** route: caller is a CORPORATE_MANAGER with at least one stop on this route. */
@@ -97,9 +100,10 @@ export function resolveScopedTenantId(request: any, ...candidates: Array<string 
  * - EMPLOYEE: only their own transport request / stop / support ticket, or a route they ride on;
  *   tenant-scoped self-service handlers are bound to the employee's own tenant.
  *
- * WS-F corporate roles: for CORPORATE_ADMIN / CORPORATE_MANAGER the effective corporate role
- * (`corporateRole` claim, else CORPORATE_ADMIN -> CORP_SUPER_ADMIN, CORPORATE_MANAGER -> TRANSPORT)
- * must hold the handler's @CorporatePermission. Office-scoped users (non-empty `corporateOfficeIds`)
+ * Corporate portal access uses only the authenticated CORPORATE_ADMIN / CORPORATE_MANAGER role
+ * (`MANAGER` is normalized to CORPORATE_MANAGER); stale corporate sub-role claims do not override it.
+ * The matching portal permission role must hold the handler's @CorporatePermission.
+ * Office-scoped users (non-empty `corporateOfficeIds`)
  * are limited to those offices: an officeId in params/query/body and the office of a resolved
  * roster / employee / office resource must be in scope. The role and scope are bound to
  * `request.corporateRole` / `request.corporateOfficeScope` (null = all offices) for list filtering.
@@ -120,7 +124,9 @@ export class CorporateAccessGuard implements CanActivate {
     if (!user || !user.id || !user.role) {
       throw new UnauthorizedException('Authentication required');
     }
-    const role = String(user.role).trim().toUpperCase();
+    const rawRole = String(user.role).trim().toUpperCase();
+    const role = normalizeCorporateManagerRole(rawRole) ?? rawRole;
+    const scopedUser = role === rawRole ? user : { ...user, role };
 
     const handler = context.getHandler();
     const resource = this.reflector.get<CorporateResourceMetadata | undefined>(CORPORATE_RESOURCE_KEY, handler);
@@ -139,11 +145,11 @@ export class CorporateAccessGuard implements CanActivate {
     }
 
     if (CORPORATE_TENANT_ROLES.has(role)) {
-      this.applyCorporateRole(request, handler, user);
+      this.applyCorporateRole(request, handler, scopedUser);
     }
 
     if (tenantScoped) {
-      await this.applyTenantScope(request, role, user);
+      await this.applyTenantScope(request, role, scopedUser);
     }
 
     if (resource) {
@@ -151,11 +157,11 @@ export class CorporateAccessGuard implements CanActivate {
       if (!id) {
         throw new BadRequestException(`${resource.param} is required`);
       }
-      const resolved = await this.resolve(resource, id, request, role, user);
+      const resolved = await this.resolve(resource, id, request, role, scopedUser);
       if (!resolved) {
         throw new NotFoundException(`Corporate ${resource.kind} ${id} not found`);
       }
-      await this.authorize(resource, resolved, request, role, user);
+      await this.authorize(resource, resolved, request, role, scopedUser);
       if (resolved.tenant) {
         request.corporateTenant = resolved.tenant;
       }
@@ -169,10 +175,15 @@ export class CorporateAccessGuard implements CanActivate {
   // ---------------------------------------------------------------------------
 
   private applyCorporateRole(request: any, handler: any, user: any): void {
-    const corporateRole = effectiveCorporateRole(user);
+    const corporateRole = effectivePortalCorporateRole(user);
     const officeScope = corporateOfficeScope(user);
+    const method = String(request?.method ?? 'GET').toUpperCase();
     request.corporateRole = corporateRole;
     request.corporateOfficeScope = officeScope;
+
+    if (String(user?.role ?? '').trim().toUpperCase() === UserRole.CORPORATE_MANAGER) {
+      this.assertManagerModuleAccess(request);
+    }
 
     const permission = this.reflector.get<CorporatePermission | undefined>(CORPORATE_PERMISSION_KEY, handler);
     if (permission && (!corporateRole || !corporateRoleHas(corporateRole, permission))) {
@@ -180,7 +191,6 @@ export class CorporateAccessGuard implements CanActivate {
     }
 
     // READ_ONLY corporate accounts can read everything in scope and mutate nothing.
-    const method = String(request?.method ?? 'GET').toUpperCase();
     if (corporateRole === CorporateRole.READ_ONLY && !['GET', 'HEAD', 'OPTIONS'].includes(method)) {
       throw new ForbiddenException('Read-only corporate accounts cannot perform write operations');
     }
@@ -192,6 +202,46 @@ export class CorporateAccessGuard implements CanActivate {
           throw new ForbiddenException('Office is outside your corporate office scope');
         }
       }
+    }
+  }
+
+  private assertManagerModuleAccess(request: any): void {
+    const method = String(request?.method ?? 'GET').toUpperCase();
+    const path = String(request?.path ?? request?.url ?? request?.originalUrl ?? '')
+      .split('?')[0]
+      .toLowerCase();
+    const isRead = ['GET', 'HEAD', 'OPTIONS'].includes(method);
+
+    if (
+      /\/corporate\/(?:billing|invoices)(?:\/|$)/.test(path) ||
+      /\/corporate\/custom-bookings\/bookings\/billing-summary(?:\/|$)/.test(path)
+    ) {
+      throw new ForbiddenException('Billing and invoices are not available to corporate managers');
+    }
+
+    if (/\/corporate\/(?:support|safety\/support-tickets|rider\/tickets)(?:\/|$)/.test(path)) {
+      throw new ForbiddenException('Support is not available to corporate managers');
+    }
+
+    if (/\/corporate\/tenants\/[^/]+(?:\/(?:profile|logo|users|integrations)(?:\/|$)|$)/.test(path)) {
+      throw new ForbiddenException('Company profile administration is not available to corporate managers');
+    }
+
+    if (/\/(?:cancellations|no-shows?)(?:[-/]|$)/.test(path) && !isRead) {
+      throw new ForbiddenException('Cancellations and no-show records are read-only for corporate managers');
+    }
+
+    if (
+      /\/corporate\/(?:routing|routes|dispatch|operations\/routes|trips\/routes)(?:\/|$)/.test(path) &&
+      !isRead
+    ) {
+      throw new ForbiddenException('Route information is read-only for corporate managers');
+    }
+    if (/\/corporate\/tenants\/[^/]+\/policy(?:\/|$)/.test(path) && !isRead) {
+      throw new ForbiddenException('Route planning settings are read-only for corporate managers');
+    }
+    if (/\/corporate\/trips\/requests\/[^/]+\/(?:reschedule|admin-reschedule)$/.test(path) && !isRead) {
+      throw new ForbiddenException('Managers cannot cancel or reschedule employee trip requests');
     }
   }
 
@@ -275,6 +325,7 @@ export class CorporateAccessGuard implements CanActivate {
         const employeeId: string | undefined = role === UserRole.EMPLOYEE ? user.corporateEmployeeId : undefined;
         const managerUserId: string | undefined =
           role === UserRole.CORPORATE_MANAGER ? String(user.id || user.sub || '') || undefined : undefined;
+        const officeScope: string[] | null = request.corporateOfficeScope ?? null;
         const route: any = await this.db.corporateRoute.findUnique({
           where: { id },
           select: {
@@ -283,7 +334,14 @@ export class CorporateAccessGuard implements CanActivate {
             ...(employeeId || managerUserId
               ? {
                   stops: {
-                    where: employeeId ? { employeeId } : { employee: { managerUserId } },
+                    where: employeeId
+                      ? { employeeId }
+                      : {
+                          employee: {
+                            managerUserId,
+                            ...(officeScope ? { officeId: { in: officeScope } } : {}),
+                          },
+                        },
                     select: { id: true },
                     take: 1,
                   },
@@ -311,7 +369,7 @@ export class CorporateAccessGuard implements CanActivate {
             id: true,
             routeId: true,
             employeeId: true,
-            employee: { select: { managerUserId: true } },
+            employee: { select: { managerUserId: true, officeId: true } },
             route: { select: routeAccessSelect },
           },
         });
@@ -328,6 +386,7 @@ export class CorporateAccessGuard implements CanActivate {
           routeDriverUserId: stop.route?.driver?.userId ?? null,
           employeeId: stop.employeeId,
           employeeManagerUserId: stop.employee?.managerUserId ?? null,
+          employeeOfficeId: stop.employee?.officeId ?? null,
         };
       }
       case 'sos': {
@@ -451,8 +510,18 @@ export class CorporateAccessGuard implements CanActivate {
       }
       if (res.tenant) this.assertTenantActive(res.tenant);
       const officeScope: string[] | null = request.corporateOfficeScope ?? null;
+      if (
+        officeScope &&
+        ['office', 'roster', 'employee', 'request', 'stop', 'route', 'sos'].includes(meta.kind) &&
+        !res.officeId
+      ) {
+        throw new ForbiddenException('Resource is not assigned to an office in your corporate office scope');
+      }
       if (officeScope && res.officeId && !officeScope.includes(res.officeId)) {
         throw new ForbiddenException('Resource belongs to an office outside your corporate office scope');
+      }
+      if (officeScope && res.employeeOfficeId && !officeScope.includes(res.employeeOfficeId)) {
+        throw new ForbiddenException('Employee belongs to an office outside your corporate office scope');
       }
       if (role === UserRole.CORPORATE_MANAGER) {
         this.assertManagerEmployeeScope(meta.kind, res, user);
