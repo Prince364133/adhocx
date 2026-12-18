@@ -56,7 +56,7 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
       if (!mounted) return;
       final currentId = (_trip is Map ? _trip['id'] : null)?.toString();
       if (currentId != null && evt['tripId']?.toString() == currentId) {
-        if (evt['event'] == 'TRIP_GEOFENCE_UPDATE' && _trip is Map) {
+        if ((evt['event'] == 'TRIP_GEOFENCE_UPDATE' || evt['event'] == 'STOP_REACHED_100M') && _trip is Map) {
           setState(() {
             _trip = {
               ...Map<String, dynamic>.from(_trip as Map),
@@ -64,6 +64,8 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
               if (evt['dropDistanceMeters'] != null) 'dropDistanceMeters': evt['dropDistanceMeters'],
               if (evt['canMarkArrived'] != null) 'canMarkArrived': evt['canMarkArrived'],
               if (evt['canCompleteTrip'] != null) 'canCompleteTrip': evt['canCompleteTrip'],
+              if (evt['stopStatuses'] != null) 'stopStatuses': evt['stopStatuses'],
+              if (evt['customRouteStops'] != null) 'customRouteStops': evt['customRouteStops'],
             };
           });
         } else {
@@ -880,6 +882,26 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
                                 const SizedBox(height: AppSpacing.sm),
                                 ...customRouteStops.asMap().entries.map((entry) {
                                   final stop = entry.value;
+                                  final liveStops = TripGeofenceHelper.stopStatuses(
+                                    trip,
+                                    liveLat: _driverLat,
+                                    liveLng: _driverLng,
+                                  );
+                                  final liveStop = entry.key < liveStops.length ? liveStops[entry.key] : null;
+                                  final reachedAt = (stop['reachedAt'] ?? liveStop?['reachedAt'])?.toString();
+                                  final isReached = reachedAt != null && reachedAt.isNotEmpty;
+                                  final withinRadius = liveStop?['withinRadius'] == true;
+                                  final distM = liveStop?['distanceMeters'] as int?;
+                                  final String? stopBadge = isReached
+                                      ? 'Reached (100m)'
+                                      : (withinRadius
+                                          ? 'Within 100m'
+                                          : (distM != null
+                                              ? (distM >= 1000 ? '${(distM / 1000).toStringAsFixed(1)} km' : '${distM}m away')
+                                              : null));
+                                  final Color stopBadgeColor = (isReached || withinRadius)
+                                      ? AppColors.accentGreenDark
+                                      : AppColors.primary;
                                   final passengerIds = (stop['passengerIds'] as List?)
                                           ?.map((id) => id.toString())
                                           .toSet() ??
@@ -901,12 +923,14 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
                                       children: [
                                         SizedBox(
                                           width: 25,
-                                          child: Text(
-                                            '${entry.key + 1}.',
-                                            style: AppTypography.caption(
-                                              color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight,
-                                            ),
-                                          ),
+                                          child: isReached
+                                              ? const Icon(Icons.check_circle_rounded, size: 16, color: AppColors.accentGreenDark)
+                                              : Text(
+                                                  '${entry.key + 1}.',
+                                                  style: AppTypography.caption(
+                                                    color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight,
+                                                  ),
+                                                ),
                                         ),
                                         Expanded(
                                           child: Column(
@@ -926,6 +950,24 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
                                                     color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight,
                                                   ),
                                                 ),
+                                              if (stopBadge != null) ...[
+                                                const SizedBox(height: 3),
+                                                Container(
+                                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                                  decoration: BoxDecoration(
+                                                    color: stopBadgeColor.withValues(alpha: 0.14),
+                                                    borderRadius: BorderRadius.circular(AppRadius.xs),
+                                                  ),
+                                                  child: Text(
+                                                    stopBadge,
+                                                    style: TextStyle(
+                                                      fontSize: 10,
+                                                      fontWeight: FontWeight.bold,
+                                                      color: stopBadgeColor,
+                                                    ),
+                                                  ),
+                                                ),
+                                              ],
                                             ],
                                           ),
                                         ),

@@ -123,6 +123,17 @@ export function resolvePerTripVendorChargeInr(trip: any): number {
   return Number.isFinite(fallback) && fallback > 0 ? Number(fallback.toFixed(2)) : 0;
 }
 
+export interface TripStopGeofenceStatus {
+  index: number;
+  address: string;
+  latitude: number;
+  longitude: number;
+  distanceMeters?: number;
+  withinRadius: boolean;
+  reachedAt?: string;
+  isFinalDrop?: boolean;
+}
+
 export interface TripGeofenceComputation {
   pickupDistanceMeters?: number;
   dropDistanceMeters?: number;
@@ -133,6 +144,44 @@ export interface TripGeofenceComputation {
   canVendorCancelPostOtp: boolean;
   postOtpCancellationFineInr?: number;
   estimatedRefundInr?: number;
+  stopStatuses?: TripStopGeofenceStatus[];
+}
+
+export function computeTripStopStatuses(
+  trip: any,
+  driverPos: { latitude: number; longitude: number } | null,
+): TripStopGeofenceStatus[] {
+  const radiusM = TripGeofenceConfig.radiusMeters;
+  const rawStops = Array.isArray(trip?.customRouteStops) ? trip.customRouteStops : [];
+  if (rawStops.length === 0) return [];
+
+  const result: TripStopGeofenceStatus[] = [];
+  for (let i = 0; i < rawStops.length; i++) {
+    const s = rawStops[i];
+    if (!s || typeof s !== 'object') continue;
+    const lat = Number(s.latitude);
+    const lng = Number(s.longitude);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || !isValidLatLng(lat, lng) || (lat === 0 && lng === 0)) {
+      continue;
+    }
+    const distanceMeters = driverPos
+      ? haversineMeters(driverPos.latitude, driverPos.longitude, lat, lng)
+      : undefined;
+    const reachedAt = typeof s.reachedAt === 'string' && s.reachedAt.trim().length > 0
+      ? s.reachedAt.trim()
+      : undefined;
+    result.push({
+      index: i,
+      address: String(s.address || (i === rawStops.length - 1 ? trip?.dropAddress || 'Final Drop' : `Stop ${i + 1}`)),
+      latitude: lat,
+      longitude: lng,
+      ...(distanceMeters !== undefined ? { distanceMeters } : {}),
+      withinRadius: reachedAt !== undefined || (distanceMeters !== undefined && distanceMeters <= radiusM),
+      ...(reachedAt ? { reachedAt } : {}),
+      isFinalDrop: i === rawStops.length - 1,
+    });
+  }
+  return result;
 }
 
 export function computeTripGeofenceStatus(
@@ -189,6 +238,8 @@ export function computeTripGeofenceStatus(
     }
   }
 
+  const stopStatuses = computeTripStopStatuses(trip, driverPos);
+
   return {
     pickupDistanceMeters,
     dropDistanceMeters,
@@ -199,5 +250,6 @@ export function computeTripGeofenceStatus(
     canVendorCancelPostOtp,
     postOtpCancellationFineInr: isVendorOrAdmin ? fineInr : undefined,
     estimatedRefundInr,
+    ...(stopStatuses.length > 0 ? { stopStatuses } : {}),
   };
 }

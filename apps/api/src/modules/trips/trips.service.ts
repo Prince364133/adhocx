@@ -2081,9 +2081,24 @@ export class TripsService {
         (typeof trip.requirement?.notes === 'string' && trip.requirement.notes.includes('Security Escort: Required')),
     );
 
+    const existingStops = Array.isArray(trip.customRouteStops) ? trip.customRouteStops : [];
+    const existingTripWaypoints = existingStops.length > 1
+      ? existingStops
+          .slice(0, -1)
+          .filter((s: any) => s && Number.isFinite(Number(s.latitude)) && Number.isFinite(Number(s.longitude)))
+          .map((s: any) => ({
+            latitude: Number(s.latitude),
+            longitude: Number(s.longitude),
+            address: s.address ? String(s.address) : undefined,
+          }))
+      : (Array.isArray((trip.requirement as any)?.customBookingItinerary?.vendorWaypoints)
+          ? (trip.requirement as any).customBookingItinerary.vendorWaypoints
+          : []);
+
     const amendedQuote = await this.distancePricing.quoteTripRouteAmendment({
       pickup: nextPickup,
       drop: nextDrop,
+      ...(existingTripWaypoints.length ? { waypoints: existingTripWaypoints } : {}),
       vehicleCategory: trip.vehicleType,
       hasEscort,
       pickupTime: trip.reportingTime,
@@ -2224,6 +2239,25 @@ export class TripsService {
         },
       });
 
+      let nextCustomRouteStops: any[] | undefined;
+      if (hasDropInput && existingStops.length > 0) {
+        nextCustomRouteStops = existingStops.map((s: any, idx: number) => {
+          if (idx !== existingStops.length - 1 || !s || typeof s !== 'object') return s;
+          const updated = {
+            ...s,
+            latitude: nextDrop.latitude,
+            longitude: nextDrop.longitude,
+            address: nextDrop.address,
+          };
+          if (clearDropProximity) {
+            delete updated.reachedAt;
+            delete updated.status;
+            delete updated.reachedDistanceMeters;
+          }
+          return updated;
+        });
+      }
+
       const savedTrip = await tx.trip.update({
         where: { id: trip.id },
         data: {
@@ -2233,6 +2267,7 @@ export class TripsService {
           pickupLng: nextPickup.longitude,
           dropLat: nextDrop.latitude,
           dropLng: nextDrop.longitude,
+          ...(nextCustomRouteStops ? { customRouteStops: nextCustomRouteStops } : {}),
           selectedRouteDistanceM: amendedQuote.distanceM,
           selectedRouteSummary: amendedQuote.routeSummary ?? null,
           driverRate: newDriverPayoutRupees,
@@ -2715,6 +2750,9 @@ export class TripsService {
       ...(t.customGuestCount > 0 ? { customGuestCount: t.customGuestCount } : {}),
       ...(customRouteStops.length
         ? { customRouteStops }
+        : {}),
+      ...(geofence.stopStatuses?.length
+        ? { stopStatuses: geofence.stopStatuses }
         : {}),
       reportingTime: t.reportingTime?.toISOString(),
       startedAt: t.startedAt?.toISOString(),

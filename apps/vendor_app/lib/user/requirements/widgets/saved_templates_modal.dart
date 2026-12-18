@@ -375,6 +375,7 @@ class _SavedTemplatesModalState extends State<SavedTemplatesModal> {
                   pickupIsOffice: cab.pickupIsOffice,
                   dropIsOffice: cab.dropIsOffice,
                   hasEscort: cab.hasEscort,
+                  waypoints: cab.stopWaypoints.map((s) => s.toJson()).toList(),
                 );
                 freshQuoteId = quote['quoteId']?.toString() ?? freshQuoteId;
                 quotedFare =
@@ -403,8 +404,9 @@ class _SavedTemplatesModalState extends State<SavedTemplatesModal> {
                 totalCabs: template.cabs.length,
               ),
               quoteId: freshQuoteId,
-              selectedRouteDistanceMeters: cab.selectedRouteDistanceMeters,
-              selectedRouteSummary: cab.selectedRouteSummary,
+              selectedRouteDistanceMeters: cab.stopWaypoints.isEmpty ? cab.selectedRouteDistanceMeters : null,
+              selectedRouteSummary: cab.stopWaypoints.isEmpty ? cab.selectedRouteSummary : null,
+              waypoints: cab.stopWaypoints.map((s) => s.toJson()).toList(),
             );
             return res is Map
                 ? Map<String, dynamic>.from(res)
@@ -762,6 +764,31 @@ class _SavedTemplatesModalState extends State<SavedTemplatesModal> {
               ),
             ],
           ),
+          if (template.cabs.any((c) => c.effectiveStopAddresses.isNotEmpty)) ...[
+            const SizedBox(height: 4),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Padding(
+                  padding: EdgeInsets.only(top: 2),
+                  child: Icon(Icons.alt_route_rounded, size: 13, color: AppColors.warning),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    'Stops: ${template.cabs.expand((c) => c.effectiveStopAddresses).toSet().join(' • ')}',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
           const SizedBox(height: 4),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,

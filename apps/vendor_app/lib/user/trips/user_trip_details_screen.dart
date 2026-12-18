@@ -64,13 +64,15 @@ class _UserTripDetailsScreenState extends State<UserTripDetailsScreen> {
       if (!mounted) return;
       final activeId = (_trip?['id'] ?? _trip?['tripId'])?.toString();
       if (activeId != null && evt['tripId']?.toString() == activeId) {
-        if ((evt['event'] == 'TRIP_GEOFENCE_UPDATE' || evt['event'] == 'POST_OTP_CANCEL_LOCKED') && _trip != null) {
+        if ((evt['event'] == 'TRIP_GEOFENCE_UPDATE' || evt['event'] == 'POST_OTP_CANCEL_LOCKED' || evt['event'] == 'STOP_REACHED_100M') && _trip != null) {
           setState(() {
             _trip = {
               ..._trip!,
               if (evt['pickupDistanceMeters'] != null) 'pickupDistanceMeters': evt['pickupDistanceMeters'],
               if (evt['dropDistanceMeters'] != null) 'dropDistanceMeters': evt['dropDistanceMeters'],
               if (evt['canVendorCancelPostOtp'] != null) 'canVendorCancelPostOtp': evt['canVendorCancelPostOtp'],
+              if (evt['stopStatuses'] != null) 'stopStatuses': evt['stopStatuses'],
+              if (evt['customRouteStops'] != null) 'customRouteStops': evt['customRouteStops'],
             };
           });
         } else {
@@ -316,6 +318,68 @@ class _UserTripDetailsScreenState extends State<UserTripDetailsScreen> {
                                     ),
                                   ],
                                 ),
+                                for (int i = 0; i < LocationAddressUtils.extractIntermediateStops(trip).length; i++) ...[
+                                  const Padding(
+                                    padding: EdgeInsets.symmetric(vertical: 6.0),
+                                    child: Divider(),
+                                  ),
+                                  Builder(builder: (context) {
+                                    final liveStops = TripGeofenceHelper.stopStatuses(trip);
+                                    final liveStop = i < liveStops.length ? liveStops[i] : null;
+                                    final reachedAt = liveStop?['reachedAt']?.toString();
+                                    final withinRadius = liveStop?['withinRadius'] == true;
+                                    final distM = liveStop?['distanceMeters'] as int?;
+                                    final String statusText = reachedAt != null
+                                        ? 'Reached (100m)'
+                                        : (withinRadius
+                                            ? 'Within 100m'
+                                            : (distM != null
+                                                ? (distM >= 1000 ? '${(distM / 1000).toStringAsFixed(1)} km' : '${distM}m away')
+                                                : 'Pending'));
+                                    final Color statusColor = (reachedAt != null || withinRadius)
+                                        ? AppColors.success
+                                        : AppColors.warning;
+                                    return Row(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Padding(
+                                          padding: const EdgeInsets.only(top: 5),
+                                          child: Icon(
+                                            reachedAt != null ? Icons.check_circle_rounded : Icons.circle,
+                                            size: reachedAt != null ? 13 : 8,
+                                            color: reachedAt != null ? AppColors.success : AppColors.warning,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: Text(
+                                            'Stop ${i + 1}: ${LocationAddressUtils.extractIntermediateStops(trip)[i]}',
+                                            style: AppTypography.body(
+                                              color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 6),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                          decoration: BoxDecoration(
+                                            color: statusColor.withValues(alpha: 0.12),
+                                            borderRadius: BorderRadius.circular(AppRadius.xs),
+                                          ),
+                                          child: Text(
+                                            statusText,
+                                            style: TextStyle(
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.bold,
+                                              color: statusColor,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    );
+                                  }),
+                                ],
                                 const Padding(
                                   padding: EdgeInsets.symmetric(vertical: 8.0),
                                   child: Divider(),
@@ -330,7 +394,7 @@ class _UserTripDetailsScreenState extends State<UserTripDetailsScreen> {
                                     const SizedBox(width: 8),
                                     Expanded(
                                       child: Text(
-                                        'Drop: $dropAddr',
+                                        '${LocationAddressUtils.extractIntermediateStops(trip).isNotEmpty ? 'Final Drop' : 'Drop'}: $dropAddr',
                                         style: AppTypography.body(
                                           color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
                                           fontWeight: FontWeight.bold,

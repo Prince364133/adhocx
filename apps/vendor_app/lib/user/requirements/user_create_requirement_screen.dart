@@ -412,8 +412,9 @@ class _UserCreateRequirementScreenState extends State<UserCreateRequirementScree
           dropIsOffice: cab.dropIsOffice,
           hasEscort: cab.hasEscort,
           pickupTime: cab.reportingDateTime,
-          selectedRouteDistanceMeters: cab.selectedRouteDistanceMeters,
-          selectedRouteSummary: cab.selectedRouteSummary,
+          selectedRouteDistanceMeters: cab.stopWaypoints.isEmpty ? cab.selectedRouteDistanceMeters : null,
+          selectedRouteSummary: cab.stopWaypoints.isEmpty ? cab.selectedRouteSummary : null,
+          waypoints: cab.stopWaypoints.map((s) => s.toJson()).toList(),
         );
         final amount = (q['totalAmount'] as num?)?.toDouble();
         final quoteId = q['quoteId']?.toString();
@@ -677,8 +678,9 @@ class _UserCreateRequirementScreenState extends State<UserCreateRequirementScree
               ),
               couponCode: _appliedCoupon?['code'] as String?,
               quoteId: cab.quoteId,
-              selectedRouteDistanceMeters: cab.selectedRouteDistanceMeters,
-              selectedRouteSummary: cab.selectedRouteSummary,
+              selectedRouteDistanceMeters: cab.stopWaypoints.isEmpty ? cab.selectedRouteDistanceMeters : null,
+              selectedRouteSummary: cab.stopWaypoints.isEmpty ? cab.selectedRouteSummary : null,
+              waypoints: cab.stopWaypoints.map((s) => s.toJson()).toList(),
             );
             createdRequirements.add(res);
             deployedIndexes.add(idx);
@@ -1144,6 +1146,13 @@ class _UserCreateRequirementScreenState extends State<UserCreateRequirementScree
                                                     '${cab.passengers} pax',
                                                     isDark,
                                                   ),
+                                                  if (cab.effectiveStopAddresses.isNotEmpty)
+                                                    _buildMiniChip(
+                                                      Icons.alt_route_rounded,
+                                                      '${cab.effectiveStopAddresses.length} ${cab.effectiveStopAddresses.length == 1 ? 'stop' : 'stops'}',
+                                                      isDark,
+                                                      chipColor: AppColors.warning,
+                                                    ),
                                                   if (cab.hasEscort)
                                                     _buildMiniChip(
                                                       Icons.shield_outlined,
@@ -1198,11 +1207,14 @@ class _UserCreateRequirementScreenState extends State<UserCreateRequirementScree
                                         ),
                                         const SizedBox(height: 8),
 
-                                        // Pickup & Drop full addresses
+                                        // Pickup, Intermediate Stops & Drop full addresses
                                         Row(
                                           crossAxisAlignment: CrossAxisAlignment.start,
                                           children: [
-                                            const Icon(Icons.circle, size: 8, color: AppColors.success),
+                                            const Padding(
+                                              padding: EdgeInsets.only(top: 4),
+                                              child: Icon(Icons.circle, size: 8, color: AppColors.success),
+                                            ),
                                             const SizedBox(width: 8),
                                             Expanded(
                                               child: Text('Pickup: ${cab.pickupAddress}',
@@ -1210,29 +1222,42 @@ class _UserCreateRequirementScreenState extends State<UserCreateRequirementScree
                                             ),
                                           ],
                                         ),
+                                        for (int sIdx = 0; sIdx < cab.effectiveStopAddresses.length; sIdx++) ...[
+                                          const SizedBox(height: 6),
+                                          Row(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            children: [
+                                              const Padding(
+                                                padding: EdgeInsets.only(top: 4),
+                                                child: Icon(Icons.circle, size: 8, color: AppColors.warning),
+                                              ),
+                                              const SizedBox(width: 8),
+                                              Expanded(
+                                                child: Text(
+                                                  'Stop ${sIdx + 1}: ${cab.effectiveStopAddresses[sIdx]}',
+                                                  style: const TextStyle(fontSize: 12),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ],
                                         const SizedBox(height: 6),
                                         Row(
                                           crossAxisAlignment: CrossAxisAlignment.start,
                                           children: [
-                                            const Icon(Icons.circle, size: 8, color: AppColors.error),
+                                            const Padding(
+                                              padding: EdgeInsets.only(top: 4),
+                                              child: Icon(Icons.circle, size: 8, color: AppColors.error),
+                                            ),
                                             const SizedBox(width: 8),
                                             Expanded(
-                                              child: Text('Drop: ${cab.dropAddress}',
-                                                  style: const TextStyle(fontSize: 12)),
+                                              child: Text(
+                                                '${cab.effectiveStopAddresses.isNotEmpty ? 'Final Drop' : 'Drop'}: ${cab.dropAddress}',
+                                                style: const TextStyle(fontSize: 12),
+                                              ),
                                             ),
                                           ],
                                         ),
-
-                                        if (cab.additionalStops.isNotEmpty) ...[
-                                          const SizedBox(height: 6),
-                                          Text(
-                                            'Intermediate Stops: ${cab.additionalStops.join(" • ")}',
-                                            style: TextStyle(
-                                              fontSize: 11,
-                                              color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight,
-                                            ),
-                                          ),
-                                        ],
 
                                         if (cab.additionalInfo.isNotEmpty) ...[
                                           const SizedBox(height: 6),

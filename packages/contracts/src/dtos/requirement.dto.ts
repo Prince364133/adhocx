@@ -1,4 +1,6 @@
 import {
+  ArrayMaxSize,
+  IsArray,
   IsBoolean,
   IsDateString,
   IsEnum,
@@ -104,6 +106,14 @@ export class CreateRequirementDto {
   @IsString()
   @MaxLength(255)
   selectedRouteSummary?: string;
+
+  /** Ordered intermediate drop/stop waypoints for multi-drop vendor bookings (max 20). */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @ValidateNested({ each: true })
+  @Type(() => GeoLocationDto)
+  waypoints?: GeoLocationDto[];
 }
 
 export class RequirementResponseDto {
@@ -119,6 +129,7 @@ export class RequirementResponseDto {
   assignedQuantity!: number;
   pickupLocation!: GeoLocationDto;
   dropLocation!: GeoLocationDto;
+  waypoints?: GeoLocationDto[];
   reportingTime!: string;
   ratePerVehicle?: number;
   suggestedBudget?: number;

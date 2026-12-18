@@ -942,6 +942,7 @@ export class ManualDispatchService {
     ];
     const itinerary = requirement.customBookingItinerary as any;
     const stops = Array.isArray(itinerary?.dropoffLocations) ? itinerary.dropoffLocations : [];
+    const vendorWaypoints = Array.isArray(itinerary?.vendorWaypoints) ? itinerary.vendorWaypoints : [];
     stops.forEach((stop: any, idx: number) => {
       if (stop?.latitude == null || stop?.longitude == null) return;
       points.push({
@@ -955,10 +956,21 @@ export class ManualDispatchService {
       });
     });
     if (!stops.length) {
+      vendorWaypoints.forEach((wp: any, idx: number) => {
+        if (wp?.latitude == null || wp?.longitude == null) return;
+        points.push({
+          sequence: points.length + 1,
+          kind: 'MEDIATOR',
+          label: `Stop ${idx + 1}`,
+          address: wp.address || `Stop ${idx + 1}`,
+          latitude: Number(wp.latitude),
+          longitude: Number(wp.longitude),
+        });
+      });
       points.push({
-        sequence: 2,
+        sequence: points.length + 1,
         kind: 'DROPOFF',
-        label: 'Drop',
+        label: vendorWaypoints.length > 0 ? 'Final Drop' : 'Drop',
         address: requirement.dropAddress,
         latitude: Number(requirement.dropLat),
         longitude: Number(requirement.dropLng),

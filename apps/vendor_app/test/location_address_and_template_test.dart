@@ -1,10 +1,13 @@
 import 'package:adhocx_vendor/core/utils/location_address_utils.dart';
+import 'package:adhocx_vendor/services/user_service.dart';
 import 'package:adhocx_vendor/user/requirements/models/cab_cart_item.dart';
 import 'package:adhocx_vendor/user/requirements/models/fleet_template_model.dart';
 import 'package:adhocx_vendor/user/requirements/requirement_draft_provider.dart';
 import 'package:adhocx_vendor/user/requirements/user_requirements_list_screen.dart';
 import 'package:adhocx_vendor/user/requirements/widgets/batch_requirement_details_modal.dart';
 import 'package:adhocx_vendor/user/requirements/widgets/saved_templates_modal.dart';
+import 'package:adhocx_vendor/user/requirements/widgets/select_route_sub_bottom_sheet.dart';
+import 'package:adhocx_vendor/utils/geofence_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -314,6 +317,236 @@ void main() {
       expect(provider.isEditingTemplate, isTrue);
       expect(provider.editingTemplateId, 'tmpl-ui-edit');
       expect(provider.cartName, 'Evening Campus Manifest');
+    });
+  });
+
+  group('Multi-drop stops support across models, services, and UI', () {
+    test('StopLocation and CabCartItem preserve stopWaypoints across JSON serialization & routeSummary', () {
+      const stop1 = StopLocation(
+        address: 'Mindspace Gate 1, Madhapur',
+        latitude: 17.442,
+        longitude: 78.381,
+      );
+      const stop2 = StopLocation(
+        address: 'Jubilee Hills Checkpost, Hyderabad',
+        latitude: 17.429,
+        longitude: 78.409,
+      );
+
+      final cab = CabCartItem(
+        id: 'cab-multi-1',
+        vehicleType: 'SEDAN',
+        vehicleLabel: 'Sedan',
+        passengers: 3,
+        pickupAddress: 'Gachibowli Circle, Hyderabad',
+        pickupLat: 17.440,
+        pickupLng: 78.348,
+        dropAddress: 'RGIA Airport Terminal, Shamshabad',
+        dropLat: 17.240,
+        dropLng: 78.429,
+        pickupDate: '2026-12-18',
+        pickupTime: '09:00 AM',
+        reportingDateTime: DateTime(2026, 12, 18, 9, 0),
+        stopWaypoints: const [stop1, stop2],
+        additionalStops: const ['Mindspace Gate 1, Madhapur', 'Jubilee Hills Checkpost, Hyderabad'],
+        estimatedFare: 1200,
+      );
+
+      expect(cab.routeSummary, 'Gachibowli Circle → 2 stops → RGIA Airport Terminal');
+
+      final roundTripped = CabCartItem.fromJson(cab.toJson());
+      expect(roundTripped.stopWaypoints.length, 2);
+      expect(roundTripped.stopWaypoints[0].address, 'Mindspace Gate 1, Madhapur');
+      expect(roundTripped.stopWaypoints[1].latitude, 17.429);
+      expect(roundTripped.effectiveStopAddresses, [
+        'Mindspace Gate 1, Madhapur',
+        'Jubilee Hills Checkpost, Hyderabad',
+      ]);
+      expect(cab.buildFormattedNotes(), contains('Intermediate Stops: Mindspace Gate 1, Madhapur -> Jubilee Hills Checkpost, Hyderabad'));
+    });
+
+    test('UserService payloads include ordered waypoints for quotes and requirements', () {
+      final waypoints = [
+        {'address': 'HITEC City Hub', 'latitude': 17.445, 'longitude': 78.377},
+        {'address': 'Banjara Hills Road 12', 'latitude': 17.412, 'longitude': 78.435},
+      ];
+
+      final quoteBody = UserService.buildDistanceTripQuoteBody(
+        pickupLat: 17.44,
+        pickupLng: 78.35,
+        pickupAddress: 'Gachibowli',
+        dropLat: 17.24,
+        dropLng: 78.43,
+        dropAddress: 'RGIA Airport',
+        vehicleCategory: 'SEDAN',
+        waypoints: waypoints,
+      );
+      expect(quoteBody['waypoints'], waypoints);
+
+      final reqBody = UserService.buildCreateRequirementBody(
+        vehicleType: 'SEDAN',
+        quantity: 1,
+        pickupAddress: 'Gachibowli',
+        pickupLat: 17.44,
+        pickupLng: 78.35,
+        dropAddress: 'RGIA Airport',
+        dropLat: 17.24,
+        dropLng: 78.43,
+        reportingTime: DateTime(2026, 12, 18, 10, 0),
+        waypoints: waypoints,
+      );
+      expect(reqBody['waypoints'], waypoints);
+    });
+
+    test('LocationAddressUtils.extractIntermediateStops parses waypoints, customRouteStops, and notes', () {
+      expect(
+        LocationAddressUtils.extractIntermediateStops({
+          'waypoints': [
+            {'address': 'Stop One', 'latitude': 17.1, 'longitude': 78.1},
+            {'address': 'Stop Two', 'latitude': 17.2, 'longitude': 78.2},
+          ],
+        }),
+        ['Stop One', 'Stop Two'],
+      );
+
+      expect(
+        LocationAddressUtils.extractIntermediateStops({
+          'dropLocation': {'address': 'Airport Terminal'},
+          'customRouteStops': [
+            {'address': 'Stop Alpha'},
+            {'address': 'Stop Beta'},
+            {'address': 'Airport Terminal'},
+          ],
+        }),
+        ['Stop Alpha', 'Stop Beta'],
+      );
+
+      expect(
+        LocationAddressUtils.extractIntermediateStops({
+          'notes': 'Passengers: 3 | Intermediate Stops: Madhapur -> Kondapur | Notes: Wait at gate',
+        }),
+        ['Madhapur', 'Kondapur'],
+      );
+    });
+
+    testWidgets('SelectRouteSubBottomSheet renders initial multi-drop stops, allows reordering and removal', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SelectRouteSubBottomSheet(
+              initialPickupAddress: 'Gachibowli Circle',
+              initialPickupLat: 17.44,
+              initialPickupLng: 78.35,
+              initialDropAddress: 'RGIA Airport',
+              initialDropLat: 17.24,
+              initialDropLng: 78.43,
+              initialStops: const [
+                StopLocation(address: 'Madhapur Cyber Towers', latitude: 17.45, longitude: 78.38),
+                StopLocation(address: 'Jubilee Hills Checkpost', latitude: 17.43, longitude: 78.41),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.text('PICKUP'), findsOneWidget);
+      expect(find.text('STOP 1'), findsOneWidget);
+      expect(find.text('STOP 2'), findsOneWidget);
+      expect(find.text('FINAL DROP'), findsOneWidget);
+      expect(find.text('Add Another Stop (2/10)'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Remove stop').first);
+      await tester.pump();
+
+      expect(find.text('STOP 1'), findsOneWidget);
+      expect(find.text('STOP 2'), findsNothing);
+      expect(find.text('Jubilee Hills Checkpost'), findsOneWidget);
+      expect(find.text('Add Another Stop (1/10)'), findsOneWidget);
+    });
+
+    testWidgets('BatchRequirementDetailsModal renders ordered intermediate Stop rows before Final Drop', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: BatchRequirementDetailsModal(
+              groupName: 'Multi-Drop Shuttle',
+              batchId: 'BATCH_MD_1',
+              items: const [
+                {
+                  'id': 'req-md-1',
+                  'vehicleType': 'SUV',
+                  'status': 'DISPATCHING',
+                  'ratePerVehicle': 1400,
+                  'pickupLocation': {'address': 'Waverock SEZ, Nanakramguda'},
+                  'dropLocation': {'address': 'RGIA Airport Terminal'},
+                  'waypoints': [
+                    {'address': 'Mindspace Gate 1, Madhapur', 'latitude': 17.44, 'longitude': 78.38},
+                    {'address': 'Ameerpet Metro Station', 'latitude': 17.43, 'longitude': 78.44},
+                  ],
+                },
+              ],
+              onRefreshNeeded: () {},
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(
+        find.textContaining('Pickup: Waverock SEZ, Nanakramguda', findRichText: true),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('Stop 1: Mindspace Gate 1, Madhapur', findRichText: true),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('Stop 2: Ameerpet Metro Station', findRichText: true),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('Final Drop: RGIA Airport Terminal', findRichText: true),
+        findsOneWidget,
+      );
+    });
+
+    test('TripGeofenceHelper.stopStatuses detects <=100m proximity and preserves reachedAt', () {
+      final trip = {
+        'customRouteStops': [
+          {
+            'address': 'Stop 1 - Madhapur',
+            'latitude': 17.4450,
+            'longitude': 78.3820,
+            'reachedAt': '2026-12-18T10:05:00Z',
+          },
+          {
+            'address': 'Stop 2 - Jubilee Hills',
+            'latitude': 17.4300,
+            'longitude': 78.4100,
+          },
+          {
+            'address': 'RGIA Airport',
+            'latitude': 17.2400,
+            'longitude': 78.4300,
+          },
+        ],
+      };
+
+      // Driver is right next to Stop 2 (~33m north)
+      final statuses = TripGeofenceHelper.stopStatuses(
+        trip,
+        liveLat: 17.4303,
+        liveLng: 78.4100,
+      );
+
+      expect(statuses.length, 3);
+      expect(statuses[0]['reachedAt'], '2026-12-18T10:05:00Z');
+      expect(statuses[0]['withinRadius'], isTrue);
+      expect(statuses[1]['withinRadius'], isTrue);
+      expect((statuses[1]['distanceMeters'] as int), lessThanOrEqualTo(100));
+      expect(statuses[2]['withinRadius'], isFalse);
+      expect(statuses[2]['isFinalDrop'], isTrue);
     });
   });
 }

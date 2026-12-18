@@ -1277,6 +1277,28 @@ class _UserRequirementDetailsScreenState extends State<UserRequirementDetailsScr
                                   ),
                                 ],
                               ),
+                              for (int i = 0; i < LocationAddressUtils.extractIntermediateStops(req).length; i++) ...[
+                                const SizedBox(height: 10),
+                                Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Icon(Icons.alt_route_rounded, size: 18, color: AppColors.warning),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Text('Stop ${i + 1}', style: TextStyle(fontSize: 11, color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight)),
+                                          Text(
+                                            LocationAddressUtils.extractIntermediateStops(req)[i],
+                                            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
                               const SizedBox(height: 12),
                               Row(
                                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1287,7 +1309,10 @@ class _UserRequirementDetailsScreenState extends State<UserRequirementDetailsScr
                                     child: Column(
                                       crossAxisAlignment: CrossAxisAlignment.start,
                                       children: [
-                                        Text('Drop', style: TextStyle(fontSize: 11, color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight)),
+                                        Text(
+                                          LocationAddressUtils.extractIntermediateStops(req).isNotEmpty ? 'Final Drop' : 'Drop',
+                                          style: TextStyle(fontSize: 11, color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight),
+                                        ),
                                         Text(drop, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
                                       ],
                                     ),

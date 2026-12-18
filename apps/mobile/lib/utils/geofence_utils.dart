@@ -109,4 +109,56 @@ class TripGeofenceHelper {
     }
     return false;
   }
+
+  /// Resolves per-stop 100m geofence status for multi-drop trips using live coordinates
+  /// or server-emitted `stopStatuses` / `customRouteStops`.
+  static List<Map<String, dynamic>> stopStatuses(
+    Map<String, dynamic> trip, {
+    double? liveLat,
+    double? liveLng,
+  }) {
+    final curLat = liveLat ?? _toDouble(trip['currentLocation']?['latitude'] ?? trip['driver']?['currentLat']);
+    final curLng = liveLng ?? _toDouble(trip['currentLocation']?['longitude'] ?? trip['driver']?['currentLng']);
+
+    final rawServer = trip['stopStatuses'] is List ? trip['stopStatuses'] as List : const [];
+    final rawStops = trip['customRouteStops'] is List ? trip['customRouteStops'] as List : const [];
+    final source = rawStops.isNotEmpty ? rawStops : rawServer;
+    if (source.isEmpty) return const [];
+
+    final result = <Map<String, dynamic>>[];
+    for (int i = 0; i < source.length; i++) {
+      final item = source[i];
+      if (item is! Map) continue;
+      final serverMatch = i < rawServer.length && rawServer[i] is Map ? rawServer[i] as Map : null;
+      final lat = _toDouble(item['latitude'] ?? serverMatch?['latitude']);
+      final lng = _toDouble(item['longitude'] ?? serverMatch?['longitude']);
+      final reachedAtRaw = (item['reachedAt'] ?? serverMatch?['reachedAt'])?.toString().trim();
+      final reachedAt = (reachedAtRaw != null && reachedAtRaw.isNotEmpty) ? reachedAtRaw : null;
+
+      int? distM;
+      if (lat != null && lng != null && curLat != null && curLng != null) {
+        distM = haversineMeters(curLat, curLng, lat, lng);
+      } else if (serverMatch?['distanceMeters'] is num) {
+        distM = (serverMatch!['distanceMeters'] as num).round();
+      } else if (item['distanceMeters'] is num) {
+        distM = (item['distanceMeters'] as num).round();
+      }
+
+      final withinRadius = reachedAt != null ||
+          (distM != null && distM <= geofenceRadiusMeters) ||
+          (serverMatch?['withinRadius'] == true && distM == null);
+
+      result.add({
+        'index': i,
+        'address': (item['address'] ?? serverMatch?['address'] ?? 'Stop ${i + 1}').toString(),
+        if (lat != null) 'latitude': lat,
+        if (lng != null) 'longitude': lng,
+        if (distM != null) 'distanceMeters': distM,
+        'withinRadius': withinRadius,
+        if (reachedAt != null) 'reachedAt': reachedAt,
+        'isFinalDrop': i == source.length - 1,
+      });
+    }
+    return result;
+  }
 }

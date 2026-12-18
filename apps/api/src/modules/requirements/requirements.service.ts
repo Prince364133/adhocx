@@ -320,11 +320,18 @@ export class RequirementsService implements OnModuleInit, OnModuleDestroy {
     let pricingSnapshotData: any;
     const quoteId = dto.quoteId || dto.zonalQuoteId; // zonalQuoteId: field name sent by older app builds
     const itineraryStops = corporate?.customBookingItinerary?.dropoffLocations ?? [];
-    const quoteWaypoints = itineraryStops.slice(0, -1).map((stop) => ({
+    const corporateWaypoints = itineraryStops.slice(0, -1).map((stop) => ({
       latitude: stop.latitude,
       longitude: stop.longitude,
       address: stop.address,
     }));
+    const requestWaypoints = (dto.waypoints ?? []).map((stop, idx) => ({
+      latitude: Number(stop.latitude),
+      longitude: Number(stop.longitude),
+      address: sanitizeStopAddress(stop.address, `Stop ${idx + 1}`),
+    }));
+    const quoteWaypoints = corporate ? corporateWaypoints : requestWaypoints;
+    const hasExplicitWaypoints = Boolean(corporate || dto.waypoints !== undefined);
     if (quoteId) {
       // Idempotent replay of a booking already made from this quote: return it, never a second trip.
       const bookedRequirementId = await this.distancePricing.findBookingForQuote(quoteId, vendorUserId);
@@ -335,7 +342,7 @@ export class RequirementsService implements OnModuleInit, OnModuleDestroy {
       pricingSnapshotData = await this.distancePricing.lockPricingSnapshotForBooking(quoteId, vendorUserId, {
         pickup: dto.pickupLocation,
         drop: dto.dropLocation,
-        ...(corporate ? { waypoints: quoteWaypoints } : {}),
+        ...(hasExplicitWaypoints ? { waypoints: quoteWaypoints } : {}),
         vehicleCategory: dto.vehicleType,
         ...(dto.hasEscort !== undefined ? { hasEscort: dto.hasEscort } : {}),
         ...(dto.reportingTime ? { reportingTime: dto.reportingTime as any } : {}),
@@ -345,7 +352,7 @@ export class RequirementsService implements OnModuleInit, OnModuleDestroy {
         {
           pickup: dto.pickupLocation,
           drop: dto.dropLocation,
-          ...(corporate ? { waypoints: quoteWaypoints } : {}),
+          ...(quoteWaypoints.length ? { waypoints: quoteWaypoints } : {}),
           vehicleCategory: dto.vehicleType,
           ...(dto.hasEscort !== undefined ? { hasEscort: dto.hasEscort } : {}),
           // Price for the trip's own reporting time (peak vs non-peak), not the moment of booking.
@@ -465,6 +472,18 @@ export class RequirementsService implements OnModuleInit, OnModuleDestroy {
       }
 
       // 2. Create requirement
+      const persistedVendorWaypoints =
+        !corporate && requestWaypoints.length > 0
+          ? requestWaypoints
+          : !corporate &&
+              Array.isArray(pricingSnapshotData?.quote?.routeWaypoints) &&
+              pricingSnapshotData.quote.routeWaypoints.length > 0
+            ? pricingSnapshotData.quote.routeWaypoints.map((w: any, idx: number) => ({
+                latitude: Number(w.latitude),
+                longitude: Number(w.longitude),
+                address: sanitizeStopAddress(w.address, `Stop ${idx + 1}`),
+              }))
+            : [];
       const req = await tx.requirement.create({
         data: {
           vendorId,
@@ -493,7 +512,13 @@ export class RequirementsService implements OnModuleInit, OnModuleDestroy {
                 customBookingItinerary: corporate.customBookingItinerary,
                 bookedByUserId: corporate.bookedByUserId,
               }
-            : {}),
+            : persistedVendorWaypoints.length > 0
+              ? {
+                  customBookingItinerary: {
+                    vendorWaypoints: persistedVendorWaypoints,
+                  } as any,
+                }
+              : {}),
         },
       });
 
@@ -1121,9 +1146,21 @@ export class RequirementsService implements OnModuleInit, OnModuleDestroy {
         (typeof requirement.notes === 'string' && requirement.notes.includes('Security Escort: Required')),
     );
 
+    const rawReqWaypoints = Array.isArray((requirement as any).customBookingItinerary?.vendorWaypoints)
+      ? (requirement as any).customBookingItinerary.vendorWaypoints
+      : [];
+    const existingWaypoints = rawReqWaypoints
+      .filter((w: any) => w && Number.isFinite(Number(w.latitude)) && Number.isFinite(Number(w.longitude)))
+      .map((w: any) => ({
+        latitude: Number(w.latitude),
+        longitude: Number(w.longitude),
+        address: w.address ? String(w.address) : undefined,
+      }));
+
     const amendedQuote = await this.distancePricing.quoteTripRouteAmendment({
       pickup: nextPickup,
       drop: nextDrop,
+      ...(existingWaypoints.length ? { waypoints: existingWaypoints } : {}),
       vehicleCategory: requirement.vehicleType,
       hasEscort,
       pickupTime: requirement.reportingTime,
@@ -1449,6 +1486,16 @@ export class RequirementsService implements OnModuleInit, OnModuleDestroy {
     const paxMatch = /Passengers?:\s*(\d+)/i.exec(notesStr);
     const parsedPassengers = paxMatch ? Number(paxMatch[1]) : undefined;
     const distanceM = Number(snap?.distanceM ?? r.zonalQuote?.distanceM ?? 0) || undefined;
+    const rawVendorWaypoints = Array.isArray(r.customBookingItinerary?.vendorWaypoints)
+      ? r.customBookingItinerary.vendorWaypoints
+      : [];
+    const waypoints = rawVendorWaypoints
+      .filter((w: any) => w && Number.isFinite(Number(w.latitude)) && Number.isFinite(Number(w.longitude)))
+      .map((w: any, idx: number) => ({
+        latitude: Number(w.latitude),
+        longitude: Number(w.longitude),
+        address: sanitizeStopAddress(w.address, `Stop ${idx + 1}`),
+      }));
     return {
       id: r.id,
       vendorId: r.vendorId,
@@ -1468,6 +1515,7 @@ export class RequirementsService implements OnModuleInit, OnModuleDestroy {
         longitude: Number(r.dropLng),
         address: sanitizeStopAddress(r.dropAddress, 'Drop Location'),
       },
+      ...(waypoints.length > 0 ? { waypoints } : {}),
       reportingTime: r.reportingTime.toISOString(),
       ratePerVehicle: r.ratePerVehicle ? Number(r.ratePerVehicle) : undefined,
       suggestedBudget: r.suggestedBudget ? Number(r.suggestedBudget) : undefined,

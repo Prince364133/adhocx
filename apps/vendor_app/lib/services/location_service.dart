@@ -784,9 +784,10 @@ class LocationService {
     required double startLng,
     required double endLat,
     required double endLng,
+    List<({double latitude, double longitude})> waypoints = const [],
   }) async {
     if (startLat == 0.0 || startLng == 0.0 || endLat == 0.0 || endLng == 0.0 ||
-        (startLat == endLat && startLng == endLng)) {
+        (waypoints.isEmpty && startLat == endLat && startLng == endLng)) {
       return const RoadRouteResult(
         distanceKm: 0.0,
         durationMinutes: 0,
@@ -796,7 +797,10 @@ class LocationService {
     }
 
     try {
-      final body = {
+      final validWaypoints = waypoints
+          .where((w) => w.latitude != 0.0 && w.longitude != 0.0)
+          .toList();
+      final body = <String, dynamic>{
         'origin': {
           'location': {
             'latLng': {
@@ -813,9 +817,20 @@ class LocationService {
             },
           },
         },
+        if (validWaypoints.isNotEmpty)
+          'intermediates': validWaypoints
+              .map((w) => {
+                    'location': {
+                      'latLng': {
+                        'latitude': w.latitude,
+                        'longitude': w.longitude,
+                      },
+                    },
+                  })
+              .toList(),
         'travelMode': 'DRIVE',
         'routingPreference': 'TRAFFIC_AWARE',
-        'computeAlternativeRoutes': true,
+        if (validWaypoints.isEmpty) 'computeAlternativeRoutes': true,
         'routeModifiers': {
           'avoidTolls': true,
         },
@@ -873,30 +888,57 @@ class LocationService {
     }
 
     // Fallback: Haversine distance * 1.28x Indian road network curvature factor
-    final haversineKm = _calculateHaversineKm(startLat, startLng, endLat, endLng) * 1.28;
-    final fallbackMins = (haversineKm * 2.2).round().clamp(5, 600);
-    return RoadRouteResult.fromMetersAndSeconds(haversineKm * 1000.0, fallbackMins * 60.0, isAccurate: false);
+    final legPoints = <({double latitude, double longitude})>[
+      (latitude: startLat, longitude: startLng),
+      ...waypoints.where((w) => w.latitude != 0.0 && w.longitude != 0.0),
+      (latitude: endLat, longitude: endLng),
+    ];
+    double totalKm = 0.0;
+    for (int i = 1; i < legPoints.length; i++) {
+      totalKm += _calculateHaversineKm(
+            legPoints[i - 1].latitude,
+            legPoints[i - 1].longitude,
+            legPoints[i].latitude,
+            legPoints[i].longitude,
+          ) *
+          1.28;
+    }
+    final fallbackMins = (totalKm * 2.2).round().clamp(5, 600);
+    return RoadRouteResult.fromMetersAndSeconds(totalKm * 1000.0, fallbackMins * 60.0, isAccurate: false);
   }
 
   /// Fetches 2–3 alternative toll-free driving routes via Google Routes API (`computeRoutes`),
   /// sorted strictly by shortest distance ascending so index 0 is ALWAYS the shortest route.
+  /// When [waypoints] are provided, computes the multi-stop route across all intermediates.
   /// Automatically falls back to toll-allowed routes only if no toll-free route exists.
   Future<List<RouteOption>> fetchAlternativeRoutes({
     required double startLat,
     required double startLng,
     required double endLat,
     required double endLng,
+    List<({double latitude, double longitude})> waypoints = const [],
     bool avoidTolls = true,
   }) async {
     if (startLat == 0.0 || startLng == 0.0 || endLat == 0.0 || endLng == 0.0) return const [];
+    final validWaypoints = waypoints
+        .where((w) => w.latitude != 0.0 && w.longitude != 0.0)
+        .toList();
 
     Future<List<Map<String, dynamic>>> requestRoutes(bool noTolls) async {
-      final body = {
+      final body = <String, dynamic>{
         'origin': {'location': {'latLng': {'latitude': startLat, 'longitude': startLng}}},
         'destination': {'location': {'latLng': {'latitude': endLat, 'longitude': endLng}}},
+        if (validWaypoints.isNotEmpty)
+          'intermediates': validWaypoints
+              .map((w) => {
+                    'location': {
+                      'latLng': {'latitude': w.latitude, 'longitude': w.longitude},
+                    },
+                  })
+              .toList(),
         'travelMode': 'DRIVE',
         'routingPreference': 'TRAFFIC_AWARE',
-        'computeAlternativeRoutes': true,
+        if (validWaypoints.isEmpty) 'computeAlternativeRoutes': true,
         'routeModifiers': {'avoidTolls': noTolls},
         'polylineQuality': 'OVERVIEW',
       };

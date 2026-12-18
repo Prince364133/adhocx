@@ -7,6 +7,7 @@ import '../../../shared/theme/app_radius.dart';
 import '../../../shared/theme/app_spacing.dart';
 import '../../../shared/theme/app_typography.dart';
 import '../../../shared/widgets/multi_route_selector_map.dart';
+import '../models/cab_cart_item.dart';
 
 /// Pickup and drop selection for one cab. Any two places can be chosen; at most one can
 /// optionally be labelled "Office" (a display label only: the price comes from the road distance between them).
@@ -23,6 +24,7 @@ class SelectRouteSubBottomSheet extends StatefulWidget {
   final String initialDropInstructions;
   final int? initialSelectedRouteDistanceMeters;
   final String? initialRouteSummary;
+  final List<StopLocation> initialStops;
 
   const SelectRouteSubBottomSheet({
     super.key,
@@ -38,6 +40,7 @@ class SelectRouteSubBottomSheet extends StatefulWidget {
     this.initialDropInstructions = '',
     this.initialSelectedRouteDistanceMeters,
     this.initialRouteSummary,
+    this.initialStops = const [],
   });
 
   @override
@@ -53,6 +56,9 @@ class _SelectRouteSubBottomSheetState extends State<SelectRouteSubBottomSheet> {
   late double _dropLat;
   late double _dropLng;
   late bool _dropIsOffice;
+  late List<StopLocation> _stops;
+
+  static const int _maxIntermediateStops = 10;
 
   bool _isCalculatingRoute = false;
   String? _routeError;
@@ -81,6 +87,7 @@ class _SelectRouteSubBottomSheetState extends State<SelectRouteSubBottomSheet> {
     _dropLat = widget.initialDropLat;
     _dropLng = widget.initialDropLng;
     _dropIsOffice = widget.initialDropIsOffice && !_pickupIsOffice;
+    _stops = List<StopLocation>.from(widget.initialStops);
     _preferredDistanceMeters = widget.initialSelectedRouteDistanceMeters;
     _preferredRouteSummary = widget.initialRouteSummary?.trim().isNotEmpty == true ? widget.initialRouteSummary!.trim() : null;
     if (_hasPickup && _hasDrop) {
@@ -116,12 +123,18 @@ class _SelectRouteSubBottomSheetState extends State<SelectRouteSubBottomSheet> {
       _selectedRouteIndex = 0;
     });
     try {
+      final waypoints = _stops
+          .where((s) => s.latitude != 0.0 && s.longitude != 0.0)
+          .map((s) => (latitude: s.latitude, longitude: s.longitude))
+          .toList();
+
       // Fetch 2–3 toll-free alternative routes sorted by shortest distance ascending
       final alternatives = await LocationService.instance.fetchAlternativeRoutes(
         startLat: _pickupLat,
         startLng: _pickupLng,
         endLat: _dropLat,
         endLng: _dropLng,
+        waypoints: waypoints,
         avoidTolls: true,
       );
 
@@ -146,6 +159,7 @@ class _SelectRouteSubBottomSheetState extends State<SelectRouteSubBottomSheet> {
         startLng: _pickupLng,
         endLat: _dropLat,
         endLng: _dropLng,
+        waypoints: waypoints,
       );
       final distance = res.distanceKm;
       final minutes = res.durationMinutes > 0
@@ -221,6 +235,70 @@ class _SelectRouteSubBottomSheetState extends State<SelectRouteSubBottomSheet> {
     });
   }
 
+  Future<void> _addOrEditStop({int? editIndex, bool startOnMap = false}) async {
+    if (editIndex == null && _stops.length >= _maxIntermediateStops) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Maximum $_maxIntermediateStops intermediate stops allowed per cab.')),
+      );
+      return;
+    }
+    final existing = editIndex != null ? _stops[editIndex] : null;
+    final stopNumber = editIndex != null ? editIndex + 1 : _stops.length + 1;
+    final result = await context.push<Map<String, dynamic>>(
+      AppRoutes.universalLocationSearchScreen,
+      extra: {
+        'title': 'Stop $stopNumber location',
+        if (existing != null) 'initialAddress': existing.address,
+        if (existing != null) 'initialLat': existing.latitude,
+        if (existing != null) 'initialLng': existing.longitude,
+        'startOnMap': startOnMap,
+      },
+    );
+    if (result == null || !mounted) return;
+    final addr = (result['fullAddress'] as String?) ??
+        (result['address'] as String?) ??
+        (result['title'] as String?) ??
+        '';
+    final lat = (result['latitude'] as num?)?.toDouble() ?? 0.0;
+    final lng = (result['longitude'] as num?)?.toDouble() ?? 0.0;
+    if (addr.trim().isEmpty || lat == 0.0 || lng == 0.0) return;
+
+    final stop = StopLocation(address: addr.trim(), latitude: lat, longitude: lng);
+    setState(() {
+      if (editIndex != null) {
+        _stops[editIndex] = stop;
+      } else {
+        _stops.add(stop);
+      }
+      _preferredDistanceMeters = null;
+      _preferredRouteSummary = null;
+    });
+    _calculateRoute();
+  }
+
+  void _removeStop(int index) {
+    if (index < 0 || index >= _stops.length) return;
+    setState(() {
+      _stops.removeAt(index);
+      _preferredDistanceMeters = null;
+      _preferredRouteSummary = null;
+    });
+    _calculateRoute();
+  }
+
+  void _moveStop(int fromIndex, int toIndex) {
+    if (fromIndex < 0 || fromIndex >= _stops.length || toIndex < 0 || toIndex >= _stops.length) {
+      return;
+    }
+    setState(() {
+      final item = _stops.removeAt(fromIndex);
+      _stops.insert(toIndex, item);
+      _preferredDistanceMeters = null;
+      _preferredRouteSummary = null;
+    });
+    _calculateRoute();
+  }
+
   void _swap() {
     setState(() {
       final a = _pickupAddress, la = _pickupLat, lo = _pickupLng, o = _pickupIsOffice;
@@ -232,6 +310,9 @@ class _SelectRouteSubBottomSheetState extends State<SelectRouteSubBottomSheet> {
       _dropLat = la;
       _dropLng = lo;
       _dropIsOffice = o;
+      if (_stops.length > 1) {
+        _stops = _stops.reversed.toList();
+      }
       _preferredDistanceMeters = null;
       _preferredRouteSummary = null;
     });
@@ -260,9 +341,117 @@ class _SelectRouteSubBottomSheetState extends State<SelectRouteSubBottomSheet> {
       'formattedEta': _formattedEta,
       'distanceMeters': _distanceMeters > 0 ? _distanceMeters : null,
       'routeSummary': _routeSummary,
+      'stops': List<StopLocation>.from(_stops),
       'pickupInstructions': widget.initialPickupInstructions,
       'dropInstructions': widget.initialDropInstructions,
     });
+  }
+
+  Widget _stopTile(bool isDark, int index, StopLocation stop) {
+    final primaryText = isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight;
+    final muted = isDark ? AppColors.textMutedDark : AppColors.textMutedLight;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: isDark ? AppColors.surfaceElevatedDark : Colors.white,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(color: AppColors.warning.withValues(alpha: 0.45)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 22,
+            height: 22,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: AppColors.warning.withValues(alpha: 0.16),
+              shape: BoxShape.circle,
+            ),
+            child: Text(
+              '${index + 1}',
+              style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.bold,
+                color: AppColors.warning,
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: InkWell(
+              onTap: () => _addOrEditStop(editIndex: index, startOnMap: false),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'STOP ${index + 1}',
+                    style: const TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.warning,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    stop.address,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: primaryText,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          if (_stops.length > 1) ...[
+            IconButton(
+              icon: Icon(
+                Icons.arrow_upward_rounded,
+                size: 18,
+                color: index > 0 ? primaryText : muted.withValues(alpha: 0.35),
+              ),
+              tooltip: 'Move up',
+              visualDensity: VisualDensity.compact,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+              onPressed: index > 0 ? () => _moveStop(index, index - 1) : null,
+            ),
+            IconButton(
+              icon: Icon(
+                Icons.arrow_downward_rounded,
+                size: 18,
+                color: index < _stops.length - 1 ? primaryText : muted.withValues(alpha: 0.35),
+              ),
+              tooltip: 'Move down',
+              visualDensity: VisualDensity.compact,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+              onPressed: index < _stops.length - 1 ? () => _moveStop(index, index + 1) : null,
+            ),
+          ],
+          IconButton(
+            icon: const Icon(Icons.pin_drop_rounded, color: Color(0xFFEA4335), size: 19),
+            tooltip: 'Pin stop on Map',
+            visualDensity: VisualDensity.compact,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+            onPressed: () => _addOrEditStop(editIndex: index, startOnMap: true),
+          ),
+          IconButton(
+            icon: const Icon(Icons.close_rounded, color: AppColors.error, size: 19),
+            tooltip: 'Remove stop',
+            visualDensity: VisualDensity.compact,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+            onPressed: () => _removeStop(index),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _locationTile({
@@ -298,7 +487,10 @@ class _SelectRouteSubBottomSheetState extends State<SelectRouteSubBottomSheet> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(isPickup ? 'PICKUP' : 'DROP',
+                            Text(
+                              isPickup
+                                  ? 'PICKUP'
+                                  : (_stops.isNotEmpty ? 'FINAL DROP' : 'DROP'),
                                 style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: color)),
                             const SizedBox(height: 2),
                             Text(
@@ -417,13 +609,39 @@ class _SelectRouteSubBottomSheetState extends State<SelectRouteSubBottomSheet> {
                       isOffice: _pickupIsOffice,
                       onOfficeChanged: (v) => _setOffice(isPickup: true, isOffice: v),
                     ),
-                    Center(
-                      child: IconButton(
-                        onPressed: (_hasPickup || _hasDrop) ? _swap : null,
-                        icon: const Icon(Icons.swap_vert_rounded),
-                        tooltip: 'Swap pickup and drop',
-                      ),
+                    const SizedBox(height: 8),
+                    if (_stops.isNotEmpty) ...[
+                      ...List.generate(_stops.length, (i) => _stopTile(isDark, i, _stops[i])),
+                    ],
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        OutlinedButton.icon(
+                          onPressed: _stops.length < _maxIntermediateStops
+                              ? () => _addOrEditStop()
+                              : null,
+                          icon: const Icon(Icons.add_location_alt_outlined, size: 16),
+                          label: Text(
+                            _stops.isEmpty
+                                ? 'Add Stop (Multi-Drop)'
+                                : 'Add Another Stop (${_stops.length}/$_maxIntermediateStops)',
+                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppColors.primary,
+                            side: BorderSide(color: AppColors.primary.withValues(alpha: 0.5)),
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                            visualDensity: VisualDensity.compact,
+                          ),
+                        ),
+                        IconButton(
+                          onPressed: (_hasPickup || _hasDrop) ? _swap : null,
+                          icon: const Icon(Icons.swap_vert_rounded),
+                          tooltip: 'Swap pickup and drop',
+                        ),
+                      ],
                     ),
+                    const SizedBox(height: 6),
                     _locationTile(
                       isDark: isDark,
                       isPickup: false,
@@ -458,6 +676,7 @@ class _SelectRouteSubBottomSheetState extends State<SelectRouteSubBottomSheet> {
                         dropLng: _dropLng,
                         pickupAddress: _pickupAddress,
                         dropAddress: _dropAddress,
+                        waypoints: _stops,
                         routes: _routeOptions,
                         selectedIndex: _selectedRouteIndex,
                         onSelectRoute: _selectRoute,

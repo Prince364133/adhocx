@@ -6,8 +6,10 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { TripTelemetryKeys } from '../../domains/corporate/tracking/tracking.types';
 import {
   TripGeofenceConfig,
+  TripStopGeofenceStatus,
   computeTripGeofenceStatus,
   haversineMeters,
+  isValidLatLng,
   resolveEffectiveTripCoordinates,
 } from './trip-geofence.util';
 
@@ -25,6 +27,13 @@ export interface GeofenceEvaluationResult {
   pickupNearbyTriggered: boolean;
   dropNearbyTriggered: boolean;
   postOtpCancelLockedTriggered: boolean;
+  stopReachedTriggered: Array<{
+    stopIndex: number;
+    address: string;
+    distanceMeters: number;
+    isFinalDrop: boolean;
+  }>;
+  stopStatuses?: TripStopGeofenceStatus[];
   canMarkArrived: boolean;
   canCompleteTrip: boolean;
   canVendorCancelPostOtp: boolean;
@@ -39,6 +48,7 @@ export class TripGeofenceMonitorService implements OnModuleInit, OnModuleDestroy
   private readonly logger = new Logger(TripGeofenceMonitorService.name);
   private poller?: NodeJS.Timeout;
   private ticking = false;
+  private readonly tripEvalLocks = new Map<string, Promise<unknown>>();
 
   constructor(
     private readonly db: DatabaseService,
@@ -170,8 +180,31 @@ export class TripGeofenceMonitorService implements OnModuleInit, OnModuleDestroy
 
   /**
    * Core synchronous evaluator invoked both by background tick() and immediate PATCH /trips/:id/location pings.
+   * Serialized per tripId so overlapping ticks and GPS pings cannot double-fire 100m threshold alerts.
    */
   async evaluateTripPosition(
+    trip: any,
+    latitude: number,
+    longitude: number,
+    accuracyM?: number,
+    nowMs: number = Date.now(),
+  ): Promise<GeofenceEvaluationResult> {
+    const tripKey = String(trip?.id ?? 'unknown');
+    const prevLock = this.tripEvalLocks.get(tripKey) ?? Promise.resolve();
+    const run = prevLock
+      .catch(() => undefined)
+      .then(() => this._evaluateTripPositionInternal(trip, latitude, longitude, accuracyM, nowMs));
+    this.tripEvalLocks.set(tripKey, run);
+    try {
+      return await run;
+    } finally {
+      if (this.tripEvalLocks.get(tripKey) === run) {
+        this.tripEvalLocks.delete(tripKey);
+      }
+    }
+  }
+
+  private async _evaluateTripPositionInternal(
     trip: any,
     latitude: number,
     longitude: number,
@@ -192,6 +225,12 @@ export class TripGeofenceMonitorService implements OnModuleInit, OnModuleDestroy
     let pickupNearbyTriggered = false;
     let dropNearbyTriggered = false;
     let postOtpCancelLockedTriggered = false;
+    const stopReachedTriggered: Array<{
+      stopIndex: number;
+      address: string;
+      distanceMeters: number;
+      isFinalDrop: boolean;
+    }> = [];
 
     const vendorUserId = trip?.requirement?.vendor?.userId ?? trip?.vendor?.userId;
     const driverUserId = trip?.driver?.userId;
@@ -325,6 +364,161 @@ export class TripGeofenceMonitorService implements OnModuleInit, OnModuleDestroy
       }
     }
 
+    // 2b. Entering 100m radius of ordered multi-drop stops while IN_PROGRESS -> mark reached & notify vendor + driver
+    if (
+      hasAcceptableAccuracy &&
+      trip.status === TripStatus.IN_PROGRESS &&
+      Array.isArray(trip.customRouteStops) &&
+      trip.customRouteStops.length > 0
+    ) {
+      const latestTrip = await this.db.trip
+        .findUnique({
+          where: { id: trip.id },
+          select: { customRouteStops: true },
+        })
+        .catch(() => null);
+      const sourceStops = Array.isArray(latestTrip?.customRouteStops) && latestTrip!.customRouteStops.length > 0
+        ? latestTrip!.customRouteStops
+        : trip.customRouteStops;
+      const nextStops = sourceStops.map((s: any) =>
+        s && typeof s === 'object' ? { ...s } : s,
+      );
+      if (latestTrip?.customRouteStops) {
+        trip.customRouteStops = nextStops;
+      }
+      const newlyReached: Array<{
+        stopIndex: number;
+        address: string;
+        distanceMeters: number;
+        isFinalDrop: boolean;
+      }> = [];
+
+      for (let idx = 0; idx < nextStops.length; idx++) {
+        const stop = nextStops[idx];
+        if (!stop || typeof stop !== 'object' || stop.reachedAt) continue;
+        const sLat = Number(stop.latitude);
+        const sLng = Number(stop.longitude);
+        if (!Number.isFinite(sLat) || !Number.isFinite(sLng) || !isValidLatLng(sLat, sLng) || (sLat === 0 && sLng === 0)) {
+          continue;
+        }
+        const stopDistM = haversineMeters(latitude, longitude, sLat, sLng);
+        if (stopDistM <= radiusM) {
+          const isFinalDrop = idx === nextStops.length - 1;
+          stop.reachedAt = now.toISOString();
+          stop.status = 'REACHED';
+          stop.reachedDistanceMeters = stopDistM;
+          newlyReached.push({
+            stopIndex: idx,
+            address: String(stop.address || (isFinalDrop ? trip.dropAddress || 'Final Drop' : `Stop ${idx + 1}`)),
+            distanceMeters: stopDistM,
+            isFinalDrop,
+          });
+        }
+      }
+
+      if (newlyReached.length > 0) {
+        trip.customRouteStops = nextStops;
+        await this.db.trip
+          .update({
+            where: { id: trip.id },
+            data: { customRouteStops: nextStops },
+          })
+          .catch(() => undefined);
+
+        const driverName = trip.driver?.fullName || 'Your driver';
+        for (const reached of newlyReached) {
+          stopReachedTriggered.push(reached);
+          const stopNumber = reached.stopIndex + 1;
+
+          await this.db.tripEvent
+            .create({
+              data: {
+                tripId: trip.id,
+                eventType: 'DROP_STOP_REACHED_100M',
+                latitude,
+                longitude,
+                metadata: {
+                  stopIndex: reached.stopIndex,
+                  stopNumber,
+                  totalStops: nextStops.length,
+                  address: reached.address,
+                  isFinalDrop: reached.isFinalDrop,
+                  distanceMeters: reached.distanceMeters,
+                  radiusMeters: radiusM,
+                  accuracyM,
+                },
+              },
+            })
+            .catch(() => undefined);
+
+          if (!reached.isFinalDrop) {
+            const stopPayload = {
+              tripId: trip.id,
+              stopIndex: reached.stopIndex,
+              stopNumber,
+              totalStops: nextStops.length,
+              address: reached.address,
+              distanceMeters: reached.distanceMeters,
+              radiusMeters: radiusM,
+              reachedAt: now.toISOString(),
+              customRouteStops: nextStops,
+            };
+
+            const nextStop = nextStops[reached.stopIndex + 1];
+            const nextStopLabel = nextStop?.address
+              ? ` Next stop: ${String(nextStop.address)}.`
+              : '';
+
+            if (trip.vendorId) {
+              this.notifications.emitEvent(`vendor:${trip.vendorId}`, 'STOP_REACHED_100M', stopPayload);
+            }
+            if (vendorUserId) {
+              this.notifications.emitEvent(`user:${vendorUserId}`, 'STOP_REACHED_100M', stopPayload);
+              this.notifications
+                .sendPushToUser(vendorUserId, {
+                  title: `Stop ${stopNumber} Reached (Within 100m)`,
+                  body: `${driverName} reached Stop ${stopNumber}: ${reached.address}`,
+                  type: NotificationType.TRIP_STATUS,
+                  data: {
+                    type: 'STOP_REACHED_100M',
+                    tripId: trip.id,
+                    stopIndex: String(reached.stopIndex),
+                    distanceMeters: String(reached.distanceMeters),
+                    route: `/trips/${trip.id}`,
+                  },
+                  actionUrl: `/trips/${trip.id}`,
+                  saveInApp: true,
+                })
+                .catch((err) => this.logger.warn(`Vendor 100m stop alert failed: ${err?.message}`));
+            }
+
+            if (trip.driverId) {
+              this.notifications.emitEvent(`driver:${trip.driverId}`, 'STOP_REACHED_100M', stopPayload);
+            }
+            if (driverUserId) {
+              this.notifications.emitEvent(`user:${driverUserId}`, 'STOP_REACHED_100M', stopPayload);
+              this.notifications
+                .sendPushToUser(driverUserId, {
+                  title: `Reached Stop ${stopNumber} (Within 100m)`,
+                  body: `You arrived within ${radiusM}m of Stop ${stopNumber}: ${reached.address}.${nextStopLabel}`,
+                  type: NotificationType.TRIP_STATUS,
+                  data: {
+                    type: 'STOP_REACHED_100M',
+                    tripId: trip.id,
+                    stopIndex: String(reached.stopIndex),
+                    distanceMeters: String(reached.distanceMeters),
+                    route: `/trips/${trip.id}`,
+                  },
+                  actionUrl: `/trips/${trip.id}`,
+                  saveInApp: true,
+                })
+                .catch((err) => this.logger.warn(`Driver 100m stop alert failed: ${err?.message}`));
+            }
+          }
+        }
+      }
+    }
+
     // 3. Entering 100m destination radius while IN_PROGRESS -> notify both driver and vendor once
     if (
       hasAcceptableAccuracy &&
@@ -412,6 +606,10 @@ export class TripGeofenceMonitorService implements OnModuleInit, OnModuleDestroy
     const geofence = computeTripGeofenceStatus(trip, { latitude, longitude });
     const canMarkArrived = hasAcceptableAccuracy && geofence.canMarkArrived;
     const canCompleteTrip = hasAcceptableAccuracy && geofence.canCompleteTrip;
+    const stopStatuses = geofence.stopStatuses?.map((s) => ({
+      ...s,
+      withinRadius: Boolean(s.reachedAt) || (hasAcceptableAccuracy && s.withinRadius),
+    }));
     const updatePayload = {
       tripId: trip.id,
       pickupDistanceMeters,
@@ -422,6 +620,12 @@ export class TripGeofenceMonitorService implements OnModuleInit, OnModuleDestroy
       canMarkArrived,
       canCompleteTrip,
       canVendorCancelPostOtp: geofence.canVendorCancelPostOtp,
+      ...(stopStatuses?.length
+        ? {
+            stopStatuses,
+            customRouteStops: trip.customRouteStops,
+          }
+        : {}),
     };
 
     this.notifications.emitEvent(`driver:${trip.driverId}`, 'TRIP_GEOFENCE_UPDATE', updatePayload);
@@ -436,6 +640,8 @@ export class TripGeofenceMonitorService implements OnModuleInit, OnModuleDestroy
       pickupNearbyTriggered,
       dropNearbyTriggered,
       postOtpCancelLockedTriggered,
+      stopReachedTriggered,
+      ...(stopStatuses?.length ? { stopStatuses } : {}),
       canMarkArrived,
       canCompleteTrip,
       canVendorCancelPostOtp: geofence.canVendorCancelPostOtp,

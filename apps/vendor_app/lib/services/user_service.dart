@@ -41,6 +41,7 @@ class UserService {
     String? quoteId,
     int? selectedRouteDistanceMeters,
     String? selectedRouteSummary,
+    List<Map<String, dynamic>> waypoints = const [],
   }) async {
     await _ensureSession();
     final body = buildCreateRequirementBody(
@@ -68,6 +69,7 @@ class UserService {
       quoteId: quoteId,
       selectedRouteDistanceMeters: selectedRouteDistanceMeters,
       selectedRouteSummary: selectedRouteSummary,
+      waypoints: waypoints,
     );
 
     return await _api.post('/requirements', body: body);
@@ -99,6 +101,7 @@ class UserService {
     String? quoteId,
     int? selectedRouteDistanceMeters,
     String? selectedRouteSummary,
+    List<Map<String, dynamic>> waypoints = const [],
   }) {
     final effectiveQuoteId = quoteId;
     final effectiveQuantity = requiredQuantity ?? quantity;
@@ -125,6 +128,7 @@ class UserService {
         'longitude': dropLng,
         'address': dropAddress,
       },
+      if (waypoints.isNotEmpty) 'waypoints': waypoints,
       'reportingTime': effectiveReportingTime.toUtc().toIso8601String(),
       'fulfillmentMode': fulfillmentMode,
       'isScheduled': effectiveIsScheduled,
@@ -642,6 +646,7 @@ class UserService {
     bool hasEscort = false,
     int? selectedRouteDistanceMeters,
     String? selectedRouteSummary,
+    List<Map<String, dynamic>> waypoints = const [],
   }) async {
     await _ensureSession();
     final body = buildDistanceTripQuoteBody(
@@ -658,6 +663,7 @@ class UserService {
       hasEscort: hasEscort,
       selectedRouteDistanceMeters: selectedRouteDistanceMeters,
       selectedRouteSummary: selectedRouteSummary,
+      waypoints: waypoints,
     );
     final res = await _api.post('/vendor/trip-quotes', body: body);
     if (res is Map) {
@@ -691,6 +697,7 @@ class UserService {
     bool hasEscort = false,
     int? selectedRouteDistanceMeters,
     String? selectedRouteSummary,
+    List<Map<String, dynamic>> waypoints = const [],
   }) {
     final pData = {
       'latitude': pickupLat,
@@ -709,6 +716,7 @@ class UserService {
       'drop': dData,
       'pickupLocation': pData,
       'dropLocation': dData,
+      if (waypoints.isNotEmpty) 'waypoints': waypoints,
       'vehicleCategory': vehicleCategory.trim().toUpperCase(),
       if (pickupTime != null) 'pickupTime': pickupTime.toUtc().toIso8601String(),
       if (hasEscort) 'hasEscort': true,

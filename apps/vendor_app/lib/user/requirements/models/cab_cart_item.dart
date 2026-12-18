@@ -1,3 +1,32 @@
+class StopLocation {
+  final String address;
+  final double latitude;
+  final double longitude;
+
+  const StopLocation({
+    required this.address,
+    required this.latitude,
+    required this.longitude,
+  });
+
+  String get shortName => address.split(',').first.trim();
+
+  Map<String, dynamic> toJson() => {
+        'address': address,
+        'latitude': latitude,
+        'longitude': longitude,
+      };
+
+  factory StopLocation.fromJson(Map<String, dynamic> json) {
+    final addr = (json['address'] ?? json['fullAddress'] ?? json['title'] ?? '').toString().trim();
+    return StopLocation(
+      address: addr,
+      latitude: (json['latitude'] as num?)?.toDouble() ?? 0.0,
+      longitude: (json['longitude'] as num?)?.toDouble() ?? 0.0,
+    );
+  }
+}
+
 class CabCartItem {
   final String id;
   String vehicleType;
@@ -21,6 +50,7 @@ class CabCartItem {
   String pickupTime; // e.g. 07:14 PM
   DateTime reportingDateTime;
   List<String> additionalStops;
+  List<StopLocation> stopWaypoints;
   String additionalInfo;
   double distanceKm;
   int durationMinutes;
@@ -58,6 +88,7 @@ class CabCartItem {
     required this.pickupTime,
     required this.reportingDateTime,
     this.additionalStops = const [],
+    this.stopWaypoints = const [],
     this.additionalInfo = '',
     this.distanceKm = 0.0,
     this.durationMinutes = 0,
@@ -88,7 +119,24 @@ class CabCartItem {
     return dropIsOffice ? '$s (Office)' : s;
   }
 
-  String get routeSummary => '$pickupShort → $dropShort';
+  List<String> get effectiveStopAddresses {
+    if (stopWaypoints.isNotEmpty) {
+      return stopWaypoints
+          .map((s) => s.address.trim())
+          .where((a) => a.isNotEmpty)
+          .toList();
+    }
+    return additionalStops
+        .map((a) => a.trim())
+        .where((a) => a.isNotEmpty)
+        .toList();
+  }
+
+  String get routeSummary {
+    final stops = effectiveStopAddresses;
+    if (stops.isEmpty) return '$pickupShort → $dropShort';
+    return '$pickupShort → ${stops.length} ${stops.length == 1 ? 'stop' : 'stops'} → $dropShort';
+  }
 
   String get scheduleSummary => '$pickupDate • $pickupTime';
 
@@ -117,8 +165,9 @@ class CabCartItem {
     if (dropInstructions.trim().isNotEmpty) {
       notes.add('Drop Guide: ${dropInstructions.trim()}');
     }
-    if (additionalStops.isNotEmpty) {
-      notes.add('Intermediate Stops: ${additionalStops.join(', ')}');
+    final stopsForNotes = effectiveStopAddresses;
+    if (stopsForNotes.isNotEmpty) {
+      notes.add('Intermediate Stops: ${stopsForNotes.join(' -> ')}');
     }
     if (additionalInfo.trim().isNotEmpty) {
       notes.add('Notes: ${additionalInfo.trim()}');
@@ -186,7 +235,9 @@ class CabCartItem {
     'pickupDate': pickupDate,
     'pickupTime': pickupTime,
     'reportingDateTime': reportingDateTime.toUtc().toIso8601String(),
-    'additionalStops': additionalStops,
+    'additionalStops': effectiveStopAddresses,
+    if (stopWaypoints.isNotEmpty)
+      'stopWaypoints': stopWaypoints.map((s) => s.toJson()).toList(),
     'additionalInfo': additionalInfo,
     'distanceKm': distanceKm,
     'durationMinutes': durationMinutes,
@@ -237,7 +288,19 @@ class CabCartItem {
       pickupDate: json['pickupDate']?.toString() ?? '',
       pickupTime: json['pickupTime']?.toString() ?? '',
       reportingDateTime: parsedReporting,
-      additionalStops: (json['additionalStops'] as List?)?.map((e) => e.toString()).toList() ?? [],
+      stopWaypoints: (json['stopWaypoints'] as List?)
+              ?.whereType<Map>()
+              .map((e) => StopLocation.fromJson(Map<String, dynamic>.from(e)))
+              .where((s) => s.address.isNotEmpty || (s.latitude != 0.0 && s.longitude != 0.0))
+              .toList() ??
+          const [],
+      additionalStops: (json['additionalStops'] as List?)?.map((e) => e.toString()).toList() ??
+          ((json['stopWaypoints'] as List?)
+                  ?.whereType<Map>()
+                  .map((e) => (e['address'] ?? '').toString())
+                  .where((a) => a.isNotEmpty)
+                  .toList() ??
+              const []),
       additionalInfo: json['additionalInfo']?.toString() ?? '',
       distanceKm: (json['distanceKm'] as num?)?.toDouble() ?? 0.0,
       durationMinutes: (json['durationMinutes'] as num?)?.toInt() ?? 0,
@@ -305,6 +368,7 @@ class CabCartItem {
     String? pickupTime,
     DateTime? reportingDateTime,
     List<String>? additionalStops,
+    List<StopLocation>? stopWaypoints,
     String? additionalInfo,
     double? distanceKm,
     int? durationMinutes,
@@ -343,7 +407,11 @@ class CabCartItem {
       pickupDate: pickupDate ?? this.pickupDate,
       pickupTime: pickupTime ?? this.pickupTime,
       reportingDateTime: reportingDateTime ?? this.reportingDateTime,
-      additionalStops: additionalStops ?? List.from(this.additionalStops),
+      additionalStops: additionalStops ??
+          (stopWaypoints != null
+              ? stopWaypoints.map((s) => s.address).toList()
+              : List.from(this.additionalStops)),
+      stopWaypoints: stopWaypoints ?? List.from(this.stopWaypoints),
       additionalInfo: additionalInfo ?? this.additionalInfo,
       distanceKm: distanceKm ?? this.distanceKm,
       durationMinutes: durationMinutes ?? this.durationMinutes,

@@ -89,4 +89,67 @@ class LocationAddressUtils {
     if (addresses.isEmpty) return fallback;
     return addresses.join(' • ');
   }
+
+  /// Extracts ordered intermediate stop addresses from a requirement or trip payload.
+  /// Checks structured `waypoints`, `customRouteStops` (omitting the final drop if repeated),
+  /// and falls back to `Intermediate Stops:` in formatted notes.
+  static List<String> extractIntermediateStops(Map<String, dynamic>? item) {
+    if (item == null) return const [];
+
+    final directWaypoints = item['waypoints'];
+    if (directWaypoints is List && directWaypoints.isNotEmpty) {
+      final result = <String>[];
+      for (final wp in directWaypoints) {
+        if (wp is Map) {
+          final addr = _nonEmptyString(wp['address']) ??
+              _nonEmptyString(wp['fullAddress']) ??
+              _nonEmptyString(wp['title']);
+          if (addr != null) result.add(addr);
+        } else {
+          final s = _nonEmptyString(wp);
+          if (s != null) result.add(s);
+        }
+      }
+      if (result.isNotEmpty) return result;
+    }
+
+    final rawCustomStops = item['customRouteStops'];
+    if (rawCustomStops is List && rawCustomStops.length > 1) {
+      final dropAddr = extractAddress(item, isPickup: false, fallback: '').toLowerCase();
+      final result = <String>[];
+      for (int i = 0; i < rawCustomStops.length; i++) {
+        final s = rawCustomStops[i];
+        if (s is Map) {
+          final addr = _nonEmptyString(s['address']) ?? _nonEmptyString(s['title']);
+          if (addr == null) continue;
+          // Final stop mirrors dropLocation on vendor multi-stop trips.
+          if (i == rawCustomStops.length - 1 &&
+              dropAddr.isNotEmpty &&
+              addr.toLowerCase() == dropAddr) {
+            continue;
+          }
+          result.add(addr);
+        }
+      }
+      if (result.isNotEmpty) return result;
+    }
+
+    final notes = _nonEmptyString(item['notes']);
+    if (notes != null) {
+      final match = RegExp(r'Intermediate Stops:\s*([^|]+)').firstMatch(notes);
+      final raw = match?.group(1)?.trim();
+      if (raw != null && raw.isNotEmpty) {
+        final parts = raw.contains(' -> ')
+            ? raw.split(' -> ')
+            : (raw.contains(' • ') ? raw.split(' • ') : raw.split(', '));
+        return parts.map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
+      }
+    }
+
+    return const [];
+  }
+
+  /// Counts total intermediate stops across batch items or template cabs.
+  static int countStopsInItems(List<Map<String, dynamic>> items) =>
+      items.fold<int>(0, (sum, item) => sum + extractIntermediateStops(item).length);
 }

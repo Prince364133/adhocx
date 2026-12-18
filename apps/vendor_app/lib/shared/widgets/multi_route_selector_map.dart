@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 
 import '../../services/location_service.dart';
+import '../../user/requirements/models/cab_cart_item.dart';
 import '../maps/map_geo.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_radius.dart';
@@ -20,6 +21,7 @@ class MultiRouteSelectorMap extends StatefulWidget {
   final double dropLng;
   final String pickupAddress;
   final String dropAddress;
+  final List<StopLocation> waypoints;
   final List<RouteOption> routes;
   final int selectedIndex;
   final ValueChanged<int> onSelectRoute;
@@ -33,6 +35,7 @@ class MultiRouteSelectorMap extends StatefulWidget {
     required this.dropLng,
     required this.pickupAddress,
     required this.dropAddress,
+    this.waypoints = const [],
     required this.routes,
     required this.selectedIndex,
     required this.onSelectRoute,
@@ -60,7 +63,8 @@ class _MultiRouteSelectorMapState extends State<MultiRouteSelectorMap> {
         oldWidget.pickupLat != widget.pickupLat ||
         oldWidget.pickupLng != widget.pickupLng ||
         oldWidget.dropLat != widget.dropLat ||
-        oldWidget.dropLng != widget.dropLng) {
+        oldWidget.dropLng != widget.dropLng ||
+        oldWidget.waypoints != widget.waypoints) {
       _decodeAllRoutes();
       WidgetsBinding.instance.addPostFrameCallback((_) => _fitCameraBounds(animate: true));
     }
@@ -91,6 +95,9 @@ class _MultiRouteSelectorMapState extends State<MultiRouteSelectorMap> {
 
     final allPoints = <LatLng>[
       LatLng(widget.pickupLat, widget.pickupLng),
+      ...widget.waypoints
+          .where((w) => w.latitude != 0.0 && w.longitude != 0.0)
+          .map((w) => LatLng(w.latitude, w.longitude)),
       LatLng(widget.dropLat, widget.dropLng),
     ];
     for (final pts in _decodedPolylines.values) {
@@ -134,7 +141,7 @@ class _MultiRouteSelectorMapState extends State<MultiRouteSelectorMap> {
   }
 
   Set<Marker> _buildMarkers() {
-    return {
+    final markers = <Marker>{
       Marker(
         markerId: const MarkerId('vendor_pickup'),
         position: LatLng(widget.pickupLat, widget.pickupLng),
@@ -144,16 +151,28 @@ class _MultiRouteSelectorMapState extends State<MultiRouteSelectorMap> {
           snippet: widget.pickupAddress,
         ),
       ),
+      for (int i = 0; i < widget.waypoints.length; i++)
+        if (widget.waypoints[i].latitude != 0.0 && widget.waypoints[i].longitude != 0.0)
+          Marker(
+            markerId: MarkerId('vendor_stop_$i'),
+            position: LatLng(widget.waypoints[i].latitude, widget.waypoints[i].longitude),
+            icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueOrange),
+            infoWindow: InfoWindow(
+              title: 'Stop ${i + 1}',
+              snippet: widget.waypoints[i].address,
+            ),
+          ),
       Marker(
         markerId: const MarkerId('vendor_drop'),
         position: LatLng(widget.dropLat, widget.dropLng),
         icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueRed),
         infoWindow: InfoWindow(
-          title: 'Drop',
+          title: widget.waypoints.isNotEmpty ? 'Final Drop' : 'Drop',
           snippet: widget.dropAddress,
         ),
       ),
     };
+    return markers;
   }
 
   Set<Polyline> _buildPolylines() {
@@ -187,6 +206,9 @@ class _MultiRouteSelectorMapState extends State<MultiRouteSelectorMap> {
           polylineId: const PolylineId('route_fallback'),
           points: [
             LatLng(widget.pickupLat, widget.pickupLng),
+            ...widget.waypoints
+                .where((w) => w.latitude != 0.0 && w.longitude != 0.0)
+                .map((w) => LatLng(w.latitude, w.longitude)),
             LatLng(widget.dropLat, widget.dropLng),
           ],
           color: AppColors.primary,
@@ -325,14 +347,20 @@ class _MultiRouteSelectorMapState extends State<MultiRouteSelectorMap> {
             children: [
               Icon(Icons.alt_route_rounded, size: 15, color: AppColors.primary),
               const SizedBox(width: 5),
-              Text(
-                widget.routes.length > 1
-                    ? 'Choose Route (${widget.routes.length} options • Shortest auto-selected)'
-                    : 'Shortest Toll-Free Route Selected',
-                style: TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w700,
-                  color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+              Expanded(
+                child: Text(
+                  widget.waypoints.isNotEmpty
+                      ? 'Multi-Stop Route (${widget.waypoints.length} ${widget.waypoints.length == 1 ? 'stop' : 'stops'})'
+                      : (widget.routes.length > 1
+                          ? 'Choose Route (${widget.routes.length} options • Shortest auto-selected)'
+                          : 'Shortest Toll-Free Route Selected'),
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
             ],

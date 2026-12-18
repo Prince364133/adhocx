@@ -593,5 +593,241 @@ describe('100m Geofence, Tracking Job & Address Re-Pricing Simulation', () => {
       );
       expect(exactEval.canCompleteTrip).toBe(true);
     });
+
+    it('auto-detects 100m arrival across ordered multi-drop stops, dedups repeat pings, and alerts vendor + driver', async () => {
+      const STOP1 = { latitude: 17.432, longitude: 78.395, address: 'Stop 1 - Jubilee Hills Checkpost' };
+      const STOP2 = { latitude: 17.423, longitude: 78.415, address: 'Stop 2 - Punjagutta Circle' };
+      const FINAL_STOP = { latitude: DROP.lat, longitude: DROP.lng, address: dbState.trip.dropAddress };
+
+      dbState.trip.status = TripStatus.IN_PROGRESS;
+      dbState.trip.postOtpLeftPickupRadiusAt = new Date();
+      dbState.trip.customRouteStops = [STOP1, STOP2, FINAL_STOP];
+      const hydrated = () => ({
+        ...dbState.trip,
+        driver: dbState.driver,
+        requirement: {
+          ...dbState.requirement,
+          vendor: { ...dbState.vendor, user: { fullName: 'TechCorp Desk' } },
+        },
+      });
+      notifications.emitEvent.mockClear();
+      notifications.sendPushToUser.mockClear();
+
+      // Coarse >100m accuracy GPS ping inside Stop 1 radius must NOT auto-mark stop reached
+      const coarseEval = await monitor.evaluateTripPosition(
+        hydrated(),
+        offsetNorthMeters(STOP1.latitude, 20),
+        STOP1.longitude,
+        250,
+      );
+      expect(coarseEval.stopReachedTriggered).toEqual([]);
+      expect(coarseEval.stopStatuses?.[0].withinRadius).toBe(false);
+      expect(dbState.trip.customRouteStops[0].reachedAt).toBeUndefined();
+
+      // Outside 100m of Stop 1 (200m north): distance tracked, not reached
+      const farStop1 = await monitor.evaluateTripPosition(
+        hydrated(),
+        offsetNorthMeters(STOP1.latitude, 200),
+        STOP1.longitude,
+        8,
+      );
+      expect(farStop1.stopReachedTriggered).toEqual([]);
+      expect(farStop1.stopStatuses?.[0].withinRadius).toBe(false);
+      expect(farStop1.stopStatuses?.[0].distanceMeters).toBeGreaterThan(150);
+
+      // Inside 100m of Stop 1 (45m north): auto-detects arrival at Stop 1
+      const hitStop1 = await monitor.evaluateTripPosition(
+        hydrated(),
+        offsetNorthMeters(STOP1.latitude, 45),
+        STOP1.longitude,
+        8,
+      );
+      expect(hitStop1.stopReachedTriggered).toHaveLength(1);
+      expect(hitStop1.stopReachedTriggered[0]).toMatchObject({
+        stopIndex: 0,
+        address: STOP1.address,
+        isFinalDrop: false,
+      });
+      expect(dbState.trip.customRouteStops[0].reachedAt).toBeDefined();
+      expect(dbState.trip.customRouteStops[0].status).toBe('REACHED');
+      expect(notifications.emitEvent).toHaveBeenCalledWith(
+        `vendor:${dbState.trip.vendorId}`,
+        'STOP_REACHED_100M',
+        expect.objectContaining({
+          tripId: 'trip-sim-1',
+          stopIndex: 0,
+          stopNumber: 1,
+          address: STOP1.address,
+        }),
+      );
+      expect(notifications.emitEvent).toHaveBeenCalledWith(
+        `driver:${dbState.trip.driverId}`,
+        'STOP_REACHED_100M',
+        expect.objectContaining({
+          tripId: 'trip-sim-1',
+          stopIndex: 0,
+          stopNumber: 1,
+          address: STOP1.address,
+        }),
+      );
+      expect(notifications.sendPushToUser).toHaveBeenCalledWith(
+        'usr-vnd-sim-1',
+        expect.objectContaining({ title: 'Stop 1 Reached (Within 100m)' }),
+      );
+      expect(notifications.sendPushToUser).toHaveBeenCalledWith(
+        'usr-drv-sim-1',
+        expect.objectContaining({
+          title: 'Reached Stop 1 (Within 100m)',
+          body: expect.stringContaining(STOP2.address),
+        }),
+      );
+
+      // Repeat ping inside Stop 1 radius: deduped (does NOT fire STOP_REACHED_100M again)
+      notifications.emitEvent.mockClear();
+      notifications.sendPushToUser.mockClear();
+      const repeatStop1 = await monitor.evaluateTripPosition(
+        hydrated(),
+        offsetNorthMeters(STOP1.latitude, 30),
+        STOP1.longitude,
+        5,
+      );
+      expect(repeatStop1.stopReachedTriggered).toEqual([]);
+      expect(notifications.sendPushToUser).not.toHaveBeenCalled();
+
+      // Enter 100m radius of Stop 2 -> auto-marks Stop 2 & alerts both parties
+      const hitStop2 = await monitor.evaluateTripPosition(
+        hydrated(),
+        offsetNorthMeters(STOP2.latitude, 50),
+        STOP2.longitude,
+        7,
+      );
+      expect(hitStop2.stopReachedTriggered).toHaveLength(1);
+      expect(hitStop2.stopReachedTriggered[0]).toMatchObject({
+        stopIndex: 1,
+        address: STOP2.address,
+        isFinalDrop: false,
+      });
+      expect(dbState.trip.customRouteStops[1].reachedAt).toBeDefined();
+
+      // Enter 100m radius of Final Drop -> marks final stop reached, triggers DROP_NEARBY_100M, enables trip completion
+      notifications.emitEvent.mockClear();
+      const hitFinal = await monitor.evaluateTripPosition(
+        hydrated(),
+        offsetNorthMeters(DROP.lat, 40),
+        DROP.lng,
+        6,
+      );
+      expect(hitFinal.dropNearbyTriggered).toBe(true);
+      expect(hitFinal.canCompleteTrip).toBe(true);
+      expect(hitFinal.stopReachedTriggered).toHaveLength(1);
+      expect(hitFinal.stopReachedTriggered[0]).toMatchObject({
+        stopIndex: 2,
+        isFinalDrop: true,
+      });
+      expect(dbState.trip.customRouteStops[2].reachedAt).toBeDefined();
+      expect(notifications.emitEvent).toHaveBeenCalledWith(
+        `vendor:${dbState.trip.vendorId}`,
+        'TRIP_GEOFENCE_UPDATE',
+        expect.objectContaining({
+          canCompleteTrip: true,
+          stopStatuses: expect.arrayContaining([
+            expect.objectContaining({ index: 0, withinRadius: true }),
+            expect.objectContaining({ index: 1, withinRadius: true }),
+            expect.objectContaining({ index: 2, withinRadius: true, isFinalDrop: true }),
+          ]),
+        }),
+      );
+    });
+
+    it('serializes concurrent GPS pings per tripId so Stop 1 alerts never double-fire', async () => {
+      const STOP1 = { latitude: 17.432, longitude: 78.395, address: 'Stop 1 - Concurrent Check' };
+      const FINAL_STOP = { latitude: DROP.lat, longitude: DROP.lng, address: dbState.trip.dropAddress };
+
+      dbState.trip.status = TripStatus.IN_PROGRESS;
+      dbState.trip.postOtpLeftPickupRadiusAt = new Date();
+      dbState.trip.customRouteStops = [STOP1, FINAL_STOP];
+      const hydrated = () => ({
+        ...dbState.trip,
+        driver: dbState.driver,
+        requirement: {
+          ...dbState.requirement,
+          vendor: { ...dbState.vendor, user: { fullName: 'TechCorp Desk' } },
+        },
+      });
+      notifications.emitEvent.mockClear();
+      notifications.sendPushToUser.mockClear();
+
+      const [r1, r2, r3] = await Promise.all([
+        monitor.evaluateTripPosition(hydrated(), offsetNorthMeters(STOP1.latitude, 20), STOP1.longitude, 5),
+        monitor.evaluateTripPosition(hydrated(), offsetNorthMeters(STOP1.latitude, 15), STOP1.longitude, 5),
+        monitor.evaluateTripPosition(hydrated(), offsetNorthMeters(STOP1.latitude, 10), STOP1.longitude, 5),
+      ]);
+
+      const totalStopTriggers =
+        r1.stopReachedTriggered.length +
+        r2.stopReachedTriggered.length +
+        r3.stopReachedTriggered.length;
+      expect(totalStopTriggers).toBe(1);
+      expect(notifications.sendPushToUser).toHaveBeenCalledTimes(2); // 1 vendor + 1 driver
+    });
+
+    it('preserves intermediate waypoints and updates final customRouteStop during trip address amendment', async () => {
+      const STOP1 = {
+        latitude: 17.432,
+        longitude: 78.395,
+        address: 'Stop 1 - Madhapur',
+        reachedAt: '2026-12-18T10:00:00.000Z',
+        status: 'REACHED',
+      };
+      const OLD_FINAL = {
+        latitude: DROP.lat,
+        longitude: DROP.lng,
+        address: dbState.trip.dropAddress,
+        reachedAt: '2026-12-18T10:30:00.000Z',
+        status: 'REACHED',
+      };
+      dbState.trip.status = TripStatus.IN_PROGRESS;
+      dbState.trip.customRouteStops = [STOP1, OLD_FINAL];
+
+      pricingMock.quoteTripRouteAmendment.mockResolvedValueOnce({
+        planId: 'plan-1',
+        planVersion: 'v1',
+        slabId: 'slab-15km',
+        distanceM: 14500,
+        displayedKm: 14.5,
+        routeSummary: 'Stop 1 - Madhapur → Gachibowli',
+        vendorPricePaise: 120000,
+        driverPayoutPaise: 95000,
+        grossSpreadPaise: 25000,
+        hasEscort: false,
+        isPeak: false,
+      });
+
+      await tripsService.updateTripAddresses('trip-sim-1', 'usr-vnd-sim-1', UserRole.VENDOR, {
+        dropLocation: { latitude: 17.4401, longitude: 78.3489, address: 'Gachibowli Circle' },
+      } as any);
+
+      expect(pricingMock.quoteTripRouteAmendment).toHaveBeenCalledWith(
+        expect.objectContaining({
+          waypoints: [
+            expect.objectContaining({
+              latitude: STOP1.latitude,
+              longitude: STOP1.longitude,
+              address: STOP1.address,
+            }),
+          ],
+        }),
+      );
+      expect(dbState.trip.customRouteStops[0]).toMatchObject({
+        address: 'Stop 1 - Madhapur',
+        reachedAt: '2026-12-18T10:00:00.000Z',
+      });
+      expect(dbState.trip.customRouteStops[1]).toMatchObject({
+        address: 'Gachibowli Circle',
+        latitude: 17.4401,
+        longitude: 78.3489,
+      });
+      expect(dbState.trip.customRouteStops[1].reachedAt).toBeUndefined();
+    });
   });
 });

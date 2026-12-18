@@ -465,66 +465,108 @@ class _BatchRequirementDetailsModalState extends State<BatchRequirementDetailsMo
 
           const SizedBox(height: 8),
 
-          // Pickup and Drop locations
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Padding(
-                padding: EdgeInsets.only(top: 2),
-                child: Icon(Icons.trip_origin, size: 12, color: AppColors.primary),
-              ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: RichText(
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  text: TextSpan(
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+          // Pickup, Intermediate Stops, and Drop locations
+          Builder(builder: (context) {
+            final stops = LocationAddressUtils.extractIntermediateStops(item);
+            return Column(
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Padding(
+                      padding: EdgeInsets.only(top: 2),
+                      child: Icon(Icons.trip_origin, size: 12, color: AppColors.primary),
                     ),
-                    children: [
-                      const TextSpan(
-                        text: 'Pickup: ',
-                        style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: RichText(
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        text: TextSpan(
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                          ),
+                          children: [
+                            const TextSpan(
+                              text: 'Pickup: ',
+                              style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary),
+                            ),
+                            TextSpan(text: pickup),
+                          ],
+                        ),
                       ),
-                      TextSpan(text: pickup),
+                    ),
+                  ],
+                ),
+                for (int i = 0; i < stops.length; i++) ...[
+                  const SizedBox(height: 4),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Padding(
+                        padding: EdgeInsets.only(top: 2),
+                        child: Icon(Icons.circle, size: 9, color: AppColors.warning),
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: RichText(
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          text: TextSpan(
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight,
+                            ),
+                            children: [
+                              TextSpan(
+                                text: 'Stop ${i + 1}: ',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  color: AppColors.warning,
+                                ),
+                              ),
+                              TextSpan(text: stops[i]),
+                            ],
+                          ),
+                        ),
+                      ),
                     ],
                   ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Padding(
-                padding: EdgeInsets.only(top: 2),
-                child: Icon(Icons.location_on, size: 12, color: AppColors.accentPurple),
-              ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: RichText(
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  text: TextSpan(
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight,
+                ],
+                const SizedBox(height: 4),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Padding(
+                      padding: EdgeInsets.only(top: 2),
+                      child: Icon(Icons.location_on, size: 12, color: AppColors.accentPurple),
                     ),
-                    children: [
-                      const TextSpan(
-                        text: 'Drop: ',
-                        style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.accentPurple),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: RichText(
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        text: TextSpan(
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight,
+                          ),
+                          children: [
+                            TextSpan(
+                              text: stops.isNotEmpty ? 'Final Drop: ' : 'Drop: ',
+                              style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.accentPurple),
+                            ),
+                            TextSpan(text: drop),
+                          ],
+                        ),
                       ),
-                      TextSpan(text: drop),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-              ),
-            ],
-          ),
+              ],
+            );
+          }),
 
           const SizedBox(height: 10),
 

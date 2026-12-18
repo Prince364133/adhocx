@@ -681,4 +681,69 @@ describe('RequirementsService Unit Tests', () => {
       );
     });
   });
+
+  describe('vendor multi-drop intermediate waypoints', () => {
+    it('forwards vendor waypoints to pricing lock, persists them in customBookingItinerary, and returns them in DTO', async () => {
+      const now = new Date();
+      db.vendor.findUnique.mockResolvedValue({
+        id: 'vnd-1',
+        userId: 'usr-vnd-1',
+        verificationStatus: VerificationStatus.VERIFIED,
+        escrowBalance: 10000,
+      });
+
+      const waypoints = [
+        { latitude: 17.445, longitude: 78.382, address: 'HITEC City Mindspace Gate' },
+        { latitude: 17.431, longitude: 78.401, address: 'Jubilee Hills Checkpost' },
+      ];
+
+      db.requirement.create.mockImplementation(async ({ data }: any) => ({
+        id: 'req-multidrop-1',
+        vendorId: data.vendorId,
+        fulfillmentMode: data.fulfillmentMode,
+        vehicleType: data.vehicleType,
+        quantity: data.quantity,
+        assignedQuantity: 0,
+        pickupLat: data.pickupLat,
+        pickupLng: data.pickupLng,
+        pickupAddress: data.pickupAddress,
+        dropLat: data.dropLat,
+        dropLng: data.dropLng,
+        dropAddress: data.dropAddress,
+        reportingTime: now,
+        ratePerVehicle: data.ratePerVehicle,
+        totalAmount: data.totalAmount,
+        status: RequirementStatus.POSTED,
+        customBookingItinerary: data.customBookingItinerary,
+        createdAt: now,
+        updatedAt: now,
+      }));
+
+      const result = await service.createRequirement('usr-vnd-1', {
+        vehicleType: 'SEDAN',
+        quantity: 1,
+        pickupLocation: { latitude: 17.44, longitude: 78.35, address: 'Gachibowli Circle' },
+        dropLocation: { latitude: 17.24, longitude: 78.43, address: 'RGIA Airport' },
+        waypoints,
+        reportingTime: now.toISOString(),
+        quoteId: '00000000-0000-4000-8000-000000000123',
+      } as any);
+
+      expect(distancePricing.lockPricingSnapshotForBooking).toHaveBeenCalledWith(
+        '00000000-0000-4000-8000-000000000123',
+        'usr-vnd-1',
+        expect.objectContaining({
+          waypoints,
+        }),
+      );
+      expect(db.requirement.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            customBookingItinerary: { vendorWaypoints: waypoints },
+          }),
+        }),
+      );
+      expect(result.waypoints).toEqual(waypoints);
+    });
+  });
 });

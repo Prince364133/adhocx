@@ -19,6 +19,7 @@ import '../../shared/widgets/trip_cancellation_sheet.dart';
 import '../../shared/widgets/app_profile_avatar.dart';
 import '../widgets/live_approached_drivers_list.dart';
 import '../../core/utils/app_toast.dart';
+import '../../core/utils/location_address_utils.dart';
 import '../../utils/geofence_utils.dart';
 import '../../utils/vehicle_utils.dart';
 
@@ -102,13 +103,15 @@ class _UserActiveTripScreenState extends State<UserActiveTripScreen>
       final matchesTrip = activeId != null && activeId.isNotEmpty && evtTripId == activeId;
       final matchesReq = activeReqId != null && activeReqId.isNotEmpty && evtReqId == activeReqId;
       if (matchesTrip || matchesReq) {
-        if (evt['event'] == 'TRIP_GEOFENCE_UPDATE' && _trip != null) {
+        if ((evt['event'] == 'TRIP_GEOFENCE_UPDATE' || evt['event'] == 'STOP_REACHED_100M') && _trip != null) {
           setState(() {
             _trip = {
               ..._trip!,
               if (evt['pickupDistanceMeters'] != null) 'pickupDistanceMeters': evt['pickupDistanceMeters'],
               if (evt['dropDistanceMeters'] != null) 'dropDistanceMeters': evt['dropDistanceMeters'],
               if (evt['canVendorCancelPostOtp'] != null) 'canVendorCancelPostOtp': evt['canVendorCancelPostOtp'],
+              if (evt['stopStatuses'] != null) 'stopStatuses': evt['stopStatuses'],
+              if (evt['customRouteStops'] != null) 'customRouteStops': evt['customRouteStops'],
             };
           });
         } else if (evt['event'] == 'POST_OTP_CANCEL_LOCKED' && _trip != null) {
@@ -2439,6 +2442,78 @@ class _UserActiveTripScreenState extends State<UserActiveTripScreen>
                                   ),
                                 ],
                               ),
+                              for (int i = 0; i < (LocationAddressUtils.extractIntermediateStops(_trip).isNotEmpty ? LocationAddressUtils.extractIntermediateStops(_trip) : LocationAddressUtils.extractIntermediateStops(_requirement)).length; i++) ...[
+                                const Padding(
+                                  padding: EdgeInsets.symmetric(vertical: 6.0),
+                                  child: Divider(),
+                                ),
+                                Builder(builder: (context) {
+                                  final stopAddresses = LocationAddressUtils.extractIntermediateStops(_trip).isNotEmpty
+                                      ? LocationAddressUtils.extractIntermediateStops(_trip)
+                                      : LocationAddressUtils.extractIntermediateStops(_requirement);
+                                  final liveStops = _trip != null ? TripGeofenceHelper.stopStatuses(_trip!) : const <Map<String, dynamic>>[];
+                                  final liveStop = i < liveStops.length ? liveStops[i] : null;
+                                  final reachedAt = liveStop?['reachedAt']?.toString();
+                                  final withinRadius = liveStop?['withinRadius'] == true;
+                                  final distM = liveStop?['distanceMeters'] as int?;
+                                  final String? badgeLabel = reachedAt != null
+                                      ? 'Reached (100m)'
+                                      : (withinRadius
+                                          ? 'Within 100m'
+                                          : (distM != null
+                                              ? (distM >= 1000 ? '${(distM / 1000).toStringAsFixed(1)} km' : '${distM}m away')
+                                              : (hasAssignedDriver ? 'Pending' : null)));
+                                  final Color badgeColor = (reachedAt != null || withinRadius)
+                                      ? AppColors.success
+                                      : AppColors.warning;
+                                  return Row(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Icon(
+                                        reachedAt != null ? Icons.check_circle_rounded : Icons.alt_route_rounded,
+                                        size: 16,
+                                        color: reachedAt != null ? AppColors.success : AppColors.warning,
+                                      ),
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Row(
+                                              children: [
+                                                Text('Stop ${i + 1}', style: AppTypography.caption(color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight)),
+                                                if (badgeLabel != null) ...[
+                                                  const SizedBox(width: 8),
+                                                  Container(
+                                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                                    decoration: BoxDecoration(
+                                                      color: badgeColor.withValues(alpha: 0.14),
+                                                      borderRadius: BorderRadius.circular(AppRadius.xs),
+                                                    ),
+                                                    child: Text(
+                                                      badgeLabel,
+                                                      style: TextStyle(
+                                                        fontSize: 10,
+                                                        fontWeight: FontWeight.bold,
+                                                        color: badgeColor,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ],
+                                            ),
+                                            const SizedBox(height: 2),
+                                            Text(
+                                              stopAddresses[i],
+                                              style: AppTypography.body(color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight, fontWeight: FontWeight.w600),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  );
+                                }),
+                              ],
                               const Padding(
                                 padding: EdgeInsets.symmetric(vertical: 8.0),
                                 child: Divider(),

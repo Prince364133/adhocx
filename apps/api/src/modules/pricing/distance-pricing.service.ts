@@ -621,42 +621,22 @@ export class DistancePricingService implements OnModuleInit, OnModuleDestroy {
             summary: dto.selectedRouteSummary,
           }
         : undefined;
-    const routePoints = [
+    const routeMetrics = await this.computeMultiPointRoute(
       { latitude: pickupLat, longitude: pickupLng, address: pickup?.address },
-      ...waypoints.map((point) => ({
+      { latitude: dropLat, longitude: dropLng, address: drop?.address },
+      waypoints.map((point) => ({
         latitude: Number(point.latitude),
         longitude: Number(point.longitude),
         address: point.address,
       })),
-      { latitude: dropLat, longitude: dropLng, address: drop?.address },
-    ];
-    let routeDistanceM: number;
-    let routeSource: string;
-    let routeSummary: string | undefined;
-    let routingPreference: string;
-    if (waypoints.length === 0) {
-      const route = await this.verifiedDistance(
-        { latitude: pickupLat, longitude: pickupLng },
-        { latitude: dropLat, longitude: dropLng },
-        routeSelection,
-      );
-      routeDistanceM = route.distanceMeters;
-      routeSource = route.source;
-      routeSummary = route.routeDescription;
-      routingPreference = route.routingPreference;
-    } else {
-      const routeLegs = await Promise.all(
-        routePoints.slice(1).map((point, index) => this.verifiedDistance(routePoints[index], point)),
-      );
-      routeDistanceM = routeLegs.reduce((sum, leg) => sum + leg.distanceMeters, 0);
-      routeSource = routeLegs.every((leg) => leg.source === routeLegs[0].source)
-        ? routeLegs[0].source
-        : 'MULTI_ROUTE';
-      routeSummary = routePoints.map((point) => point.address).filter(Boolean).join(' → ');
-      routingPreference = routeLegs.every((leg) => leg.routingPreference === routeLegs[0].routingPreference)
-        ? routeLegs[0].routingPreference
-        : 'MULTI_ROUTE';
-    }
+      routeSelection,
+    );
+    const {
+      distanceMeters: routeDistanceM,
+      source: routeSource,
+      routeSummary,
+      routingPreference,
+    } = routeMetrics;
     const plan = await this.resolveActivePlan(vehicleCategory);
     const pricedForTime = parsePickupTime(dto.pickupTime);
     const peakEval = this.pricingPeriod(plan, pricedForTime);
@@ -727,6 +707,47 @@ export class DistancePricingService implements OnModuleInit, OnModuleDestroy {
     };
   }
 
+  private async computeMultiPointRoute(
+    pickup: { latitude: number; longitude: number; address?: string },
+    drop: { latitude: number; longitude: number; address?: string },
+    waypoints: Array<{ latitude: number; longitude: number; address?: string }> = [],
+    routeSelection?: VerifiedRouteSelection,
+  ): Promise<{
+    distanceMeters: number;
+    source: string;
+    routeSummary?: string;
+    routingPreference: string;
+  }> {
+    if (waypoints.length === 0) {
+      const route = await this.verifiedDistance(
+        { latitude: pickup.latitude, longitude: pickup.longitude },
+        { latitude: drop.latitude, longitude: drop.longitude },
+        routeSelection,
+      );
+      return {
+        distanceMeters: route.distanceMeters,
+        source: route.source,
+        routeSummary: route.routeDescription,
+        routingPreference: route.routingPreference,
+      };
+    }
+
+    const routePoints = [pickup, ...waypoints, drop];
+    const routeLegs = await Promise.all(
+      routePoints.slice(1).map((point, index) => this.verifiedDistance(routePoints[index], point)),
+    );
+    return {
+      distanceMeters: routeLegs.reduce((sum, leg) => sum + leg.distanceMeters, 0),
+      source: routeLegs.every((leg) => leg.source === routeLegs[0].source)
+        ? routeLegs[0].source
+        : 'MULTI_ROUTE',
+      routeSummary: routePoints.map((point) => point.address).filter(Boolean).join(' → '),
+      routingPreference: routeLegs.every((leg) => leg.routingPreference === routeLegs[0].routingPreference)
+        ? routeLegs[0].routingPreference
+        : 'MULTI_ROUTE',
+    };
+  }
+
   /**
    * Computes fresh rate-card pricing for a vendor-initiated trip route amendment
    * without consuming a standalone booking quote slot.
@@ -734,6 +755,7 @@ export class DistancePricingService implements OnModuleInit, OnModuleDestroy {
   async quoteTripRouteAmendment(params: {
     pickup: { latitude: number; longitude: number; address?: string };
     drop: { latitude: number; longitude: number; address?: string };
+    waypoints?: Array<{ latitude: number; longitude: number; address?: string }>;
     vehicleCategory: string;
     hasEscort?: boolean;
     pickupTime?: Date | string;
@@ -751,9 +773,13 @@ export class DistancePricingService implements OnModuleInit, OnModuleDestroy {
           }
         : undefined;
 
-    const route = await this.verifiedDistance(
-      { latitude: params.pickup.latitude, longitude: params.pickup.longitude },
-      { latitude: params.drop.latitude, longitude: params.drop.longitude },
+    const validWaypoints = (params.waypoints ?? []).filter(
+      (w) => Number.isFinite(Number(w.latitude)) && Number.isFinite(Number(w.longitude)),
+    );
+    const route = await this.computeMultiPointRoute(
+      params.pickup,
+      params.drop,
+      validWaypoints,
       routeSelection,
     );
     const plan = await this.resolveActivePlan(vehicleCategory);
@@ -772,7 +798,7 @@ export class DistancePricingService implements OnModuleInit, OnModuleDestroy {
       slabId: slab.id,
       distanceM: route.distanceMeters,
       displayedKm: Number((route.distanceMeters / 1000).toFixed(1)),
-      routeSummary: route.routeDescription || params.selectedRouteSummary || undefined,
+      routeSummary: route.routeSummary || params.selectedRouteSummary || undefined,
       vendorPricePaise,
       driverPayoutPaise,
       escortFarePaise,

@@ -421,6 +421,11 @@ export class OffersService {
           riderEmployeeIds: string[];
           guestCount: number;
         }>;
+        vendorWaypoints?: Array<{
+          address?: string;
+          latitude: number;
+          longitude: number;
+        }>;
       } | null;
       const customPassengerIds = itinerary?.passengerGroups?.[newAssigned - 1] ?? [];
       const customGuestCount = itinerary?.guestGroups?.[newAssigned - 1] ?? 0;
@@ -445,6 +450,27 @@ export class OffersService {
           passengerIds: [],
           guestCount: customGuestCount,
         });
+      }
+      if (customRouteStops.length === 0 && Array.isArray(itinerary?.vendorWaypoints) && itinerary!.vendorWaypoints.length > 0) {
+        for (const [idx, wp] of itinerary!.vendorWaypoints.entries()) {
+          if (!Number.isFinite(Number(wp?.latitude)) || !Number.isFinite(Number(wp?.longitude))) continue;
+          customRouteStops.push({
+            address: sanitizeStopAddress(wp.address, `Stop ${idx + 1}`),
+            latitude: Number(wp.latitude),
+            longitude: Number(wp.longitude),
+            passengerIds: [],
+            guestCount: 0,
+          });
+        }
+        if (customRouteStops.length > 0) {
+          customRouteStops.push({
+            address: sanitizeStopAddress(requirement.dropAddress, 'Drop Location'),
+            latitude: Number(requirement.dropLat),
+            longitude: Number(requirement.dropLng),
+            passengerIds: [],
+            guestCount: 0,
+          });
+        }
       }
 
       let assignedVehicleId: string | undefined;

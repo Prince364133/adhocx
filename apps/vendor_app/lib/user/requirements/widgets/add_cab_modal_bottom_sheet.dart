@@ -38,6 +38,7 @@ class _AddCabModalBottomSheetState extends State<AddCabModalBottomSheet> {
   double _dropLat = 0.0;
   double _dropLng = 0.0;
   bool _dropIsOffice = false;
+  List<StopLocation> _stops = [];
   double _distanceKm = 0.0;
   int _durationMinutes = 0;
   String _formattedDistance = '';
@@ -89,6 +90,7 @@ class _AddCabModalBottomSheetState extends State<AddCabModalBottomSheet> {
       _dropLat = item.dropLat;
       _dropLng = item.dropLng;
       _dropIsOffice = item.dropIsOffice && !_pickupIsOffice;
+      _stops = List<StopLocation>.from(item.stopWaypoints);
       _hasEscort = item.hasEscort;
       if (item.hasValidQuote) {
         _quote = {
@@ -255,8 +257,9 @@ class _AddCabModalBottomSheetState extends State<AddCabModalBottomSheet> {
         dropIsOffice: _dropIsOffice,
         hasEscort: _hasEscort,
         pickupTime: _reportingDateTime,
-        selectedRouteDistanceMeters: _selectedRouteDistanceMeters,
-        selectedRouteSummary: _selectedRouteSummary,
+        selectedRouteDistanceMeters: _stops.isEmpty ? _selectedRouteDistanceMeters : null,
+        selectedRouteSummary: _stops.isEmpty ? _selectedRouteSummary : null,
+        waypoints: _stops.map((s) => s.toJson()).toList(),
       );
       if (!mounted || seq != _quoteRequestSeq) return;
       setState(() {
@@ -301,6 +304,7 @@ class _AddCabModalBottomSheetState extends State<AddCabModalBottomSheet> {
         initialDropInstructions: _dropInstructions,
         initialSelectedRouteDistanceMeters: _selectedRouteDistanceMeters,
         initialRouteSummary: _selectedRouteSummary,
+        initialStops: _stops,
       ),
     );
 
@@ -309,11 +313,19 @@ class _AddCabModalBottomSheetState extends State<AddCabModalBottomSheet> {
       final nextPickupLng = (result['pickupLng'] as num?)?.toDouble() ?? 0.0;
       final nextDropLat = (result['dropLat'] as num?)?.toDouble() ?? 0.0;
       final nextDropLng = (result['dropLng'] as num?)?.toDouble() ?? 0.0;
+      final nextStops = (result['stops'] is List)
+          ? List<StopLocation>.from((result['stops'] as List).whereType<StopLocation>())
+          : _stops;
+      final stopsChanged = nextStops.length != _stops.length ||
+          List.generate(nextStops.length, (i) => i).any((i) =>
+              nextStops[i].latitude != _stops[i].latitude ||
+              nextStops[i].longitude != _stops[i].longitude);
       final routePointsChanged =
           nextPickupLat != _pickupLat ||
           nextPickupLng != _pickupLng ||
           nextDropLat != _dropLat ||
-          nextDropLng != _dropLng;
+          nextDropLng != _dropLng ||
+          stopsChanged;
       final nextDistMeters = (result['distanceMeters'] as num?)?.toInt();
       final nextSummary = (result['routeSummary'] as String?)?.trim();
 
@@ -326,6 +338,7 @@ class _AddCabModalBottomSheetState extends State<AddCabModalBottomSheet> {
         _dropLat = nextDropLat;
         _dropLng = nextDropLng;
         _dropIsOffice = result['dropIsOffice'] == true && !_pickupIsOffice;
+        _stops = nextStops;
         _distanceKm = (result['distanceKm'] as num?)?.toDouble() ?? 0.0;
         _durationMinutes = (result['durationMinutes'] as num?)?.toInt() ?? 0;
         _formattedDistance = (result['formattedDistance'] as String?) ?? '';
@@ -430,7 +443,8 @@ class _AddCabModalBottomSheetState extends State<AddCabModalBottomSheet> {
       pickupDate: _pickupDate,
       pickupTime: _pickupTime,
       reportingDateTime: _reportingDateTime,
-      additionalStops: const [],
+      additionalStops: _stops.map((s) => s.address).toList(),
+      stopWaypoints: List<StopLocation>.from(_stops),
       additionalInfo: _notesController.text.trim(),
       distanceKm: _distanceKm,
       durationMinutes: _durationMinutes,
@@ -807,9 +821,11 @@ class _AddCabModalBottomSheetState extends State<AddCabModalBottomSheet> {
                                             borderRadius: BorderRadius.circular(4),
                                           ),
                                           child: Text(
-                                            _pickupIsOffice
-                                                ? 'From office'
-                                                : (_dropIsOffice ? 'To office' : 'Point to point'),
+                                            _stops.isNotEmpty
+                                                ? '${_pickupIsOffice ? 'From office' : (_dropIsOffice ? 'To office' : 'Multi-Stop')} • ${_stops.length} ${_stops.length == 1 ? 'stop' : 'stops'}'
+                                                : (_pickupIsOffice
+                                                    ? 'From office'
+                                                    : (_dropIsOffice ? 'To office' : 'Point to point')),
                                             style: const TextStyle(
                                               fontSize: 11,
                                               fontWeight: FontWeight.bold,
@@ -835,40 +851,88 @@ class _AddCabModalBottomSheetState extends State<AddCabModalBottomSheet> {
                                 ),
                                 const SizedBox(height: 10),
                                 Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    const Icon(Icons.circle, size: 10, color: AppColors.success),
+                                    const Padding(
+                                      padding: EdgeInsets.only(top: 4),
+                                      child: Icon(Icons.circle, size: 10, color: AppColors.success),
+                                    ),
                                     const SizedBox(width: 8),
                                     Expanded(
                                       child: Text(
-                                        'From: ${_pickupAddress.split(',').first.trim()}',
+                                        'Pickup: $_pickupAddress',
                                         style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
                                       ),
                                     ),
                                   ],
                                 ),
-                                const SizedBox(height: 6),
-                                Row(
-                                  children: [
-                                    const Icon(Icons.circle, size: 10, color: AppColors.error),
-                                    const SizedBox(width: 8),
-                                    Expanded(
-                                      child: Text(
-                                        'To: ${_dropAddress.split(',').first.trim()}',
-                                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                                for (int i = 0; i < _stops.length; i++) ...[
+                                  const SizedBox(height: 6),
+                                  Row(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      const Padding(
+                                        padding: EdgeInsets.only(top: 4),
+                                        child: Icon(Icons.circle, size: 9, color: AppColors.warning),
                                       ),
-                                    ),
-                                  ],
-                                ),
-                                if (_formattedDistance.isNotEmpty) ...[
-                                  const SizedBox(height: 8),
-                                  Text(
-                                    '$_formattedDistance • $_formattedEta',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight,
-                                    ),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: Text(
+                                          'Stop ${i + 1}: ${_stops[i].address}',
+                                          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12),
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ],
+                                const SizedBox(height: 6),
+                                Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Padding(
+                                      padding: EdgeInsets.only(top: 4),
+                                      child: Icon(Icons.circle, size: 10, color: AppColors.error),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        '${_stops.isNotEmpty ? 'Final Drop' : 'Drop'}: $_dropAddress',
+                                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 8),
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    if (_formattedDistance.isNotEmpty)
+                                      Expanded(
+                                        child: Text(
+                                          '$_formattedDistance • $_formattedEta',
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight,
+                                          ),
+                                        ),
+                                      )
+                                    else
+                                      const Spacer(),
+                                    TextButton.icon(
+                                      onPressed: _openSelectRouteSubSheet,
+                                      icon: const Icon(Icons.add_location_alt_outlined, size: 14),
+                                      label: Text(
+                                        _stops.isEmpty ? 'Add Stops' : 'Edit Stops (${_stops.length})',
+                                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                                      ),
+                                      style: TextButton.styleFrom(
+                                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                        minimumSize: Size.zero,
+                                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ],
                             )
                           : Row(
@@ -888,7 +952,7 @@ class _AddCabModalBottomSheetState extends State<AddCabModalBottomSheet> {
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
                                       Text(
-                                        'Select Location (Pickup & Drop)',
+                                        'Select Location (Pickup, Stops & Drop)',
                                         style: TextStyle(
                                           fontSize: 14,
                                           fontWeight: FontWeight.bold,
@@ -897,7 +961,7 @@ class _AddCabModalBottomSheetState extends State<AddCabModalBottomSheet> {
                                       ),
                                       SizedBox(height: 2),
                                       Text(
-                                        'Any pickup and drop; mark either as office',
+                                        'Choose pickup, optional multiple drop stops & destination',
                                         style: TextStyle(fontSize: 11, color: AppColors.slate600),
                                       ),
                                     ],

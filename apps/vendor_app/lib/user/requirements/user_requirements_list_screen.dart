@@ -752,6 +752,47 @@ class _UserRequirementsListScreenState extends State<UserRequirementsListScreen>
               ],
             ),
             const SizedBox(height: 4),
+            Builder(builder: (context) {
+              final allStops = <String>[];
+              final seen = <String>{};
+              for (final it in group.items) {
+                for (final s in LocationAddressUtils.extractIntermediateStops(it)) {
+                  if (seen.add(s.toLowerCase())) allStops.add(s);
+                }
+              }
+              if (allStops.isEmpty) return const SizedBox.shrink();
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Padding(
+                      padding: EdgeInsets.only(top: 2),
+                      child: Icon(Icons.alt_route_rounded, size: 12, color: AppColors.warning),
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: RichText(
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        text: TextSpan(
+                          style: AppTypography.caption(
+                            color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight,
+                          ),
+                          children: [
+                            TextSpan(
+                              text: 'Stops (${allStops.length}): ',
+                              style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.warning),
+                            ),
+                            TextSpan(text: allStops.join(' • ')),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
