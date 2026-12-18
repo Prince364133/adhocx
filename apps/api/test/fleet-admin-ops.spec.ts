@@ -401,6 +401,18 @@ describe('Admin Fleet Operations & End-to-End Integration Edge Cases', () => {
   });
 
   it('atomically creates Fleet + Portal Owner when portalPassword is provided and rejects conflicts', async () => {
+    // Missing profile photo fails DTO validation (400)
+    await request(app.getHttpServer())
+      .post('/api/v1/admin/fleets')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        name: 'No Photo Fleet',
+        ownerName: 'Test',
+        phone: '+919777766660',
+        portalPassword: 'StrongPassword123',
+      })
+      .expect(400);
+
     // Password too short fails DTO validation (400)
     await request(app.getHttpServer())
       .post('/api/v1/admin/fleets')
@@ -409,6 +421,7 @@ describe('Admin Fleet Operations & End-to-End Integration Edge Cases', () => {
         name: 'Short Pass Fleet',
         ownerName: 'Test',
         phone: '+919777766661',
+        profilePhotoUrl: 'https://cdn.adhocx.test/fleets/short.jpg',
         portalPassword: 'short',
       })
       .expect(400);
@@ -421,6 +434,7 @@ describe('Admin Fleet Operations & End-to-End Integration Edge Cases', () => {
         name: 'Duplicate Owner Fleet',
         ownerName: 'Dup',
         phone: '9999900001',
+        profilePhotoUrl: 'https://cdn.adhocx.test/fleets/dup.jpg',
         portalPassword: 'StrongPassword123',
       })
       .expect(409);
@@ -435,6 +449,7 @@ describe('Admin Fleet Operations & End-to-End Integration Edge Cases', () => {
         ownerName: 'Fresh Owner',
         phone: '+919777766669',
         email: 'fresh@mobility.test',
+        profilePhotoUrl: 'https://cdn.adhocx.test/fleets/fresh.jpg',
         portalPassword: 'StrongPassword123',
       })
       .expect(201);
