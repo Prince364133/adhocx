@@ -236,28 +236,10 @@ export const DriverKpiSection: React.FC<DriverKpiSectionProps> = ({
     <div className="flex flex-col gap-3">
       {/* Compact Timeframe Selector */}
       <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          flexWrap: "wrap",
-          gap: "0.75rem",
-          background: "var(--bg-surface, #ffffff)",
-          border: "1px solid var(--border, #e2e8f0)",
-          borderRadius: "10px",
-          padding: "0.65rem 1rem",
-          boxShadow: "var(--shadow-xs)",
-        }}
+        className="admin-static-a8b20feb9c"
       >
         <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "0.5rem",
-            fontSize: "0.8125rem",
-            fontWeight: 600,
-            color: "var(--text-muted, #64748b)",
-          }}
+          className="admin-static-1c6894cdda"
         >
           <Calendar size={15} color="#2563eb" />
           <span>Performance Period:</span>
@@ -270,12 +252,7 @@ export const DriverKpiSection: React.FC<DriverKpiSectionProps> = ({
           </span>
           {loading && (
             <span
-              style={{
-                color: "#2563eb",
-                marginLeft: "0.25rem",
-                fontWeight: 500,
-                fontSize: "0.75rem",
-              }}
+              className="admin-static-0954aa8951"
             >
               Updating...
             </span>
@@ -283,12 +260,7 @@ export const DriverKpiSection: React.FC<DriverKpiSectionProps> = ({
         </div>
 
         <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "0.45rem",
-            flexWrap: "wrap",
-          }}
+          className="admin-static-4103060ccf"
         >
           {(
             [
@@ -304,23 +276,11 @@ export const DriverKpiSection: React.FC<DriverKpiSectionProps> = ({
                 key={tab.id}
                 type="button"
                 onClick={() => handlePresetClick(tab.id)}
-                style={{
-                  padding: "0.35rem 0.85rem",
-                  borderRadius: "8px",
-                  fontSize: "0.75rem",
-                  fontWeight: 600,
-                  lineHeight: 1.3,
-                  cursor: "pointer",
-                  transition: "all 0.15s ease",
-                  background: isActive ? "#eff6ff" : "var(--bg-surface, #ffffff)",
-                  color: isActive ? "#1d4ed8" : "var(--text-secondary, #475569)",
-                  border: isActive
+                className="admin-static-fc16686631" style={{background: isActive ? "#eff6ff" : "var(--bg-surface, #ffffff)", color: isActive ? "#1d4ed8" : "var(--text-secondary, #475569)", border: isActive
                     ? "1px solid #93c5fd"
-                    : "1px solid var(--border, #e2e8f0)",
-                  boxShadow: isActive
+                    : "1px solid var(--border, #e2e8f0)", boxShadow: isActive
                     ? "0 1px 2px rgba(37, 99, 235, 0.08)"
-                    : "none",
-                }}
+                    : "none"}}
               >
                 {tab.label}
               </button>
@@ -329,20 +289,14 @@ export const DriverKpiSection: React.FC<DriverKpiSectionProps> = ({
 
           {preset === "CUSTOM" && (
             <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "0.45rem",
-                marginLeft: "0.25rem",
-                flexWrap: "wrap",
-              }}
+              className="admin-static-2a905f5c8b"
             >
               <input
                 type="date"
                 value={customStart}
                 onChange={(e) => setCustomStart(e.target.value)}
-                className="form-input text-xs"
-                style={{ padding: "0.3rem 0.55rem", borderRadius: "8px" }}
+                className={"admin-static-768993f402 form-input text-xs"}
+
                 aria-label="Start date"
               />
               <span className="text-xs text-muted">to</span>
@@ -350,8 +304,8 @@ export const DriverKpiSection: React.FC<DriverKpiSectionProps> = ({
                 type="date"
                 value={customEnd}
                 onChange={(e) => setCustomEnd(e.target.value)}
-                className="form-input text-xs"
-                style={{ padding: "0.3rem 0.55rem", borderRadius: "8px" }}
+                className={"admin-static-768993f402 form-input text-xs"}
+
                 aria-label="End date"
               />
               <Button

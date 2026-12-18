@@ -67,19 +67,7 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
 
   return (
     <div
-      style={{
-        position: 'fixed',
-        inset: 0,
-        backgroundColor: 'rgba(15, 23, 42, 0.65)',
-        backdropFilter: 'blur(5px)',
-        zIndex: 9999,
-        display: 'flex',
-        flexDirection: 'column',
-        justifyContent: 'flex-end',
-        alignItems: 'center',
-        opacity: closing ? 0 : 1,
-        transition: `opacity ${EXIT_DURATION_MS}ms ease-out`,
-      }}
+      className="admin-static-877874ecf3" style={{opacity: closing ? 0 : 1, transition: `opacity ${EXIT_DURATION_MS}ms ease-out`}}
       onClick={() => {
         if (closeOnBackdrop) onClose();
       }}
@@ -88,73 +76,37 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
       aria-label={title}
     >
       <div
-        style={{
-          width: '100%',
-          maxWidth: '820px',
-          maxHeight,
-          backgroundColor: 'var(--bg-surface)',
-          borderTopLeftRadius: '24px',
-          borderTopRightRadius: '24px',
-          boxShadow: '0 -10px 40px rgba(0, 0, 0, 0.25)',
-          border: '1px solid var(--border)',
-          borderBottom: 'none',
-          display: 'flex',
-          flexDirection: 'column',
-          overflow: 'hidden',
-          transform: closing ? 'translateY(100%)' : 'translateY(0)',
-          transition: `transform ${EXIT_DURATION_MS}ms cubic-bezier(0.16, 1, 0.3, 1)`,
-        }}
+        className="admin-static-b8547df554" style={{maxHeight, transform: closing ? 'translateY(100%)' : 'translateY(0)', transition: `transform ${EXIT_DURATION_MS}ms cubic-bezier(0.16, 1, 0.3, 1)`}}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Drag Pill Handle */}
-        <div style={{ display: 'flex', justifyContent: 'center', paddingTop: '0.75rem', paddingBottom: '0.25rem' }}>
+        <div className="admin-static-9ee13f20a4">
           <div
-            style={{
-              width: '42px',
-              height: '4px',
-              borderRadius: '999px',
-              backgroundColor: 'var(--border)',
-            }}
+            className="admin-static-4e21d852ac"
           />
         </div>
 
         {/* Header */}
         <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            padding: '0.75rem 1.5rem',
-            borderBottom: '1px solid var(--border)',
-          }}
+          className="admin-static-194c1696bc"
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0 }}>
+          <div className="admin-static-070296a5df">
             {icon && (
               <div
-                style={{
-                  width: '36px',
-                  height: '36px',
-                  borderRadius: '10px',
-                  background: 'var(--brand-primary-subtle, rgba(91, 66, 243, 0.1))',
-                  color: 'var(--brand-primary)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  flexShrink: 0,
-                }}
+                className="admin-static-8214bcc219"
               >
                 {icon}
               </div>
             )}
             <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+              <div className="admin-static-62d18a3e1f">
+                <h3 className="admin-static-3b439922ba">
                   {title}
                 </h3>
                 {badge}
               </div>
               {subtitle && (
-                <p style={{ margin: '0.15rem 0 0 0', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                <p className="admin-static-f52c80e267">
                   {subtitle}
                 </p>
               )}
@@ -164,17 +116,7 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
           <button
             onClick={onClose}
             aria-label="Close sheet"
-            style={{
-              background: 'none',
-              border: 'none',
-              padding: '0.4rem',
-              borderRadius: '8px',
-              cursor: 'pointer',
-              color: 'var(--text-secondary)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
+            className="admin-static-4ce32b1ac8"
           >
             <X size={20} />
           </button>
@@ -182,11 +124,7 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
 
         {/* Scrollable Body */}
         <div
-          style={{
-            padding: '1.5rem',
-            overflowY: 'auto',
-            flex: 1,
-          }}
+          className="admin-static-dfa7b2945f"
         >
           {children}
         </div>
@@ -194,15 +132,7 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
         {/* Optional Footer */}
         {footer && (
           <div
-            style={{
-              padding: '1rem 1.5rem',
-              borderTop: '1px solid var(--border)',
-              backgroundColor: 'var(--bg-surface-elevated, var(--bg-surface))',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'flex-end',
-              gap: '0.75rem',
-            }}
+            className="admin-static-cbe156cb06"
           >
             {footer}
           </div>

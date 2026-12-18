@@ -1,5 +1,0 @@
-/**
- * AdhocX Admin Control Portal — Global Entrypoint
- * Imports the centralized design system and design tokens from @/styles/style.css
- */
-@import '../styles/style.css';

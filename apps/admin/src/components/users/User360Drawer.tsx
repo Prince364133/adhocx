@@ -127,11 +127,7 @@ export const User360Drawer: React.FC<User360DrawerProps> = ({
               </div>
 
               <div
-                style={{
-                  display: "grid",
-                  gridTemplateColumns: "repeat(auto-fit, minmax(175px, 1fr))",
-                  gap: "0.75rem",
-                }}
+                className="admin-static-ee46675058"
               >
                 <div>
                   <div className="text-xs text-muted">Last Login</div>
@@ -261,11 +257,7 @@ export const User360Drawer: React.FC<User360DrawerProps> = ({
 
             {/* Coupons & Disputes */}
             <div
-              style={{
-                display: "grid",
-                gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
-                gap: "0.9rem",
-              }}
+              className="admin-static-ccfe5d3e93"
             >
               <Card padding="md">
                 <div className="flex items-center gap-2 text-sm font-bold text-primary mb-2">

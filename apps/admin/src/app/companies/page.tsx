@@ -96,8 +96,8 @@ export default function CompaniesPage() {
         render: (company) => (
           <div className="flex items-center gap-3">
             <span
-              className="grid rounded-md text-brand bg-brand-subtle"
-              style={{ placeItems: "center", width: 38, height: 38 }}
+              className={"admin-static-af2b062cb3 grid rounded-md text-brand bg-brand-subtle"}
+
             >
               <Building2 size={19} />
             </span>
@@ -153,15 +153,7 @@ export default function CompaniesPage() {
             <Link
               href={`/companies/${company.id}`}
               onClick={(event) => event.stopPropagation()}
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: 6,
-                color: "var(--text-brand)",
-                textDecoration: "none",
-                fontSize: "0.8125rem",
-                fontWeight: 700,
-              }}
+              className="admin-static-73791ff210"
             >
               View profile <ArrowRight size={14} />
             </Link>
@@ -174,7 +166,7 @@ export default function CompaniesPage() {
               }}
               title="Permanently delete company and users from database"
             >
-              <Trash2 size={13} style={{ marginRight: 4 }} />
+              <Trash2 size={13} className="admin-static-1ac2df864b" />
               Delete
             </Button>
           </div>
@@ -248,7 +240,7 @@ export default function CompaniesPage() {
       />
 
       {feedback && (
-        <div style={{ marginBottom: "1rem" }}>
+        <div className="admin-static-992b7d83bd">
           <FeedbackBanner
             type={feedback.type}
             message={feedback.message}
@@ -257,9 +249,9 @@ export default function CompaniesPage() {
         </div>
       )}
 
-      <Card padding="md" style={{ marginBottom: "1rem" }}>
+      <Card padding="md" className="admin-static-992b7d83bd">
         <div className="flex items-center gap-3 flex-wrap">
-          <div className="min-w-0" style={{ flex: "1 1 280px" }}>
+          <div className={"admin-static-d69425bc7f min-w-0"} >
             <Input
               aria-label="Search companies"
               placeholder="Search company name, legal entity, or code"
@@ -272,7 +264,7 @@ export default function CompaniesPage() {
               wrapperClassName="!mb-0"
             />
           </div>
-          <div style={{ width: "auto", minWidth: 150 }}>
+          <div className="admin-static-de2bd73f56">
             <Select
               aria-label="Filter companies by status"
               value={status}

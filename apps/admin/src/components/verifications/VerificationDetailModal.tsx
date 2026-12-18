@@ -235,7 +235,7 @@ export const VerificationDetailModal: React.FC<DetailModalProps> = ({
       </Button>
 
       {!isVerified ? (
-        <div className="flex flex-wrap" style={{ gap: "0.625rem" }}>
+        <div className={"admin-static-860c669137 flex flex-wrap"} >
           <Button
             variant="danger"
             size="sm"
@@ -270,11 +270,8 @@ export const VerificationDetailModal: React.FC<DetailModalProps> = ({
         </div>
       ) : (
         <span
-          className="text-xs font-bold px-3 py-1 rounded-full"
-          style={{
-            background: "rgba(16, 185, 129, 0.14)",
-            color: "#10b981",
-          }}
+          className={"admin-static-fc760226a7 text-xs font-bold px-3 py-1 rounded-full"}
+
         >
           Verified Account
         </span>
@@ -294,15 +291,10 @@ export const VerificationDetailModal: React.FC<DetailModalProps> = ({
           <div className="flex items-center gap-2 flex-wrap">
             {supportsDocWorkflow && (
               <span
-                className="text-caption font-bold whitespace-nowrap"
-                style={{
-                  color: isDocumentUpdate ? "#d97706" : "var(--text-secondary)",
-                  background: isDocumentUpdate
+                className={"admin-static-63dc698aa5 text-caption font-bold whitespace-nowrap"}
+                style={{color: isDocumentUpdate ? "#d97706" : "var(--text-secondary)", background: isDocumentUpdate
                     ? "rgba(245, 158, 11, 0.15)"
-                    : "rgba(100, 116, 139, 0.12)",
-                  padding: "0.2rem 0.55rem",
-                  borderRadius: "999px",
-                }}
+                    : "rgba(100, 116, 139, 0.12)"}}
               >
                 {isDocumentUpdate
                   ? "Document Update Verification"
@@ -310,13 +302,8 @@ export const VerificationDetailModal: React.FC<DetailModalProps> = ({
               </span>
             )}
             <span
-              className="text-caption font-bold whitespace-nowrap"
-              style={{
-                color: statusColor,
-                background: statusBg,
-                padding: "0.2rem 0.55rem",
-                borderRadius: "999px",
-              }}
+              className={"admin-static-63dc698aa5 text-caption font-bold whitespace-nowrap"}
+              style={{color: statusColor, background: statusBg}}
             >
               {statusLabel}
             </span>
@@ -324,16 +311,11 @@ export const VerificationDetailModal: React.FC<DetailModalProps> = ({
         }
         footer={drawerFooter}
       >
-        <div className="flex flex-col" style={{ gap: "1.15rem" }}>
+        <div className={"admin-static-1b599bb3b7 flex flex-col"} >
           {isDocumentUpdate && (
             <div
-              className="py-3 px-4 flex flex-col gap-1.5 text-sm font-medium"
-              style={{
-                background: "rgba(245, 158, 11, 0.1)",
-                border: "1px solid rgba(245, 158, 11, 0.35)",
-                borderRadius: "10px",
-                color: "#b45309",
-              }}
+              className={"admin-static-08546c70b7 py-3 px-4 flex flex-col gap-1.5 text-sm font-medium"}
+
             >
               <div className="font-bold flex items-center gap-2">
                 <FileText size={16} />
@@ -347,11 +329,8 @@ export const VerificationDetailModal: React.FC<DetailModalProps> = ({
                   {updatedDocTypes.map((dt) => (
                     <span
                       key={dt}
-                      className="text-xs font-bold px-2 py-0.5 rounded"
-                      style={{
-                        background: "rgba(245, 158, 11, 0.2)",
-                        border: "1px solid rgba(245, 158, 11, 0.4)",
-                      }}
+                      className={"admin-static-c79737bf26 text-xs font-bold px-2 py-0.5 rounded"}
+
                     >
                       {dt.replace(/_/g, " ")}
                     </span>
@@ -363,13 +342,8 @@ export const VerificationDetailModal: React.FC<DetailModalProps> = ({
           {/* Incomplete draft notice if still pending submission */}
           {isPending && (
             <div
-              className="py-3 px-4 flex items-center gap-3 text-sm font-medium"
-              style={{
-                background: "rgba(245, 158, 11, 0.1)",
-                border: "1px solid rgba(245, 158, 11, 0.3)",
-                borderRadius: "10px",
-                color: "#d97706",
-              }}
+              className={"admin-static-bccbc983f2 py-3 px-4 flex items-center gap-3 text-sm font-medium"}
+
             >
               <AlertTriangle size={18} className="flex-shrink-0" />
               <div>
@@ -381,16 +355,12 @@ export const VerificationDetailModal: React.FC<DetailModalProps> = ({
           {/* Rejection banner if rejected */}
           {isRejected && item.rejectionReason && (
             <div
-              className="py-4 px-5"
-              style={{
-                background: "rgba(244, 63, 94, 0.1)",
-                border: "1px solid rgba(244, 63, 94, 0.3)",
-                borderRadius: "10px",
-              }}
+              className={"admin-static-78cc0d1427 py-4 px-5"}
+
             >
               <div
-                className="font-bold text-md mb-1 flex items-center gap-2"
-                style={{ color: "#f43f5e" }}
+                className={"admin-static-c25ef4e2f1 font-bold text-md mb-1 flex items-center gap-2"}
+
               >
                 <AlertTriangle size={16} /> Application Was Declined
               </div>
@@ -403,12 +373,8 @@ export const VerificationDetailModal: React.FC<DetailModalProps> = ({
                   {item.rejectedItems.map((ri) => (
                     <span
                       key={ri.key}
-                      className="text-xs font-semibold px-2 py-0.5 rounded"
-                      style={{
-                        background: "rgba(244, 63, 94, 0.16)",
-                        color: "#f43f5e",
-                        border: "1px solid rgba(244, 63, 94, 0.35)",
-                      }}
+                      className={"admin-static-a300e51f6f text-xs font-semibold px-2 py-0.5 rounded"}
+
                     >
                       {ri.label}
                       {ri.note ? `: ${ri.note}` : ""}
@@ -421,23 +387,21 @@ export const VerificationDetailModal: React.FC<DetailModalProps> = ({
 
           {/* Grid for Personal Info & Vehicle/Fleet Details */}
           <div
-            className="grid gap-6"
-            style={{
-              gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))",
-            }}
+            className={"admin-static-b9764dee7e grid gap-6"}
+
           >
             {/* Applicant Profile Card */}
             <div
-              className="bg-base border p-5"
-              style={{ borderRadius: "12px" }}
+              className={"admin-static-a28c64423e bg-base border p-5"}
+
             >
               <div
-                className="flex justify-between items-center mb-4"
-                style={{ paddingTop: "0.1rem" }}
+                className={"admin-static-8f82dbb618 flex justify-between items-center mb-4"}
+
               >
                 <h3
-                  className="font-bold uppercase text-muted flex items-center gap-2 m-0"
-                  style={{ fontSize: "0.94rem", letterSpacing: "0.06em" }}
+                  className={"admin-static-9f76b4b1c6 font-bold uppercase text-muted flex items-center gap-2 m-0"}
+
                 >
                   <User size={15} color="var(--text-brand)" /> Profile
                   Information
@@ -449,26 +413,18 @@ export const VerificationDetailModal: React.FC<DetailModalProps> = ({
                       setEditPhone(item.phone);
                       setIsEditingContact(true);
                     }}
-                    className="bg-transparent text-brand text-sm font-semibold cursor-pointer flex items-center gap-1"
-                    style={{
-                      border: "1px solid var(--border-light)",
-                      borderRadius: "6px",
-                      padding: "0.2rem 0.5rem",
-                    }}
+                    className={"admin-static-14f63ee23a bg-transparent text-brand text-sm font-semibold cursor-pointer flex items-center gap-1"}
+
                   >
                     <Edit3 size={12} /> Edit
                   </button>
                 ) : (
-                  <div className="flex" style={{ gap: "0.375rem" }}>
+                  <div className={"admin-static-0116488321 flex"} >
                     <button
                       onClick={handleSaveContact}
                       disabled={isSavingContact}
-                      className="bg-brand border-0 text-sm font-semibold cursor-pointer flex items-center gap-1"
-                      style={{
-                        borderRadius: "6px",
-                        color: "#fff",
-                        padding: "0.2rem 0.5rem",
-                      }}
+                      className={"admin-static-ce4b7d5aaf bg-brand border-0 text-sm font-semibold cursor-pointer flex items-center gap-1"}
+
                     >
                       {isSavingContact ? (
                         <Loader2 size={12} className="animate-spin" />
@@ -480,12 +436,8 @@ export const VerificationDetailModal: React.FC<DetailModalProps> = ({
                     <button
                       onClick={() => setIsEditingContact(false)}
                       disabled={isSavingContact}
-                      className="bg-transparent text-muted text-sm cursor-pointer"
-                      style={{
-                        border: "1px solid var(--border-light)",
-                        borderRadius: "6px",
-                        padding: "0.2rem 0.5rem",
-                      }}
+                      className={"admin-static-14f63ee23a bg-transparent text-muted text-sm cursor-pointer"}
+
                     >
                       Cancel
                     </button>
@@ -494,7 +446,7 @@ export const VerificationDetailModal: React.FC<DetailModalProps> = ({
               </div>
 
               {contactError && (
-                <div className="text-sm mb-2" style={{ color: "#f43f5e" }}>
+                <div className={"admin-static-c25ef4e2f1 text-sm mb-2"} >
                   {contactError}
                 </div>
               )}
@@ -506,8 +458,8 @@ export const VerificationDetailModal: React.FC<DetailModalProps> = ({
                     <input
                       value={editName}
                       onChange={(e) => setEditName(e.target.value)}
-                      className="bg-surface border text-primary py-1 px-2 text-base"
-                      style={{ borderRadius: "6px", width: "180px" }}
+                      className={"admin-static-0327c0ff43 bg-surface border text-primary py-1 px-2 text-base"}
+
                     />
                   ) : (
                     <span className="font-semibold text-primary">
@@ -521,8 +473,8 @@ export const VerificationDetailModal: React.FC<DetailModalProps> = ({
                     <input
                       value={editPhone}
                       onChange={(e) => setEditPhone(e.target.value)}
-                      className="bg-surface border text-primary py-1 px-2 text-base"
-                      style={{ borderRadius: "6px", width: "180px" }}
+                      className={"admin-static-0327c0ff43 bg-surface border text-primary py-1 px-2 text-base"}
+
                     />
                   ) : (
                     <span className="font-semibold text-primary">
@@ -546,8 +498,8 @@ export const VerificationDetailModal: React.FC<DetailModalProps> = ({
                 <div className="flex justify-between">
                   <span className="text-muted">Entity Role:</span>
                   <span
-                    className="font-semibold"
-                    style={{ color: "var(--accent-primary)" }}
+                    className={"admin-static-e4321edb23 font-semibold"}
+
                   >
                     {item.entityType}
                   </span>
@@ -563,16 +515,12 @@ export const VerificationDetailModal: React.FC<DetailModalProps> = ({
 
             {/* Vehicle / Enterprise Card */}
             <div
-              className="bg-base border p-5"
-              style={{ borderRadius: "12px" }}
+              className={"admin-static-a28c64423e bg-base border p-5"}
+
             >
               <h3
-                className="font-bold uppercase text-muted mb-4 flex items-center gap-2"
-                style={{
-                  fontSize: "0.94rem",
-                  letterSpacing: "0.06em",
-                  paddingTop: "0.1rem",
-                }}
+                className={"admin-static-c9d00dde28 font-bold uppercase text-muted mb-4 flex items-center gap-2"}
+
               >
                 {isDriver ? (
                   <Car size={15} color="var(--text-brand)" />
@@ -588,8 +536,8 @@ export const VerificationDetailModal: React.FC<DetailModalProps> = ({
                     <div className="flex justify-between">
                       <span className="text-muted">Registration Plate:</span>
                       <span
-                        className="font-bold"
-                        style={{ color: "var(--accent-primary)" }}
+                        className={"admin-static-e4321edb23 font-bold"}
+
                       >
                         {item.vehiclePlate || "Not Registered"}
                       </span>
@@ -612,8 +560,8 @@ export const VerificationDetailModal: React.FC<DetailModalProps> = ({
                     <div className="flex justify-between">
                       <span className="text-muted">Organization:</span>
                       <span
-                        className="font-bold"
-                        style={{ color: "var(--accent-secondary)" }}
+                        className={"admin-static-986eda60a6 font-bold"}
+
                       >
                         {item.organizationName || "Not Provided"}
                       </span>
@@ -641,27 +589,23 @@ export const VerificationDetailModal: React.FC<DetailModalProps> = ({
           {/* Live Registered GPS Telemetry Card */}
           {item.location && (
             <div
-              className="bg-base border p-5"
-              style={{ borderRadius: "12px" }}
+              className={"admin-static-a28c64423e bg-base border p-5"}
+
             >
               <div
-                className="flex justify-between items-center mb-4"
-                style={{ paddingTop: "0.1rem" }}
+                className={"admin-static-8f82dbb618 flex justify-between items-center mb-4"}
+
               >
                 <h3
-                  className="font-bold uppercase text-muted flex items-center gap-2"
-                  style={{ fontSize: "0.94rem", letterSpacing: "0.06em" }}
+                  className={"admin-static-9f76b4b1c6 font-bold uppercase text-muted flex items-center gap-2"}
+
                 >
                   <MapPin size={15} color="var(--color-success)" /> Registered
                   Location & Telemetry
                 </h3>
                 <span
-                  className="text-xs font-semibold text-success"
-                  style={{
-                    background: "rgba(16, 185, 129, 0.12)",
-                    padding: "0.2rem 0.5rem",
-                    borderRadius: "4px",
-                  }}
+                  className={"admin-static-0c876993ac text-xs font-semibold text-success"}
+
                 >
                   GPS Active (Zone A)
                 </span>
@@ -669,20 +613,16 @@ export const VerificationDetailModal: React.FC<DetailModalProps> = ({
 
               <div className="flex gap-6 items-center flex-wrap">
                 <div
-                  className="bg-surface-elevated border flex flex-col items-center justify-center gap-1 text-brand"
-                  style={{
-                    width: "120px",
-                    height: "80px",
-                    borderRadius: "8px",
-                  }}
+                  className={"admin-static-2fc4db36cb bg-surface-elevated border flex flex-col items-center justify-center gap-1 text-brand"}
+
                 >
                   <Compass size={24} color="var(--text-brand)" />
                   <span className="text-xs font-semibold">Map Radar</span>
                 </div>
 
                 <div
-                  className="flex flex-col text-base"
-                  style={{ gap: "0.375rem" }}
+                  className={"admin-static-0116488321 flex flex-col text-base"}
+
                 >
                   <div>
                     <span className="text-muted">Registered Location: </span>
@@ -693,8 +633,8 @@ export const VerificationDetailModal: React.FC<DetailModalProps> = ({
                   <div>
                     <span className="text-muted">Coordinates: </span>
                     <span
-                      className="text-mono"
-                      style={{ color: "var(--accent-secondary)" }}
+                      className={"admin-static-986eda60a6 text-mono"}
+
                     >
                       {item.location.latitude.toFixed(4)}° N,{" "}
                       {item.location.longitude.toFixed(4)}° E
@@ -708,12 +648,12 @@ export const VerificationDetailModal: React.FC<DetailModalProps> = ({
           {/* Document Verification Gallery */}
           <div>
             <div
-              className="flex justify-between items-center mb-4"
-              style={{ paddingTop: "0.1rem" }}
+              className={"admin-static-8f82dbb618 flex justify-between items-center mb-4"}
+
             >
               <h3
-                className="font-bold uppercase text-muted flex items-center gap-2"
-                style={{ fontSize: "0.94rem", letterSpacing: "0.06em" }}
+                className={"admin-static-9f76b4b1c6 font-bold uppercase text-muted flex items-center gap-2"}
+
               >
                 <FileText size={15} color="var(--text-brand)" /> KYC &
                 Compliance Documents ({effectiveDocs.length})
@@ -725,30 +665,22 @@ export const VerificationDetailModal: React.FC<DetailModalProps> = ({
 
             {effectiveDocs.length === 0 ? (
               <div
-                className="p-8 text-center bg-base text-muted text-base"
-                style={{
-                  border: "1px dashed var(--border)",
-                  borderRadius: "10px",
-                }}
+                className={"admin-static-a0d396c0bd p-8 text-center bg-base text-muted text-base"}
+
               >
                 No documents have been uploaded for this applicant yet.
               </div>
             ) : (
               <div
-                className="grid gap-4"
-                style={{
-                  gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-                }}
+                className={"admin-static-d01271723e grid gap-4"}
+
               >
                 {effectiveDocs.map((doc, idx) => (
                   <div
                     key={doc.id}
                     onClick={() => setActivePreviewIndex(idx)}
-                    className="bg-base border p-4 flex flex-col gap-3 cursor-pointer"
-                    style={{
-                      borderRadius: "10px",
-                      transition: "all 0.15s ease",
-                    }}
+                    className={"admin-static-dec24f8851 bg-base border p-4 flex flex-col gap-3 cursor-pointer"}
+
                     onMouseEnter={(e) => {
                       e.currentTarget.style.borderColor =
                         "var(--accent-primary)";
@@ -760,8 +692,8 @@ export const VerificationDetailModal: React.FC<DetailModalProps> = ({
                     }}
                   >
                     <div
-                      className="bg-surface-elevated flex items-center justify-center overflow-hidden relative border"
-                      style={{ height: "110px", borderRadius: "6px" }}
+                      className={"admin-static-97bb422360 bg-surface-elevated flex items-center justify-center overflow-hidden relative border"}
+
                     >
                       {resolveDocumentUrl(doc.fileUrl)
                         .toLowerCase()
@@ -784,7 +716,7 @@ export const VerificationDetailModal: React.FC<DetailModalProps> = ({
                           <FileText
                             size={28}
                             color="var(--text-muted)"
-                            style={{ position: "absolute" }}
+                            className="admin-static-ff79164971"
                           />
                         </>
                       )}
@@ -824,8 +756,8 @@ export const VerificationDetailModal: React.FC<DetailModalProps> = ({
                 <>
                 {/* Approval Information & Review History (Doc 2 §2) */}
                 <div
-                  className="bg-surface border rounded-xl p-4 flex flex-col gap-3"
-                  style={{ borderColor: "var(--border)" }}
+                  className={"admin-static-42a72117ca bg-surface border rounded-xl p-4 flex flex-col gap-3"}
+
                 >
                   <div className="flex items-center justify-between gap-2 flex-wrap">
                     <h4 className="m-0 text-sm font-bold text-primary">
@@ -863,7 +795,7 @@ export const VerificationDetailModal: React.FC<DetailModalProps> = ({
                   )}
 
                   {driverReviewHistory.length > 0 && (
-                    <div className="flex flex-col gap-2" style={{ maxHeight: "190px", overflowY: "auto" }}>
+                    <div className={"admin-static-d6ba4bc41a flex flex-col gap-2"} >
                       {driverReviewHistory.map((h) => (
                         <div
                           key={h.id}
@@ -910,16 +842,12 @@ export const VerificationDetailModal: React.FC<DetailModalProps> = ({
           {needsOverride && (
             <div
               role="alert"
-              className="py-4 px-5"
-              style={{
-                borderRadius: "10px",
-                border: "1px solid rgba(244, 63, 94, 0.45)",
-                background: "rgba(244, 63, 94, 0.08)",
-              }}
+              className={"admin-static-310357c4a9 py-4 px-5"}
+
             >
               <div
-                className="flex items-center gap-2 font-bold text-md"
-                style={{ color: "#f43f5e" }}
+                className={"admin-static-c25ef4e2f1 flex items-center gap-2 font-bold text-md"}
+
               >
                 <AlertTriangle size={16} />{" "}
                 {blockers.length > 0
@@ -929,8 +857,8 @@ export const VerificationDetailModal: React.FC<DetailModalProps> = ({
               </div>
               {blockers.length > 0 && (
                 <ul
-                  className="mt-2 mx-0 mb-3 pl-5 text-primary text-base"
-                  style={{ lineHeight: 1.5 }}
+                  className={"admin-static-1dac370ff8 mt-2 mx-0 mb-3 pl-5 text-primary text-base"}
+
                 >
                   {blockers.map((b) => (
                     <li key={b.code}>
@@ -947,8 +875,8 @@ export const VerificationDetailModal: React.FC<DetailModalProps> = ({
               )}
               <label
                 htmlFor="override-reason"
-                className="block text-base font-semibold text-secondary"
-                style={{ marginBottom: "0.375rem" }}
+                className={"admin-static-f1565d87fd block text-base font-semibold text-secondary"}
+
               >
                 Optional override note (recorded in the audit log)
               </label>
@@ -958,12 +886,8 @@ export const VerificationDetailModal: React.FC<DetailModalProps> = ({
                 onChange={(e) => setOverrideReason(e.target.value)}
                 rows={2}
                 placeholder="Optional note (leave blank to approve immediately with default override audit entry)"
-                className="w-full box-border py-2 px-3 bg-surface text-primary text-base"
-                style={{
-                  borderRadius: "8px",
-                  border: "1px solid var(--border-light)",
-                  resize: "vertical",
-                }}
+                className={"admin-static-f390bcb2e8 w-full box-border py-2 px-3 bg-surface text-primary text-base"}
+
               />
             </div>
           )}

@@ -200,8 +200,8 @@ export const CorporateBillingAndSubscriptionsTab: React.FC = () => {
       />
 
       <div
-        className="grid gap-4"
-        style={{ gridTemplateColumns: "repeat(auto-fit, minmax(380px, 1fr))" }}
+        className={"admin-static-72ecb23ef8 grid gap-4"}
+
       >
         {/* Corporate Invoices */}
         <Card className="p-4 flex flex-col gap-3 text-xs">

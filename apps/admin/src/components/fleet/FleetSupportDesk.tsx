@@ -263,17 +263,10 @@ export const FleetSupportDesk: React.FC = () => {
 
       {/* Aligned Single-Row Filter Bar (Doc 2 §3: Search Ticket | All Categories | Filter by Status) */}
       <div className="bg-card border rounded-xl p-3 flex flex-wrap items-center gap-2.5">
-        <div className="relative" style={{ flex: "1 1 220px", minWidth: "200px" }}>
+        <div className={"admin-static-2be6b521e6 relative"} >
           <Search
             size={14}
-            style={{
-              position: "absolute",
-              left: "0.7rem",
-              top: "50%",
-              transform: "translateY(-50%)",
-              color: "var(--text-muted)",
-              pointerEvents: "none",
-            }}
+            className="admin-static-b5d47d5d82"
           />
           <input
             type="text"
@@ -281,8 +274,8 @@ export const FleetSupportDesk: React.FC = () => {
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search ticket #, fleet name, code, subject..."
             aria-label="Search Fleet Support Tickets"
-            className="form-input text-xs"
-            style={{ paddingLeft: "2rem", height: "34px" }}
+            className={"admin-static-657f2f044b form-input text-xs"}
+
           />
         </div>
 
@@ -293,8 +286,8 @@ export const FleetSupportDesk: React.FC = () => {
             setCategoryFilter(e.target.value);
             setPage(1);
           }}
-          className="form-select text-xs"
-          style={{ width: "auto", minWidth: "165px", height: "34px" }}
+          className={"admin-static-1a703a3390 form-select text-xs"}
+
         >
           <option value="ALL">All Categories</option>
           <option value="PAYOUT">Payout</option>
@@ -312,8 +305,8 @@ export const FleetSupportDesk: React.FC = () => {
             setActiveTab(e.target.value);
             setPage(1);
           }}
-          className="form-select text-xs"
-          style={{ width: "auto", minWidth: "155px", height: "34px" }}
+          className={"admin-static-073d027b72 form-select text-xs"}
+
         >
           {FLEET_SUPPORT_TABS.map((t) => (
             <option key={t.id} value={t.id}>
@@ -331,8 +324,8 @@ export const FleetSupportDesk: React.FC = () => {
           }}
           placeholder="Fleet UUID (optional)..."
           aria-label="Filter by Fleet ID"
-          className="form-input text-xs"
-          style={{ width: "175px", height: "34px" }}
+          className={"admin-static-4981d06810 form-input text-xs"}
+
         />
 
         {(searchQuery || categoryFilter !== "ALL" || activeTab !== "ALL" || fleetIdFilter) && (
@@ -389,7 +382,7 @@ export const FleetSupportDesk: React.FC = () => {
             key: "category",
             label: "CATEGORY",
             render: (t: AdminFleetSupportTicket) => (
-              <span className="rounded-sm bg-card-elevated border border-subtle text-sm font-semibold text-secondary" style={{ padding: "0.2rem 0.5rem" }}>
+              <span className={"admin-static-49946d6de4 rounded-sm bg-card-elevated border border-subtle text-sm font-semibold text-secondary"} >
                 {t.category}
               </span>
             ),
@@ -398,7 +391,7 @@ export const FleetSupportDesk: React.FC = () => {
             key: "subject",
             label: "SUBJECT",
             render: (t: AdminFleetSupportTicket) => (
-              <div style={{ maxWidth: "320px" }}>
+              <div className="admin-static-3948c0f128">
                 <div className="font-medium text-primary text-base whitespace-nowrap overflow-hidden text-ellipsis">
                   {t.subject}
                 </div>

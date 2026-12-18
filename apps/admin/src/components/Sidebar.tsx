@@ -234,9 +234,9 @@ const SidebarContent: React.FC = () => {
   const [adminUser, setAdminUser] = React.useState<any>(null);
   const [isLoggingOut, setIsLoggingOut] = React.useState(false);
   const [showLogoutConfirm, setShowLogoutConfirm] = React.useState(false);
-  const [isHovered, setIsHovered] = React.useState(false);
-  const [hoveredGroup, setHoveredGroup] = React.useState<string | null>(null);
-  const [pinnedGroup, setPinnedGroup] = React.useState<string | null>(null);
+  const [expandedGroup, setExpandedGroup] = React.useState<string | null | undefined>(
+    undefined,
+  );
 
   React.useEffect(() => {
     const user = getStoredAdminUser();
@@ -265,8 +265,12 @@ const SidebarContent: React.FC = () => {
     return activeGroup?.id ?? null;
   }, [pathname, currentContext]);
 
+  React.useEffect(() => {
+    setExpandedGroup(undefined);
+  }, [activeRouteGroupId]);
+
   const toggleGroup = (id: string) => {
-    setPinnedGroup((prev) => (prev === id ? null : id));
+    setExpandedGroup((prev) => (prev === id ? null : id));
   };
 
   const handleLogout = async () => {
@@ -280,24 +284,17 @@ const SidebarContent: React.FC = () => {
 
   return (
     <aside
-      className={`admin-sidebar ${isHovered ? "is-expanded" : ""}`}
-      onMouseEnter={() => setIsHovered(true)}
-      onMouseLeave={() => {
-        setIsHovered(false);
-        setHoveredGroup(null);
-        setPinnedGroup(null);
-      }}
+      className="admin-sidebar is-expanded"
       aria-label="Admin Navigation Sidebar"
     >
       {/* Brand Header */}
       <div className="sidebar-brand-header">
-        {isHovered ? (
+        <div className="sidebar-brand-full">
           <AdhocxBrandLogo size={26} subtitle="Control Portal" />
-        ) : (
-          <div style={{ transform: "scale(0.92)" }}>
-            <AdhocxBrandLogo variant="icon" size={28} />
-          </div>
-        )}
+        </div>
+        <div className="sidebar-brand-collapsed">
+          <AdhocxBrandLogo variant="icon" size={28} />
+        </div>
       </div>
 
       {/* Scrollable Navigation Items */}
@@ -318,12 +315,9 @@ const SidebarContent: React.FC = () => {
                         pathname.startsWith(item.href))),
                 );
             const isGroupExpanded =
-              isHovered &&
-              (hoveredGroup !== null
-                ? hoveredGroup === item.id
-                : pinnedGroup !== null
-                  ? pinnedGroup === item.id
-                  : activeRouteGroupId === item.id);
+              expandedGroup === undefined
+                ? activeRouteGroupId === item.id
+                : expandedGroup === item.id;
 
             if (!hasChildren && item.href) {
               return (
@@ -335,11 +329,9 @@ const SidebarContent: React.FC = () => {
                 >
                   <div className="sidebar-item-content">
                     <item.icon size={17} className="sidebar-item-icon" />
-                    {isHovered && (
-                      <span className="sidebar-item-label">{item.label}</span>
-                    )}
+                    <span className="sidebar-item-label">{item.label}</span>
                   </div>
-                  {isHovered && item.badge && (
+                  {item.badge && (
                     <span className="sidebar-badge">{item.badge}</span>
                   )}
                 </Link>
@@ -347,14 +339,7 @@ const SidebarContent: React.FC = () => {
             }
 
             return (
-              <div
-                key={item.id}
-                className="sidebar-group-wrapper"
-                onMouseEnter={() => setHoveredGroup(item.id)}
-                onMouseLeave={() =>
-                  setHoveredGroup((prev) => (prev === item.id ? null : prev))
-                }
-              >
+              <div key={item.id} className="sidebar-group-wrapper">
                 <button
                   type="button"
                   title={item.label}
@@ -364,17 +349,13 @@ const SidebarContent: React.FC = () => {
                 >
                   <div className="sidebar-item-content">
                     <item.icon size={17} className="sidebar-item-icon" />
-                    {isHovered && (
-                      <span className="sidebar-item-label">{item.label}</span>
-                    )}
+                    <span className="sidebar-item-label">{item.label}</span>
                   </div>
-                  {isHovered && (
-                    <span
-                      className={`sidebar-chevron ${isGroupExpanded ? "is-open" : ""}`}
-                    >
-                      <ChevronRight size={14} />
-                    </span>
-                  )}
+                  <span
+                    className={`sidebar-chevron ${isGroupExpanded ? "is-open" : ""}`}
+                  >
+                    <ChevronRight size={14} />
+                  </span>
                 </button>
 
                 <div
@@ -417,30 +398,24 @@ const SidebarContent: React.FC = () => {
         <div className="sidebar-bottom-fixed">
           <div
             className="sidebar-profile-card"
-            title={
-              !isHovered
-                ? [
-                    adminUser?.fullName || "Administrator",
-                    adminUser?.email || adminUser?.phone,
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")
-                : undefined
-            }
+            title={[
+              adminUser?.fullName || "Administrator",
+              adminUser?.email || adminUser?.phone,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
           >
             <div className="sidebar-avatar">AD</div>
-            {isHovered && (
-              <div className="sidebar-user-info">
-                <span className="sidebar-user-name">
-                  {adminUser?.fullName || "Administrator"}
+            <div className="sidebar-user-info">
+              <span className="sidebar-user-name">
+                {adminUser?.fullName || "Administrator"}
+              </span>
+              {(adminUser?.email || adminUser?.phone) && (
+                <span className="sidebar-user-email">
+                  {adminUser.email || adminUser.phone}
                 </span>
-                {(adminUser?.email || adminUser?.phone) && (
-                  <span className="sidebar-user-email">
-                    {adminUser.email || adminUser.phone}
-                  </span>
-                )}
-              </div>
-            )}
+              )}
+            </div>
           </div>
 
           <button
@@ -448,13 +423,13 @@ const SidebarContent: React.FC = () => {
             id="sidebar-logout-btn"
             onClick={() => setShowLogoutConfirm(true)}
             disabled={isLoggingOut}
-            title={!isHovered ? "Log Out" : undefined}
+            title="Log Out"
             className="sidebar-logout-btn"
           >
             <LogOut size={16} />
-            {isHovered && (
-              <span>{isLoggingOut ? "Signing Out..." : "Log Out"}</span>
-            )}
+            <span className="sidebar-logout-label">
+              {isLoggingOut ? "Signing Out..." : "Log Out"}
+            </span>
           </button>
         </div>
       </div>

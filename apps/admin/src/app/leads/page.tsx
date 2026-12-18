@@ -347,8 +347,8 @@ export default function LeadsCrmPage() {
             <select
               value={typeFilter}
               onChange={(e) => setTypeFilter(e.target.value)}
-              className="form-select text-xs"
-              style={{ width: "auto", minWidth: "155px" }}
+              className={"admin-static-0b9f4125a3 form-select text-xs"}
+
               aria-label="Filter leads by channel"
             >
               <option value="ALL">All Business Leads</option>
@@ -477,27 +477,23 @@ export default function LeadsCrmPage() {
                       <React.Fragment key={s.id}>
                         {idx > 0 && (
                           <span
-                            className="text-muted"
-                            style={{ fontSize: "0.65rem" }}
+                            className={"admin-static-e88fe57ff2 text-muted"}
+
                           >
                             →
                           </span>
                         )}
                         <span
-                          className="text-micro font-semibold px-2 py-0.5 rounded-full"
-                          style={{
-                            background: isCurrent
+                          className={"admin-static-503d6ce461 text-micro font-semibold px-2 py-0.5 rounded-full"}
+                          style={{background: isCurrent
                               ? "var(--brand-primary)"
                               : isPast
                                 ? "var(--brand-primary-subtle)"
-                                : "var(--bg-card)",
-                            color: isCurrent
+                                : "var(--bg-card)", color: isCurrent
                               ? "#ffffff"
                               : isPast
                                 ? "var(--text-brand)"
-                                : "var(--text-muted)",
-                            border: "1px solid var(--border-subtle)",
-                          }}
+                                : "var(--text-muted)"}}
                         >
                           {s.label}
                         </span>

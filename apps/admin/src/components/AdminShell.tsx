@@ -107,17 +107,17 @@ export const AdminShell: React.FC<{ children: React.ReactNode }> = ({
   if (isVerifying) {
     return (
       <div
-        className="flex flex-col items-center justify-center gap-5 bg-base text-primary p-6"
-        style={{ minHeight: "100vh" }}
+        className={"admin-static-94429238d8 flex flex-col items-center justify-center gap-5 bg-base text-primary p-6"}
+
       >
-        <div style={{ transform: "scale(1.1)" }}>
+        <div className="admin-static-6b28ecd966">
           <AdhocxBrandLogo size={44} subtitle="Control Portal" />
         </div>
 
         {!errorMessage ? (
           <div
-            className="flex items-center bg-surface rounded-full border shadow-sm text-body text-secondary font-semibold"
-            style={{ gap: "0.65rem", padding: "0.6rem 1.2rem" }}
+            className={"admin-static-1a6962d311 flex items-center bg-surface rounded-full border shadow-sm text-body text-secondary font-semibold"}
+
           >
             <Loader2
               size={16}
@@ -128,16 +128,12 @@ export const AdminShell: React.FC<{ children: React.ReactNode }> = ({
           </div>
         ) : (
           <div
-            className="text-center bg-surface p-6 border"
-            style={{
-              maxWidth: "420px",
-              borderRadius: "12px",
-              boxShadow: "var(--shadow-md)",
-            }}
+            className={"admin-static-7973c1dd91 text-center bg-surface p-6 border"}
+
           >
             <p
-              className="mt-0 mr-0 mb-4 ml-0 text-body-xl text-secondary"
-              style={{ lineHeight: 1.5 }}
+              className={"admin-static-1dac370ff8 mt-0 mr-0 mb-4 ml-0 text-body-xl text-secondary"}
+
             >
               {errorMessage}
             </p>
@@ -145,21 +141,16 @@ export const AdminShell: React.FC<{ children: React.ReactNode }> = ({
               <button
                 type="button"
                 onClick={handleGoToLogin}
-                className="font-semibold text-body border-0 cursor-pointer"
-                style={{
-                  padding: "0.55rem 1rem",
-                  borderRadius: "8px",
-                  backgroundColor: "var(--brand-primary)",
-                  color: "#ffffff",
-                }}
+                className={"admin-static-444fd5a86b font-semibold text-body border-0 cursor-pointer"}
+
               >
                 Sign In to Admin
               </button>
               <button
                 type="button"
                 onClick={retryVerification}
-                className="bg-transparent text-primary font-semibold text-body border cursor-pointer"
-                style={{ padding: "0.55rem 1rem", borderRadius: "8px" }}
+                className={"admin-static-68255cc6ec bg-transparent text-primary font-semibold text-body border cursor-pointer"}
+
               >
                 Retry
               </button>

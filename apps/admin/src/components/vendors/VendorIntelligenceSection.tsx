@@ -108,8 +108,8 @@ export const VendorIntelligenceSection: React.FC<{ vendorId: string }> = ({
       )}
 
       <div
-        className="grid gap-2"
-        style={{ gridTemplateColumns: "repeat(auto-fit, minmax(125px, 1fr))" }}
+        className={"admin-static-c6b367094c grid gap-2"}
+
       >
         <div className="p-2.5 rounded-sm bg-card-elevated border border-subtle">
           <div className="text-muted">30d Active Days &amp; Velocity</div>

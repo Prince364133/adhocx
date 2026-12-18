@@ -94,13 +94,13 @@ export const FleetShortfallsTab: React.FC<Props> = ({ fleetId, onNotify }) => {
   };
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "13px", fontWeight: 600, color: "var(--text-secondary)" }}>
+    <div className="admin-static-022625b12b">
+      <div className="admin-static-99ebfe3d87">
+        <div className="admin-static-57a1f478d3">
           <IndianRupee size={14} /> Minimum Guarantee & Shortfall Records ({records.length})
         </div>
         <Button variant="primary" size="sm" onClick={() => setShowForm((p) => !p)}>
-          <Plus size={13} style={{ marginRight: "4px" }} />
+          <Plus size={13} className="admin-static-1ac2df864b" />
           {showForm ? "Cancel" : "Log Shortfall"}
         </Button>
       </div>
@@ -108,42 +108,34 @@ export const FleetShortfallsTab: React.FC<Props> = ({ fleetId, onNotify }) => {
       {showForm && (
         <form
           onSubmit={handleSubmit}
-          style={{
-            padding: "14px",
-            backgroundColor: "var(--bg-surface)",
-            border: "1px solid var(--border-subtle)",
-            borderRadius: "8px",
-            display: "flex",
-            flexDirection: "column",
-            gap: "10px",
-          }}
+          className="admin-static-def9a617d4"
         >
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
-            <label style={{ fontSize: "11.5px", color: "var(--text-secondary)" }}>
+          <div className="admin-static-7165868144">
+            <label className="admin-static-958a77dd89">
               Period Start *
               <input
                 type="date"
                 required
                 value={periodStart}
                 onChange={(e) => setPeriodStart(e.target.value)}
-                className="form-input"
-                style={{ marginTop: "4px", width: "100%" }}
+                className={"admin-static-492929b329 form-input"}
+
               />
             </label>
-            <label style={{ fontSize: "11.5px", color: "var(--text-secondary)" }}>
+            <label className="admin-static-958a77dd89">
               Period End *
               <input
                 type="date"
                 required
                 value={periodEnd}
                 onChange={(e) => setPeriodEnd(e.target.value)}
-                className="form-input"
-                style={{ marginTop: "4px", width: "100%" }}
+                className={"admin-static-492929b329 form-input"}
+
               />
             </label>
           </div>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "10px" }}>
-            <label style={{ fontSize: "11.5px", color: "var(--text-secondary)" }}>
+          <div className="admin-static-f657a3a4cf">
+            <label className="admin-static-958a77dd89">
               Minimum Trips *
               <input
                 type="number"
@@ -151,21 +143,21 @@ export const FleetShortfallsTab: React.FC<Props> = ({ fleetId, onNotify }) => {
                 required
                 value={minimumTripsRequired}
                 onChange={(e) => setMinimumTripsRequired(e.target.value)}
-                className="form-input"
-                style={{ marginTop: "4px", width: "100%" }}
+                className={"admin-static-492929b329 form-input"}
+
               />
             </label>
-            <label style={{ fontSize: "11.5px", color: "var(--text-secondary)" }}>
+            <label className="admin-static-958a77dd89">
               Actual Trips *
-              <div style={{ display: "flex", gap: "6px", marginTop: "4px" }}>
+              <div className="admin-static-a5d3b87d12">
                 <input
                   type="number"
                   min={0}
                   required
                   value={actualTripsOffered}
                   onChange={(e) => setActualTripsOffered(e.target.value)}
-                  className="form-input"
-                  style={{ width: "100%" }}
+                  className={"admin-static-b7aa1ec004 form-input"}
+
                 />
                 <Button
                   type="button"
@@ -196,19 +188,19 @@ export const FleetShortfallsTab: React.FC<Props> = ({ fleetId, onNotify }) => {
                 </Button>
               </div>
             </label>
-            <label style={{ fontSize: "11.5px", color: "var(--text-secondary)" }}>
+            <label className="admin-static-958a77dd89">
               Shortfall (Auto)
               <input
                 type="text"
                 readOnly
                 value={`${previewShortfall} trips`}
-                className="form-input"
-                style={{ marginTop: "4px", width: "100%", opacity: 0.85 }}
+                className={"admin-static-f1b3f83b4c form-input"}
+
               />
             </label>
           </div>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
-            <label style={{ fontSize: "11.5px", color: "var(--text-secondary)" }}>
+          <div className="admin-static-7165868144">
+            <label className="admin-static-958a77dd89">
               Compensation (₹)
               <input
                 type="number"
@@ -217,19 +209,19 @@ export const FleetShortfallsTab: React.FC<Props> = ({ fleetId, onNotify }) => {
                 placeholder="e.g. 5000"
                 value={compensationAmount}
                 onChange={(e) => setCompensationAmount(e.target.value)}
-                className="form-input"
-                style={{ marginTop: "4px", width: "100%" }}
+                className={"admin-static-492929b329 form-input"}
+
               />
             </label>
-            <label style={{ fontSize: "11.5px", color: "var(--text-secondary)" }}>
+            <label className="admin-static-958a77dd89">
               Status
               <select
                 value={status}
                 onChange={(e) =>
                   setStatus(e.target.value as "RECORDED" | "APPROVED" | "SETTLED" | "WAIVED")
                 }
-                className="form-input"
-                style={{ marginTop: "4px", width: "100%" }}
+                className={"admin-static-492929b329 form-input"}
+
               >
                 <option value="RECORDED">RECORDED</option>
                 <option value="APPROVED">APPROVED</option>
@@ -245,7 +237,7 @@ export const FleetShortfallsTab: React.FC<Props> = ({ fleetId, onNotify }) => {
             onChange={(e) => setNotes(e.target.value)}
             className="form-input"
           />
-          <div style={{ display: "flex", justifyContent: "flex-end" }}>
+          <div className="admin-static-406e13d184">
             <Button type="submit" variant="primary" size="sm" isLoading={submitting}>
               Save Shortfall Record
             </Button>
@@ -254,62 +246,47 @@ export const FleetShortfallsTab: React.FC<Props> = ({ fleetId, onNotify }) => {
       )}
 
       {loading ? (
-        <div style={{ padding: "24px", textAlign: "center", color: "var(--text-muted)" }}>
+        <div className="admin-static-3dcdcc7210">
           Loading shortfall claims...
         </div>
       ) : records.length === 0 ? (
         <div
-          style={{
-            padding: "28px",
-            textAlign: "center",
-            color: "var(--text-muted)",
-            backgroundColor: "var(--bg-surface)",
-            borderRadius: "8px",
-          }}
+          className="admin-static-b080903c23"
         >
           No shortfall compensation claims have been recorded for this fleet.
         </div>
       ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+        <div className="admin-static-0fbf9e859f">
           {records.map((r) => (
             <div
               key={r.id}
-              style={{
-                padding: "12px 14px",
-                backgroundColor: "var(--bg-surface)",
-                border: "1px solid var(--border-subtle)",
-                borderRadius: "8px",
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                gap: "12px",
-              }}
+              className="admin-static-b7e2dda1fe"
             >
               <div>
-                <div style={{ display: "flex", alignItems: "center", gap: "6px", fontWeight: 600, fontSize: "13px" }}>
+                <div className="admin-static-6b94a38a7e">
                   <Calendar size={12} />
                   {new Date(r.periodStart).toLocaleDateString("en-IN")} –{" "}
                   {new Date(r.periodEnd).toLocaleDateString("en-IN")}
                 </div>
-                <div style={{ fontSize: "12px", color: "var(--text-secondary)", marginTop: "3px" }}>
+                <div className="admin-static-a791d4ade2">
                   Min Required: {r.minimumTripsRequired} · Offered: {r.actualTripsOffered} ·{" "}
                   <strong>Shortfall: {r.shortfallTrips} trips</strong>
                 </div>
                 {r.notes && (
-                  <div style={{ fontSize: "11.5px", color: "var(--text-muted)", marginTop: "2px" }}>
+                  <div className="admin-static-8784b741a2">
                     {r.notes}
                   </div>
                 )}
               </div>
-              <div style={{ textAlign: "right" }}>
+              <div className="admin-static-5f326564a5">
                 <StatusBadge status={r.status} size="sm" />
                 {r.compensationAmount != null && (
-                  <div style={{ fontWeight: 700, fontSize: "14px", marginTop: "4px", color: "var(--color-success)" }}>
+                  <div className="admin-static-34d6b6ad14">
                     ₹{Number(r.compensationAmount).toLocaleString("en-IN")}
                   </div>
                 )}
                 {(r.status === "RECORDED" || r.status === "APPROVED") && (
-                  <div style={{ display: "flex", gap: "6px", justifyContent: "flex-end", marginTop: "6px" }}>
+                  <div className="admin-static-18a1609389">
                     {r.status === "RECORDED" && (
                       <Button
                         type="button"

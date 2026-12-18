@@ -13,25 +13,11 @@ export const AdhocxBrandIcon: React.FC<{
 }> = ({ size = 36, className = "" }) => {
   return (
     <div
-      className={className}
-      style={{
-        width: `${size}px`,
-        height: `${size}px`,
-        borderRadius: "9px",
-        background: "linear-gradient(135deg, #5728B2 0%, #431E8E 100%)",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        fontWeight: 900,
-        fontSize: `${size * 0.44}px`,
-        fontFamily: "'Inter', sans-serif",
-        boxShadow: "0 3px 10px rgba(87, 40, 178, 0.25)",
-        flexShrink: 0,
-        color: "#FFFFFF",
-      }}
+      className={"admin-static-a289761490 " + (className)}
+      style={{width: `${size}px`, height: `${size}px`, fontSize: `${size * 0.44}px`}}
     >
       <span>A</span>
-      <span style={{ color: "#FF5F09" }}>X</span>
+      <span className="admin-static-4a2fb7cde8">X</span>
     </div>
   );
 };
@@ -48,35 +34,22 @@ export const AdhocxBrandLogo: React.FC<AdhocxBrandLogoProps> = ({
 
   return (
     <div
-      className={className}
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        justifyContent: "center",
-        flexShrink: 0,
-        whiteSpace: "nowrap",
-      }}
+      className={"admin-static-b7e14a38fe " + (className)}
+
     >
       <div
-        className="font-black flex items-center"
-        style={{
-          fontSize: `${(size / 36) * 1.55}rem`,
-          letterSpacing: "-0.04em",
-          lineHeight: 1,
-        }}
+        className={"admin-static-97498e97d5 font-black flex items-center"}
+        style={{fontSize: `${(size / 36) * 1.55}rem`}}
       >
         <span className="text-primary">Adhoc</span>
-        <span className="font-black" style={{ color: "#FF5F09" }}>
+        <span className={"admin-static-4a2fb7cde8 font-black"} >
           X
         </span>
       </div>
       {subtitle && (
         <div
-          className="text-muted uppercase font-bold mt-1"
-          style={{
-            fontSize: `${(size / 36) * 0.65}rem`,
-            letterSpacing: "0.14em",
-          }}
+          className={"admin-static-6b41446aba text-muted uppercase font-bold mt-1"}
+          style={{fontSize: `${(size / 36) * 0.65}rem`}}
         >
           {subtitle}
         </div>

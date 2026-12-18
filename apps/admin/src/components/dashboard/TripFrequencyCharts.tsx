@@ -92,27 +92,27 @@ function TripFrequencyPanel({
 
   return (
     <section
-      className="min-w-0 bg-surface border rounded-xl shadow-card"
-      style={{ padding: "1.2rem 1.15rem 1rem" }}
+      className={"admin-static-7053f92ed3 min-w-0 bg-surface border rounded-xl shadow-card"}
+
     >
       <div className="flex justify-between items-start gap-relaxed">
         <div>
           <h3 className="m-0 text-title-sm font-bold text-primary">{title}</h3>
           <p
-            className="text-label text-secondary"
-            style={{ margin: "0.16rem 0 0" }}
+            className={"admin-static-e2681a1013 text-label text-secondary"}
+
           >
             Number of trips created per day; this is not a unique-cab count.
           </p>
         </div>
         <div className="text-right flex-shrink-0">
           <div
-            className="text-title-lg font-bold text-brand tabular-nums"
-            style={{ lineHeight: 1.15 }}
+            className={"admin-static-f2a59f6af5 text-title-lg font-bold text-brand tabular-nums"}
+
           >
             {total.toLocaleString()}
           </div>
-          <div className="mt-snug text-muted" style={{ fontSize: "0.67rem" }}>
+          <div className={"admin-static-cfbf6d85e1 mt-snug text-muted"} >
             total trips
           </div>
         </div>
@@ -126,11 +126,8 @@ function TripFrequencyPanel({
           viewBox={`0 0 ${chartWidth} ${chartHeight}`}
           role="img"
           aria-label={`${title}: ${total} total trips`}
-          className="block w-full"
-          style={{
-            minWidth: data.length > 10 ? 480 : undefined,
-            height: "auto",
-          }}
+          className={"admin-static-95ac678812 block w-full"}
+          style={{minWidth: data.length > 10 ? 480 : undefined}}
         >
           {ticks.map((tick, index) => {
             const y =
@@ -267,11 +264,11 @@ function TripStatusBars({
   return (
     <div
       aria-label="Trips by status"
-      className="flex flex-wrap mt-4 bg-base border border-subtle rounded-lg"
-      style={{ gap: "0.75rem 1.25rem", padding: "0.85rem 1rem" }}
+      className={"admin-static-75a1df36d8 flex flex-wrap mt-4 bg-base border border-subtle rounded-lg"}
+
     >
       {statuses.map(({ status, count }) => (
-        <div key={status} className="min-w-0" style={{ flex: "1 1 130px" }}>
+        <div key={status} className={"admin-static-7bd6a255f7 min-w-0"} >
           <div className="flex justify-between gap-2 mb-tight">
             <span className="overflow-hidden text-ellipsis whitespace-nowrap text-caption font-bold text-secondary">
               {status.replaceAll("_", " ")}
@@ -283,15 +280,12 @@ function TripStatusBars({
           <div
             role="img"
             aria-label={`${status.replaceAll("_", " ")}: ${count} trips`}
-            className="overflow-hidden rounded-full"
-            style={{ height: "0.45rem", background: "var(--border-subtle)" }}
+            className={"admin-static-e90c619de0 overflow-hidden rounded-full"}
+
           >
             <div
-              className="h-full bg-brand"
-              style={{
-                width: `${(count / maxCount) * 100}%`,
-                borderRadius: "inherit",
-              }}
+              className={"admin-static-c58bf52c6b h-full bg-brand"}
+              style={{width: `${(count / maxCount) * 100}%`}}
             />
           </div>
         </div>
@@ -320,8 +314,8 @@ function TripDayReport({
     return (
       <p
         role="alert"
-        className="text-base"
-        style={{ color: "var(--color-error)" }}
+        className={"admin-static-3a81138d9f text-base"}
+
       >
         {error}
       </p>
@@ -331,13 +325,13 @@ function TripDayReport({
 
   return (
     <div
-      className="border-t border-subtle"
-      style={{ marginTop: "1.15rem", paddingTop: "1.15rem" }}
+      className={"admin-static-bd13b5d6d4 border-t border-subtle"}
+
     >
       <div className="flex flex-wrap justify-between gap-2 mb-3">
         <h4
-          className="m-0 font-bold text-primary"
-          style={{ fontSize: "1.04rem" }}
+          className={"admin-static-f1b90f646d m-0 font-bold text-primary"}
+
         >
           Report for {formatDate(report.selectedDay, { dateStyle: "long" })}
         </h4>
@@ -359,11 +353,8 @@ function TripDayReport({
           {report.selectedDayTrips.map((trip) => (
             <div
               key={trip.id}
-              className="grid p-3 bg-base border border-subtle rounded-md"
-              style={{
-                gridTemplateColumns: "minmax(0, 1fr) auto",
-                gap: "0.25rem 1rem",
-              }}
+              className={"admin-static-aff7cf1608 grid p-3 bg-base border border-subtle rounded-md"}
+
             >
               <strong className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-base text-primary">
                 {trip.pickupAddress} → {trip.dropAddress}
@@ -537,15 +528,12 @@ export default function TripFrequencyCharts() {
 
   return (
     <div
-      className="grid mt-snug"
-      style={{
-        gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 340px), 1fr))",
-        gap: "1.15rem",
-      }}
+      className={"admin-static-b55a0b394e grid mt-snug"}
+
     >
       <section
-        className="min-w-0 bg-surface border rounded-xl shadow-card"
-        style={{ padding: "1.2rem 1.15rem 1rem" }}
+        className={"admin-static-7053f92ed3 min-w-0 bg-surface border rounded-xl shadow-card"}
+
       >
         <div className="flex flex-wrap justify-between items-start gap-relaxed">
           <div>
@@ -553,8 +541,8 @@ export default function TripFrequencyCharts() {
               Weekly Cab Usage
             </h3>
             <p
-              className="text-label text-secondary"
-              style={{ margin: "0.2rem 0 0" }}
+              className={"admin-static-f5d3804328 text-label text-secondary"}
+
             >
               Daily trip counts for Monday through Sunday. Select a bar for that
               day&apos;s trips.
@@ -572,8 +560,8 @@ export default function TripFrequencyCharts() {
                   if (event.target.value)
                     setWeeklyAnchorDate(event.target.value);
                 }}
-                className="border rounded-md bg-base text-primary text-control"
-                style={{ padding: "0.3rem 0.45rem" }}
+                className={"admin-static-8c8a731572 border rounded-md bg-base text-primary text-control"}
+
               />
             </label>
           </div>
@@ -581,19 +569,19 @@ export default function TripFrequencyCharts() {
 
         <div className="flex flex-wrap gap-relaxed mt-3">
           <div
-            className="bg-base rounded-md"
-            style={{ padding: "0.52rem 0.72rem" }}
+            className={"admin-static-bd2713c969 bg-base rounded-md"}
+
           >
             <div
-              className="text-muted font-bold uppercase"
-              style={{ fontSize: "0.65rem" }}
+              className={"admin-static-e88fe57ff2 text-muted font-bold uppercase"}
+
             >
               Cab trips this week
             </div>
             <div
               aria-live="polite"
-              className="mt-snug text-brand font-extrabold"
-              style={{ fontSize: "1.02rem" }}
+              className={"admin-static-8f25e70faa mt-snug text-brand font-extrabold"}
+
             >
               {weeklyLoading
                 ? "…"
@@ -608,8 +596,8 @@ export default function TripFrequencyCharts() {
         {weeklyError ? (
           <p
             role="alert"
-            className="mt-4 text-base"
-            style={{ color: "var(--color-error)" }}
+            className={"admin-static-3a81138d9f mt-4 text-base"}
+
           >
             {weeklyError}
           </p>
@@ -620,7 +608,7 @@ export default function TripFrequencyCharts() {
         ) : selectedWeek ? (
           <>
             <div className="w-full overflow-x-auto mt-4">
-              <div style={{ minWidth: 420 }}>
+              <div className="admin-static-fa4ea14077">
                 <TripFrequencyPanel
                   title={`Trips ${formatWeekRange(selectedWeek.start, selectedWeek.end)}`}
                   data={weeklyTrips}
@@ -639,8 +627,8 @@ export default function TripFrequencyCharts() {
         ) : null}
       </section>
       <section
-        className="min-w-0 bg-surface border rounded-xl shadow-card"
-        style={{ padding: "1.2rem 1.15rem 1rem" }}
+        className={"admin-static-7053f92ed3 min-w-0 bg-surface border rounded-xl shadow-card"}
+
       >
         <div className="flex flex-wrap justify-between items-start gap-relaxed">
           <div>
@@ -648,8 +636,8 @@ export default function TripFrequencyCharts() {
               Monthly Trip Report
             </h3>
             <p
-              className="text-label text-secondary"
-              style={{ margin: "0.2rem 0 0" }}
+              className={"admin-static-f5d3804328 text-label text-secondary"}
+
             >
               Select a month and year; select a bar for its trip report.
             </p>
@@ -661,8 +649,8 @@ export default function TripFrequencyCharts() {
                 aria-label="Report month"
                 value={month}
                 onChange={(event) => setMonth(Number(event.target.value))}
-                className="border rounded-md bg-base text-primary text-control"
-                style={{ padding: "0.3rem 0.45rem" }}
+                className={"admin-static-8c8a731572 border rounded-md bg-base text-primary text-control"}
+
               >
                 {monthNames.map((name, index) => (
                   <option key={name} value={index + 1}>
@@ -690,8 +678,8 @@ export default function TripFrequencyCharts() {
                   )
                     setYear(nextYear);
                 }}
-                className="border rounded-md bg-base text-primary text-control"
-                style={{ width: "4.8rem", padding: "0.3rem 0.45rem" }}
+                className={"admin-static-7cf537d22c border rounded-md bg-base text-primary text-control"}
+
               />
             </label>
           </div>
@@ -699,19 +687,19 @@ export default function TripFrequencyCharts() {
 
         <div className="flex flex-wrap gap-relaxed mt-3">
           <div
-            className="bg-base rounded-md"
-            style={{ padding: "0.52rem 0.72rem" }}
+            className={"admin-static-bd2713c969 bg-base rounded-md"}
+
           >
             <div
-              className="text-muted font-bold uppercase"
-              style={{ fontSize: "0.65rem" }}
+              className={"admin-static-e88fe57ff2 text-muted font-bold uppercase"}
+
             >
               Trips this month
             </div>
             <div
               aria-live="polite"
-              className="mt-snug text-brand font-extrabold"
-              style={{ fontSize: "1.02rem" }}
+              className={"admin-static-8f25e70faa mt-snug text-brand font-extrabold"}
+
             >
               {loading
                 ? "…"
@@ -722,8 +710,8 @@ export default function TripFrequencyCharts() {
         {error ? (
           <p
             role="alert"
-            className="mt-4 text-base"
-            style={{ color: "var(--color-error)" }}
+            className={"admin-static-3a81138d9f mt-4 text-base"}
+
           >
             {error}
           </p>
@@ -734,7 +722,7 @@ export default function TripFrequencyCharts() {
         ) : (
           <>
             <div className="w-full overflow-x-auto mt-4">
-              <div style={{ minWidth: 480 }}>
+              <div className="admin-static-161f36ec72">
                 <TripFrequencyPanel
                   title={`${monthNames[month - 1]} ${year}`}
                   data={monthlyTrips}

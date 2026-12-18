@@ -898,25 +898,14 @@ export function DynamicDistancePricingSection() {
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+    <div className="admin-static-49876955d3">
       {/* Alert Banner */}
       {alert && (
         <div
-          style={{
-            padding: '0.75rem 1rem',
-            borderRadius: 'var(--radius-md)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            background: alert.type === 'success' ? 'rgba(16, 185, 129, 0.12)' : 'rgba(239, 68, 68, 0.12)',
-            border: `1px solid ${alert.type === 'success' ? 'rgba(16, 185, 129, 0.3)' : 'rgba(239, 68, 68, 0.3)'}`,
-            color: alert.type === 'success' ? 'var(--color-success)' : 'var(--color-danger)',
-            fontSize: '0.8125rem',
-            fontWeight: 500,
-          }}
+          className="admin-static-fd3f23bce0" style={{background: alert.type === 'success' ? 'rgba(16, 185, 129, 0.12)' : 'rgba(239, 68, 68, 0.12)', border: `1px solid ${alert.type === 'success' ? 'rgba(16, 185, 129, 0.3)' : 'rgba(239, 68, 68, 0.3)'}`, color: alert.type === 'success' ? 'var(--color-success)' : 'var(--color-danger)'}}
         >
           <span>{alert.message}</span>
-          <button onClick={() => setAlert(null)} style={{ background: 'transparent', border: 'none', color: 'inherit', cursor: 'pointer' }}>
+          <button onClick={() => setAlert(null)} className="admin-static-349dfe026b">
             ✕
           </button>
         </div>
@@ -924,35 +913,15 @@ export function DynamicDistancePricingSection() {
 
       {/* Top Controls & Plan Version Selector */}
       <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          gap: '1rem',
-          flexWrap: 'wrap',
-          background: 'var(--bg-card)',
-          padding: '1rem 1.25rem',
-          borderRadius: 'var(--radius-lg)',
-          border: '1px solid var(--border)',
-        }}
+        className="admin-static-a31ab45e94"
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
+        <div className="admin-static-6f0c8d06a5">
           <div>
-            <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontWeight: 600, textTransform: 'uppercase' }}>Active Rate Plan</div>
+            <div className="admin-static-2d70e950bd">Active Rate Plan</div>
             <select
               value={selectedPlanId}
               onChange={(e) => setSelectedPlanId(e.target.value)}
-              style={{
-                marginTop: '0.25rem',
-                padding: '0.45rem 0.85rem',
-                borderRadius: 'var(--radius-md)',
-                background: 'var(--bg-surface-elevated)',
-                border: '1px solid var(--border)',
-                color: 'var(--text-primary)',
-                fontWeight: 700,
-                fontSize: '0.85rem',
-                minWidth: '240px',
-              }}
+              className="admin-static-78744a44be"
             >
               {plans.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -963,28 +932,21 @@ export function DynamicDistancePricingSection() {
           </div>
 
           {activePlan && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '1.25rem' }}>
+            <div className="admin-static-e5b5f83fb9">
               <StatusBadge status={activePlan.status} size="sm" showPulse={activePlan.status === 'ACTIVE'} />
               <span
-                style={{
-                  fontSize: '0.72rem',
-                  padding: '0.2rem 0.5rem',
-                  borderRadius: 'var(--radius-xs)',
-                  background: 'rgba(91, 66, 243, 0.12)',
-                  color: 'var(--brand-primary)',
-                  fontWeight: 800,
-                }}
+                className="admin-static-a76a8146db"
               >
                 Category: {activePlan.vehicleCategory}
               </span>
-              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+              <span className="admin-static-73ea0f3714">
                 Effective: {new Date(activePlan.effectiveFrom).toLocaleDateString()}
               </span>
             </div>
           )}
         </div>
 
-        <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
+        <div className="admin-static-8d552c701e">
           <Button variant="secondary" size="sm" leftIcon={<History size={14} />} onClick={handleOpenAudit}>
             Audit Trail
           </Button>
@@ -1006,33 +968,20 @@ export function DynamicDistancePricingSection() {
 
       {/* Which plan prices each category right now */}
       <div
-        style={{
-          display: 'flex',
-          gap: '0.5rem',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          fontSize: '0.8125rem',
-          color: 'var(--text-secondary)',
-        }}
+        className="admin-static-0bfb6103a5"
       >
-        <strong style={{ color: 'var(--text-primary)' }}>Live Authoritative Engines:</strong>
+        <strong className="admin-static-1552366efe">Live Authoritative Engines:</strong>
         {loading ? (
           <span>Loading plans...</span>
         ) : livePlans.length === 0 ? (
-          <span style={{ color: 'var(--color-danger)', fontWeight: 600 }}>
+          <span className="admin-static-44956eea42">
             No plan is active, so no trip can be quoted. Publish a plan to start.
           </span>
         ) : (
           livePlans.map((p) => (
             <span
               key={p.id}
-              style={{
-                padding: '0.2rem 0.6rem',
-                borderRadius: 'var(--radius-xs)',
-                border: '1px solid var(--border)',
-                background: 'var(--bg-card)',
-                fontWeight: 600,
-              }}
+              className="admin-static-e39b1902c8"
             >
               {p.vehicleCategory === 'ALL' ? 'All other categories (ALL)' : p.vehicleCategory}: v{p.version}
             </span>
@@ -1042,16 +991,16 @@ export function DynamicDistancePricingSection() {
 
       {/* CARD 1: Peak & Non-Peak Timing Schedule Configuration */}
       <Card>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem', marginBottom: '1rem' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-            <div style={{ width: '36px', height: '36px', borderRadius: 'var(--radius-md)', background: 'rgba(99, 102, 241, 0.12)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <div className="admin-static-16dcbdcd57">
+          <div className="admin-static-1868a269f6">
+            <div className="admin-static-1012231d57">
               <Clock size={18} color="#6366F1" />
             </div>
             <div>
-              <h3 style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>
+              <h3 className="admin-static-fcaaf35379">
                 Peak Hours Schedule &amp; Anti-Collapse Guard
               </h3>
-              <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', margin: '0.15rem 0 0 0' }}>
+              <p className="admin-static-99506618cf">
                 Define high-demand time slots. All remaining hours of the 24h day automatically resolve to Non-Peak rates with 0 collision.
               </p>
             </div>
@@ -1070,15 +1019,15 @@ export function DynamicDistancePricingSection() {
         </div>
 
         {/* Visual 24-Hour Timeline Bar */}
-        <div style={{ background: 'var(--bg-surface-elevated)', padding: '0.85rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.7rem', color: 'var(--text-muted)', marginBottom: '0.4rem', fontWeight: 600 }}>
+        <div className="admin-static-c170517f95">
+          <div className="admin-static-b0bc96b641">
             <span>00:00 (Midnight)</span>
             <span>06:00 (Morning)</span>
             <span>12:00 (Noon)</span>
             <span>18:00 (Evening)</span>
             <span>24:00 (Night)</span>
           </div>
-          <div style={{ height: '22px', borderRadius: 'var(--radius-sm)', background: 'rgba(255, 255, 255, 0.05)', position: 'relative', overflow: 'hidden', border: '1px solid var(--border)' }}>
+          <div className="admin-static-0a7f1f9b46">
             {peakWindows.map((w, idx) => {
               const [sh, sm] = (w.start || '00:00').split(':').map(Number);
               const [eh, em] = (w.end || '00:00').split(':').map(Number);
@@ -1091,46 +1040,28 @@ export function DynamicDistancePricingSection() {
                 <div
                   key={idx}
                   title={`${w.label || 'Peak'}: ${w.start} – ${w.end}`}
-                  style={{
-                    position: 'absolute',
-                    left: `${leftPct}%`,
-                    width: `${widthPct}%`,
-                    top: 0,
-                    bottom: 0,
-                    background: 'linear-gradient(90deg, #6366F1, #8B5CF6)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    color: '#fff',
-                    fontSize: '0.65rem',
-                    fontWeight: 800,
-                    overflow: 'hidden',
-                    whiteSpace: 'nowrap',
-                    textOverflow: 'ellipsis',
-                    padding: '0 4px',
-                    boxShadow: '0 0 8px rgba(99, 102, 241, 0.4)',
-                  }}
+                  className="admin-static-2ba013d1b1" style={{left: `${leftPct}%`, width: `${widthPct}%`}}
                 >
                   ⚡ {w.label || 'Peak'}
                 </div>
               );
             })}
           </div>
-          <div style={{ display: 'flex', gap: '1.25rem', marginTop: '0.75rem', flexWrap: 'wrap', alignItems: 'center', fontSize: '0.78rem' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-              <span style={{ width: '10px', height: '10px', borderRadius: '50%', background: '#6366F1' }} />
-              <strong style={{ color: 'var(--text-primary)' }}>Configured Peak Slots:</strong>
+          <div className="admin-static-b3d2fa479c">
+            <div className="admin-static-9f33c05232">
+              <span className="admin-static-27e8b2ec66" />
+              <strong className="admin-static-1552366efe">Configured Peak Slots:</strong>
               {peakWindows.map((w, idx) => (
-                <span key={idx} style={{ padding: '0.15rem 0.5rem', borderRadius: 'var(--radius-xs)', background: 'rgba(99, 102, 241, 0.12)', color: '#818CF8', fontWeight: 700 }}>
+                <span key={idx} className="admin-static-29b7090e3c">
                   {w.label}: {w.start}–{w.end}
                 </span>
               ))}
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', color: 'var(--text-muted)' }}>
-              <span style={{ width: '10px', height: '10px', borderRadius: '50%', background: 'rgba(255,255,255,0.2)' }} />
+            <div className="admin-static-9dcb8eb387">
+              <span className="admin-static-b8a0be06db" />
               <span>Non-Peak: All other hours</span>
             </div>
-            <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: '0.35rem', color: 'var(--color-success)', fontWeight: 700, fontSize: '0.72rem' }}>
+            <div className="admin-static-6dea7a7873">
               <CheckCircle2 size={13} /> Anti-Collapse Validated (0 Collision)
             </div>
           </div>
@@ -1140,34 +1071,34 @@ export function DynamicDistancePricingSection() {
       {/* CARD 2: Condition-Based Rate Cards Dashboard */}
       <Card>
         {/* Top Header of Card 2 */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', borderBottom: '1px solid var(--border)', paddingBottom: '1rem', marginBottom: '1.25rem' }}>
+        <div className="admin-static-9bdc5f4edd">
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <div className="admin-static-62d18a3e1f">
               <Layers size={18} color="var(--brand-primary)" />
-              <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>
+              <h3 className="admin-static-a5d762da7b">
                 Enterprise Rate Cards & Margins
               </h3>
-              <span style={{ fontSize: '0.72rem', fontWeight: 700, padding: '0.15rem 0.5rem', borderRadius: 'var(--radius-xs)', background: 'rgba(99, 102, 241, 0.15)', color: 'var(--brand-primary)' }}>
+              <span className="admin-static-9adc4a7592">
                 {activePlan?.vehicleCategory || 'ALL'} CATEGORY
               </span>
             </div>
-            <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', margin: '0.2rem 0 0 0' }}>
+            <p className="admin-static-a87fa4f65f">
               Side-by-side Vendor billing, Driver payouts, Security Escort add-ons, and Platform Net Profitability.
             </p>
           </div>
 
-          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-            <Link href="/pricing/matrix?role=vendor" style={{ textDecoration: 'none' }}>
+          <div className="admin-static-1d29260bec">
+            <Link href="/pricing/matrix?role=vendor" className="admin-static-140a806f1a">
               <Button variant="primary" size="sm" leftIcon={<Building2 size={13} />}>
                 Vendor Matrix Workspace
               </Button>
             </Link>
-            <Link href="/pricing/matrix?role=driver" style={{ textDecoration: 'none' }}>
+            <Link href="/pricing/matrix?role=driver" className="admin-static-140a806f1a">
               <Button variant="secondary" size="sm" leftIcon={<Car size={13} />}>
                 Driver Matrix Workspace
               </Button>
             </Link>
-            <Link href="/pricing/matrix?role=unified" style={{ textDecoration: 'none' }}>
+            <Link href="/pricing/matrix?role=unified" className="admin-static-140a806f1a">
               <Button variant="outline" size="sm" leftIcon={<Layers size={13} />}>
                 Full Slabs Matrix (200km)
               </Button>
@@ -1177,48 +1108,39 @@ export function DynamicDistancePricingSection() {
 
         {/* Content: Condition-Based Slabs Grid */}
         {(!activePlan || activePlan.slabs.length === 0) ? (
-          <div style={{ padding: '3rem 1rem', textAlign: 'center', color: 'var(--text-muted)' }}>
+          <div className="admin-static-bc513edd9d">
             No distance rate cards configured. Click Customize as Draft to initialize bands.
           </div>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+          <div className="admin-static-203e0508dc">
             {/* Master Rule Overview: Dual Cards for Vendor Billing & Driver Payout */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '1.25rem' }}>
+            <div className="admin-static-3ec0340988">
               {/* Card 1: Vendor Rate Structure (Client Billing) */}
               <div
-                style={{
-                  background: 'linear-gradient(135deg, rgba(99, 102, 241, 0.08) 0%, rgba(99, 102, 241, 0.02) 100%)',
-                  borderRadius: 'var(--radius-lg)',
-                  border: '1px solid rgba(99, 102, 241, 0.25)',
-                  padding: '1.25rem',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '1rem',
-                  position: 'relative',
-                }}
+                className="admin-static-5939bbdd03"
               >
                 {/* Card Header */}
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-                    <div style={{ width: '38px', height: '38px', borderRadius: 'var(--radius-md)', background: 'rgba(99, 102, 241, 0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <div className="admin-static-99ebfe3d87">
+                  <div className="admin-static-1f5b08bd91">
+                    <div className="admin-static-9f87aa3e7e">
                       <Building2 size={20} color="var(--brand-primary)" />
                     </div>
                     <div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                        <h4 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+                      <div className="admin-static-62d18a3e1f">
+                        <h4 className="admin-static-55a7f41645">
                           Vendor Rate Card
                         </h4>
-                        <span style={{ fontSize: '0.68rem', fontWeight: 800, padding: '0.15rem 0.5rem', borderRadius: 'var(--radius-xs)', background: 'rgba(99, 102, 241, 0.2)', color: '#818CF8' }}>
+                        <span className="admin-static-7783b2bb95">
                           CLIENT BILLING
                         </span>
                       </div>
-                      <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)', marginTop: '0.15rem' }}>
+                      <div className="admin-static-bf94ed197a">
                         What enterprise clients are billed for trips
                       </div>
                     </div>
                   </div>
-                  <div style={{ display: 'flex', gap: '0.4rem' }}>
-                    <Link href="/pricing/matrix?role=vendor" style={{ textDecoration: 'none' }}>
+                  <div className="admin-static-a4e7c25da0">
+                    <Link href="/pricing/matrix?role=vendor" className="admin-static-140a806f1a">
                       <Button
                         variant="primary"
                         size="sm"
@@ -1239,40 +1161,40 @@ export function DynamicDistancePricingSection() {
                 </div>
 
                 {/* Dual Rule Highlights */}
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                <div className="admin-static-cd7e8dfe73">
                   {/* Base Tier Box */}
-                  <div style={{ background: 'var(--bg-card)', padding: '0.9rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)' }}>
-                    <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700 }}>
+                  <div className="admin-static-83f440b78b">
+                    <div className="admin-static-6589dac661">
                       Initial Base Fare (0 - {derivedRules.baseKm} km)
                     </div>
-                    <div style={{ marginTop: '0.35rem', display: 'flex', alignItems: 'baseline', gap: '0.4rem' }}>
-                      <span style={{ fontSize: '1.5rem', fontWeight: 900, color: 'var(--text-primary)' }}>
+                    <div className="admin-static-0a19c93596">
+                      <span className="admin-static-674f138295">
                         {inr(derivedRules.vendorBaseStd)}
                       </span>
-                      <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>standard</span>
+                      <span className="admin-static-a8a909bc54">standard</span>
                     </div>
-                    <div style={{ marginTop: '0.35rem', display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.78rem', color: '#818CF8', fontWeight: 700 }}>
+                    <div className="admin-static-91302354bd">
                       <Zap size={13} /> Peak: {inr(derivedRules.vendorBasePeak)}
-                      <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 500 }}>
+                      <span className="admin-static-0bbbdbd8fb">
                         (+{inr(derivedRules.vendorBasePeak - derivedRules.vendorBaseStd)} extra)
                       </span>
                     </div>
                   </div>
 
                   {/* Step Increment Box */}
-                  <div style={{ background: 'var(--bg-card)', padding: '0.9rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)' }}>
-                    <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700 }}>
+                  <div className="admin-static-83f440b78b">
+                    <div className="admin-static-6589dac661">
                       Distance Steps (+{derivedRules.stepKm} km)
                     </div>
-                    <div style={{ marginTop: '0.35rem', display: 'flex', alignItems: 'baseline', gap: '0.4rem' }}>
-                      <span style={{ fontSize: '1.5rem', fontWeight: 900, color: 'var(--text-primary)' }}>
+                    <div className="admin-static-0a19c93596">
+                      <span className="admin-static-674f138295">
                         +{inr(derivedRules.vendorStepStd)}
                       </span>
-                      <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>/ step</span>
+                      <span className="admin-static-a8a909bc54">/ step</span>
                     </div>
-                    <div style={{ marginTop: '0.35rem', display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.78rem', color: '#818CF8', fontWeight: 700 }}>
+                    <div className="admin-static-91302354bd">
                       <Zap size={13} /> Peak: +{inr(derivedRules.vendorStepPeak)}
-                      <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 500 }}>
+                      <span className="admin-static-0bbbdbd8fb">
                         (+{inr(derivedRules.vendorStepPeak - derivedRules.vendorStepStd)} extra)
                       </span>
                     </div>
@@ -1280,90 +1202,81 @@ export function DynamicDistancePricingSection() {
                 </div>
 
                 {/* Security Escort Add-on (Client Charge) */}
-                <div style={{ background: 'var(--bg-card)', padding: '0.9rem', borderRadius: 'var(--radius-md)', border: '1px solid rgba(99, 102, 241, 0.25)' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.4rem' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.78rem', fontWeight: 800, color: 'var(--brand-primary)' }}>
+                <div className="admin-static-8d259fe57d">
+                  <div className="admin-static-2089a65f7c">
+                    <div className="admin-static-46d7928b63">
                       <ShieldCheck size={14} /> Security Escort Add-on
                     </div>
-                    <span style={{ fontSize: '0.65rem', fontWeight: 800, padding: '0.1rem 0.4rem', borderRadius: 'var(--radius-xs)', background: 'rgba(99, 102, 241, 0.15)', color: 'var(--brand-primary)' }}>
+                    <span className="admin-static-725c85f268">
                       CLIENT CHARGE
                     </span>
                   </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                  <div className="admin-static-cd7e8dfe73">
                     <div>
-                      <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700 }}>
+                      <div className="admin-static-62369cdd77">
                         Base Escort (0 - {derivedRules.baseKm} km)
                       </div>
-                      <div style={{ marginTop: '0.2rem', display: 'flex', alignItems: 'baseline', gap: '0.35rem' }}>
-                        <span style={{ fontSize: '1.25rem', fontWeight: 900, color: 'var(--text-primary)' }}>
+                      <div className="admin-static-8dee1f29c1">
+                        <span className="admin-static-f904e62885">
                           {inr(derivedRules.escortBaseVendor)}
                         </span>
-                        <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>standard</span>
+                        <span className="admin-static-ec6a7cedf9">standard</span>
                       </div>
                     </div>
                     <div>
-                      <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700 }}>
+                      <div className="admin-static-62369cdd77">
                         Escort Steps (+{derivedRules.stepKm} km)
                       </div>
-                      <div style={{ marginTop: '0.2rem', display: 'flex', alignItems: 'baseline', gap: '0.35rem' }}>
-                        <span style={{ fontSize: '1.25rem', fontWeight: 900, color: 'var(--text-primary)' }}>
+                      <div className="admin-static-8dee1f29c1">
+                        <span className="admin-static-f904e62885">
                           +{inr(derivedRules.escortStepVendor)}
                         </span>
-                        <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>/ step</span>
+                        <span className="admin-static-ec6a7cedf9">/ step</span>
                       </div>
                     </div>
                   </div>
-                  <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: '0.4rem', borderTop: '1px dashed var(--border)', paddingTop: '0.35rem' }}>
+                  <div className="admin-static-c83e2753fb">
                     Formula: ₹{derivedRules.escortBaseVendor} base (0–{derivedRules.baseKm} km) + ₹{derivedRules.escortStepVendor} per {derivedRules.stepKm} km step thereafter.
                   </div>
                 </div>
 
                 {/* Formula Footnote */}
-                <div style={{ fontSize: '0.73rem', color: 'var(--text-muted)', background: 'rgba(0,0,0,0.15)', padding: '0.5rem 0.75rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)' }}>
+                <div className="admin-static-02def507a8">
                   <strong>Pricing Formula:</strong> Standard = ₹{derivedRules.vendorBaseStd} base + ₹{derivedRules.vendorStepStd} per {derivedRules.stepKm}km step. Peak = ₹{derivedRules.vendorBasePeak} base + ₹{derivedRules.vendorStepPeak} per {derivedRules.stepKm}km step.
                 </div>
               </div>
 
               {/* Card 2: Driver Rate Structure (Driver Payout) */}
               <div
-                style={{
-                  background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.08) 0%, rgba(16, 185, 129, 0.02) 100%)',
-                  borderRadius: 'var(--radius-lg)',
-                  border: '1px solid rgba(16, 185, 129, 0.25)',
-                  padding: '1.25rem',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '1rem',
-                  position: 'relative',
-                }}
+                className="admin-static-61753df278"
               >
                 {/* Card Header */}
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-                    <div style={{ width: '38px', height: '38px', borderRadius: 'var(--radius-md)', background: 'rgba(16, 185, 129, 0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <div className="admin-static-99ebfe3d87">
+                  <div className="admin-static-1f5b08bd91">
+                    <div className="admin-static-0b928d9bf2">
                       <Car size={20} color="var(--color-success)" />
                     </div>
                     <div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                        <h4 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+                      <div className="admin-static-62d18a3e1f">
+                        <h4 className="admin-static-55a7f41645">
                           Driver Rate Card
                         </h4>
-                        <span style={{ fontSize: '0.68rem', fontWeight: 800, padding: '0.15rem 0.5rem', borderRadius: 'var(--radius-xs)', background: 'rgba(16, 185, 129, 0.2)', color: 'var(--color-success)' }}>
+                        <span className="admin-static-e324c41340">
                           DRIVER PAYOUT
                         </span>
                       </div>
-                      <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)', marginTop: '0.15rem' }}>
+                      <div className="admin-static-bf94ed197a">
                         Guaranteed trip earnings credited to driver partners
                       </div>
                     </div>
                   </div>
-                  <div style={{ display: 'flex', gap: '0.4rem' }}>
-                    <Link href="/pricing/matrix?role=driver" style={{ textDecoration: 'none' }}>
+                  <div className="admin-static-a4e7c25da0">
+                    <Link href="/pricing/matrix?role=driver" className="admin-static-140a806f1a">
                       <Button
                         variant="secondary"
                         size="sm"
                         leftIcon={<Layers size={13} />}
-                        style={{ borderColor: 'rgba(16, 185, 129, 0.4)', color: 'var(--color-success)' }}
+                        className="admin-static-2648172f72"
                       >
                         Open Full Matrix →
                       </Button>
@@ -1380,40 +1293,40 @@ export function DynamicDistancePricingSection() {
                 </div>
 
                 {/* Dual Rule Highlights */}
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                <div className="admin-static-cd7e8dfe73">
                   {/* Base Tier Box */}
-                  <div style={{ background: 'var(--bg-card)', padding: '0.9rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)' }}>
-                    <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700 }}>
+                  <div className="admin-static-83f440b78b">
+                    <div className="admin-static-6589dac661">
                       Initial Base Payout (0 - {derivedRules.baseKm} km)
                     </div>
-                    <div style={{ marginTop: '0.35rem', display: 'flex', alignItems: 'baseline', gap: '0.4rem' }}>
-                      <span style={{ fontSize: '1.5rem', fontWeight: 900, color: 'var(--color-success)' }}>
+                    <div className="admin-static-0a19c93596">
+                      <span className="admin-static-5efccf84a5">
                         {inr(derivedRules.driverBaseStd)}
                       </span>
-                      <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>standard</span>
+                      <span className="admin-static-a8a909bc54">standard</span>
                     </div>
-                    <div style={{ marginTop: '0.35rem', display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.78rem', color: '#818CF8', fontWeight: 700 }}>
+                    <div className="admin-static-91302354bd">
                       <Zap size={13} /> Peak: {inr(derivedRules.driverBasePeak)}
-                      <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 500 }}>
+                      <span className="admin-static-0bbbdbd8fb">
                         (+{inr(derivedRules.driverBasePeak - derivedRules.driverBaseStd)} extra)
                       </span>
                     </div>
                   </div>
 
                   {/* Step Increment Box */}
-                  <div style={{ background: 'var(--bg-card)', padding: '0.9rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)' }}>
-                    <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700 }}>
+                  <div className="admin-static-83f440b78b">
+                    <div className="admin-static-6589dac661">
                       Distance Steps (+{derivedRules.stepKm} km)
                     </div>
-                    <div style={{ marginTop: '0.35rem', display: 'flex', alignItems: 'baseline', gap: '0.4rem' }}>
-                      <span style={{ fontSize: '1.5rem', fontWeight: 900, color: 'var(--color-success)' }}>
+                    <div className="admin-static-0a19c93596">
+                      <span className="admin-static-5efccf84a5">
                         +{inr(derivedRules.driverStepStd)}
                       </span>
-                      <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>/ step</span>
+                      <span className="admin-static-a8a909bc54">/ step</span>
                     </div>
-                    <div style={{ marginTop: '0.35rem', display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.78rem', color: '#818CF8', fontWeight: 700 }}>
+                    <div className="admin-static-91302354bd">
                       <Zap size={13} /> Peak: +{inr(derivedRules.driverStepPeak)}
-                      <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)', fontWeight: 500 }}>
+                      <span className="admin-static-0bbbdbd8fb">
                         (+{inr(derivedRules.driverStepPeak - derivedRules.driverStepStd)} extra)
                       </span>
                     </div>
@@ -1422,7 +1335,7 @@ export function DynamicDistancePricingSection() {
 
 
                 {/* Formula Footnote */}
-                <div style={{ fontSize: '0.73rem', color: 'var(--text-muted)', background: 'rgba(0,0,0,0.15)', padding: '0.5rem 0.75rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)' }}>
+                <div className="admin-static-02def507a8">
                   <strong>Payout Formula:</strong> Standard = ₹{derivedRules.driverBaseStd} base + ₹{derivedRules.driverStepStd} per {derivedRules.stepKm}km step. Peak = ₹{derivedRules.driverBasePeak} base + ₹{derivedRules.driverStepPeak} per {derivedRules.stepKm}km step.
                 </div>
               </div>
@@ -1430,72 +1343,64 @@ export function DynamicDistancePricingSection() {
 
             {/* Box 3: Platform Net Margin & Profitability Engine */}
             <div
-              style={{
-                background: 'linear-gradient(135deg, rgba(56, 189, 248, 0.08) 0%, rgba(99, 102, 241, 0.05) 100%)',
-                borderRadius: 'var(--radius-lg)',
-                border: '1px solid rgba(56, 189, 248, 0.3)',
-                padding: '1.25rem',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '1rem',
-              }}
+              className="admin-static-7fd71f5eff"
             >
               {/* Box 3 Header */}
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-                  <div style={{ width: '38px', height: '38px', borderRadius: 'var(--radius-md)', background: 'rgba(56, 189, 248, 0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <div className="admin-static-169ae34944">
+                <div className="admin-static-1f5b08bd91">
+                  <div className="admin-static-1aec5d44ee">
                     <TrendingUp size={20} color="#38BDF8" />
                   </div>
                   <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                      <h4 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+                    <div className="admin-static-62d18a3e1f">
+                      <h4 className="admin-static-55a7f41645">
                         Platform Net Margin & Profitability Engine
                       </h4>
-                      <span style={{ fontSize: '0.68rem', fontWeight: 800, padding: '0.15rem 0.5rem', borderRadius: 'var(--radius-xs)', background: 'rgba(56, 189, 248, 0.2)', color: '#38BDF8' }}>
+                      <span className="admin-static-13c0cfb2dc">
                         NET REVENUE TAKE RATE
                       </span>
                     </div>
-                    <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)', marginTop: '0.15rem' }}>
+                    <div className="admin-static-bf94ed197a">
                       Exact profit retained by AdhocX across standard travel fares, peak surges, and security escort add-ons.
                     </div>
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: 'rgba(16, 185, 129, 0.1)', border: '1px solid rgba(16, 185, 129, 0.3)', padding: '0.35rem 0.75rem', borderRadius: 'var(--radius-md)' }}>
+                <div className="admin-static-e4dbf6730a">
                   <ShieldCheck size={14} color="var(--color-success)" />
-                  <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--color-success)' }}>
+                  <span className="admin-static-2ad0ccd76a">
                     Anti-Collapse Guard Active (0 Negative Margins)
                   </span>
                 </div>
               </div>
 
               {/* 4 Margin Column Cards */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: '0.75rem' }}>
+              <div className="admin-static-7765a78a15">
                 {/* Metric 1: Standard Ride Margin */}
-                <div style={{ background: 'var(--bg-card)', padding: '0.85rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)' }}>
-                  <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, display: 'flex', justifyContent: 'space-between' }}>
+                <div className="admin-static-cb282ee591">
+                  <div className="admin-static-12523a7233">
                     <span>Standard Ride Margin</span>
-                    <span style={{ color: 'var(--color-success)' }}>Non-Peak</span>
+                    <span className="admin-static-2ca33e2c82">Non-Peak</span>
                   </div>
-                  <div style={{ marginTop: '0.5rem' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-                      <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Base (0–{derivedRules.baseKm} km):</span>
-                      <div style={{ textAlign: 'right' }}>
-                        <span style={{ fontSize: '1.15rem', fontWeight: 900, color: '#38BDF8' }}>
+                  <div className="admin-static-acd4d17059">
+                    <div className="admin-static-f42fa6d79f">
+                      <span className="admin-static-576e21a9b3">Base (0–{derivedRules.baseKm} km):</span>
+                      <div className="admin-static-5f326564a5">
+                        <span className="admin-static-e379d2b773">
                           +{inr(derivedRules.rideBaseMarginStd)}
                         </span>
-                        <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--color-success)', marginLeft: '0.35rem' }}>
+                        <span className="admin-static-74032963d3">
                           ({derivedRules.rideBaseMarginStdPct}%)
                         </span>
                       </div>
                     </div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginTop: '0.35rem' }}>
-                      <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Steps (+{derivedRules.stepKm} km):</span>
-                      <div style={{ textAlign: 'right' }}>
-                        <span style={{ fontSize: '1.05rem', fontWeight: 800, color: '#38BDF8' }}>
+                    <div className="admin-static-924dadc191">
+                      <span className="admin-static-576e21a9b3">Steps (+{derivedRules.stepKm} km):</span>
+                      <div className="admin-static-5f326564a5">
+                        <span className="admin-static-49f721dfba">
                           +{inr(derivedRules.rideStepMarginStd)}
                         </span>
-                        <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--color-success)', marginLeft: '0.35rem' }}>
+                        <span className="admin-static-74032963d3">
                           ({derivedRules.rideStepMarginStdPct}%)
                         </span>
                       </div>
@@ -1504,30 +1409,30 @@ export function DynamicDistancePricingSection() {
                 </div>
 
                 {/* Metric 2: Peak Ride Margin */}
-                <div style={{ background: 'var(--bg-card)', padding: '0.85rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)' }}>
-                  <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, display: 'flex', justifyContent: 'space-between' }}>
+                <div className="admin-static-cb282ee591">
+                  <div className="admin-static-12523a7233">
                     <span>Peak Ride Margin</span>
-                    <span style={{ color: '#F59E0B' }}>⚡ Peak Hours</span>
+                    <span className="admin-static-67a9f3ad04">⚡ Peak Hours</span>
                   </div>
-                  <div style={{ marginTop: '0.5rem' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-                      <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Peak Base:</span>
-                      <div style={{ textAlign: 'right' }}>
-                        <span style={{ fontSize: '1.15rem', fontWeight: 900, color: '#F59E0B' }}>
+                  <div className="admin-static-acd4d17059">
+                    <div className="admin-static-f42fa6d79f">
+                      <span className="admin-static-576e21a9b3">Peak Base:</span>
+                      <div className="admin-static-5f326564a5">
+                        <span className="admin-static-22a39c8649">
                           +{inr(derivedRules.rideBaseMarginPeak)}
                         </span>
-                        <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#F59E0B', marginLeft: '0.35rem' }}>
+                        <span className="admin-static-723f80772d">
                           ({derivedRules.rideBaseMarginPeakPct}%)
                         </span>
                       </div>
                     </div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginTop: '0.35rem' }}>
-                      <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Peak Steps:</span>
-                      <div style={{ textAlign: 'right' }}>
-                        <span style={{ fontSize: '1.05rem', fontWeight: 800, color: '#F59E0B' }}>
+                    <div className="admin-static-924dadc191">
+                      <span className="admin-static-576e21a9b3">Peak Steps:</span>
+                      <div className="admin-static-5f326564a5">
+                        <span className="admin-static-c7d2b5d502">
                           +{inr(derivedRules.rideStepMarginPeak)}
                         </span>
-                        <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#F59E0B', marginLeft: '0.35rem' }}>
+                        <span className="admin-static-723f80772d">
                           ({derivedRules.rideStepMarginPeakPct}%)
                         </span>
                       </div>
@@ -1536,30 +1441,30 @@ export function DynamicDistancePricingSection() {
                 </div>
 
                 {/* Metric 3: Security Escort Margin */}
-                <div style={{ background: 'var(--bg-card)', padding: '0.85rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)' }}>
-                  <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, display: 'flex', justifyContent: 'space-between' }}>
+                <div className="admin-static-cb282ee591">
+                  <div className="admin-static-12523a7233">
                     <span>Security Escort Margin</span>
-                    <span style={{ color: 'var(--brand-primary)' }}>Add-on Guard</span>
+                    <span className="admin-static-38b5e711c5">Add-on Guard</span>
                   </div>
-                  <div style={{ marginTop: '0.5rem' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-                      <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Escort Base:</span>
-                      <div style={{ textAlign: 'right' }}>
-                        <span style={{ fontSize: '1.15rem', fontWeight: 900, color: 'var(--brand-primary)' }}>
+                  <div className="admin-static-acd4d17059">
+                    <div className="admin-static-f42fa6d79f">
+                      <span className="admin-static-576e21a9b3">Escort Base:</span>
+                      <div className="admin-static-5f326564a5">
+                        <span className="admin-static-bcf5425951">
                           +{inr(derivedRules.escortBaseMargin)}
                         </span>
-                        <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--brand-primary)', marginLeft: '0.35rem' }}>
+                        <span className="admin-static-56173673c1">
                           ({derivedRules.escortBaseMarginPct}%)
                         </span>
                       </div>
                     </div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginTop: '0.35rem' }}>
-                      <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Escort Steps:</span>
-                      <div style={{ textAlign: 'right' }}>
-                        <span style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--brand-primary)' }}>
+                    <div className="admin-static-924dadc191">
+                      <span className="admin-static-576e21a9b3">Escort Steps:</span>
+                      <div className="admin-static-5f326564a5">
+                        <span className="admin-static-eea91bb39f">
                           +{inr(derivedRules.escortStepMargin)}
                         </span>
-                        <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--brand-primary)', marginLeft: '0.35rem' }}>
+                        <span className="admin-static-56173673c1">
                           ({derivedRules.escortStepMarginPct}%)
                         </span>
                       </div>
@@ -1568,30 +1473,30 @@ export function DynamicDistancePricingSection() {
                 </div>
 
                 {/* Metric 4: Combined Total Margin (Ride + Escort) */}
-                <div style={{ background: 'var(--bg-card)', padding: '0.85rem', borderRadius: 'var(--radius-md)', border: '1px solid rgba(56, 189, 248, 0.4)' }}>
-                  <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 700, display: 'flex', justifyContent: 'space-between' }}>
+                <div className="admin-static-0cdd8e6143">
+                  <div className="admin-static-12523a7233">
                     <span>Total Combined Take</span>
-                    <span style={{ color: '#38BDF8', fontWeight: 800 }}>Ride + Escort</span>
+                    <span className="admin-static-8362e8c003">Ride + Escort</span>
                   </div>
-                  <div style={{ marginTop: '0.5rem' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-                      <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Combined Base:</span>
-                      <div style={{ textAlign: 'right' }}>
-                        <span style={{ fontSize: '1.15rem', fontWeight: 900, color: 'var(--color-success)' }}>
+                  <div className="admin-static-acd4d17059">
+                    <div className="admin-static-f42fa6d79f">
+                      <span className="admin-static-576e21a9b3">Combined Base:</span>
+                      <div className="admin-static-5f326564a5">
+                        <span className="admin-static-c1615faf22">
                           +{inr(derivedRules.totalBaseMarginStd)}
                         </span>
-                        <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--color-success)', marginLeft: '0.35rem' }}>
+                        <span className="admin-static-74032963d3">
                           ({derivedRules.totalBaseMarginStdPct}%)
                         </span>
                       </div>
                     </div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginTop: '0.35rem' }}>
-                      <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Combined Steps:</span>
-                      <div style={{ textAlign: 'right' }}>
-                        <span style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--color-success)' }}>
+                    <div className="admin-static-924dadc191">
+                      <span className="admin-static-576e21a9b3">Combined Steps:</span>
+                      <div className="admin-static-5f326564a5">
+                        <span className="admin-static-9385b9b24a">
                           +{inr(derivedRules.totalStepMarginStd)}
                         </span>
-                        <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--color-success)', marginLeft: '0.35rem' }}>
+                        <span className="admin-static-74032963d3">
                           ({derivedRules.totalStepMarginStdPct}%)
                         </span>
                       </div>
@@ -1601,11 +1506,11 @@ export function DynamicDistancePricingSection() {
               </div>
 
               {/* Bottom Explanatory Banner */}
-              <div style={{ fontSize: '0.73rem', color: 'var(--text-muted)', background: 'rgba(0,0,0,0.15)', padding: '0.55rem 0.85rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
+              <div className="admin-static-82f90bcfe0">
                 <span>
                   <strong>Profit Equation:</strong> Net Margin = (Vendor Billed Fare + Escort Fee) − (Driver Payout + Escort Payout). All figures update automatically upon saving either rate card.
                 </span>
-                <span style={{ color: 'var(--color-success)', fontWeight: 700 }}>
+                <span className="admin-static-29dba25da7">
                   Take Rate: {derivedRules.totalBaseMarginStdPct}% Base / {derivedRules.totalStepMarginStdPct}% Steps
                 </span>
               </div>
@@ -1616,25 +1521,25 @@ export function DynamicDistancePricingSection() {
 
       {/* CARD 3: Interactive Route & Time Simulator */}
       <Card>
-        <div style={{ marginBottom: '1.25rem' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+        <div className="admin-static-20ce54f7a9">
+          <div className="admin-static-62d18a3e1f">
             <Sparkles size={18} color="var(--brand-primary)" />
-            <h3 style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>
+            <h3 className="admin-static-fcaaf35379">
               Live Condition-Based Rate Simulator
             </h3>
           </div>
-          <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>
+          <p className="admin-static-dd90dff862">
             Simulate exact rate resolutions and driver payouts across any distance and time of day.
           </p>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '1.5rem', alignItems: 'start' }}>
+        <div className="admin-static-24657a87c3">
           {/* Controls */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+          <div className="admin-static-12216fa73c">
             <div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.82rem', marginBottom: '0.4rem' }}>
-                <span style={{ fontWeight: 600, color: 'var(--text-secondary)' }}>Route Distance (km)</span>
-                <span style={{ fontWeight: 800, color: 'var(--brand-primary)', fontSize: '1.05rem' }}>
+              <div className="admin-static-9ebbfe5d78">
+                <span className="admin-static-0a9c225c2d">Route Distance (km)</span>
+                <span className="admin-static-b8606e8188">
                   {simDistanceKm} km ({Math.round(simDistanceKm * 1000).toLocaleString()} m)
                 </span>
               </div>
@@ -1645,24 +1550,15 @@ export function DynamicDistancePricingSection() {
                 step="0.5"
                 value={simDistanceKm}
                 onChange={(e) => setSimDistanceKm(parseFloat(e.target.value))}
-                style={{ width: '100%', accentColor: 'var(--brand-primary)', cursor: 'pointer' }}
+                className="admin-static-2799e0ba58"
               />
-              <div style={{ display: 'flex', gap: '0.4rem', marginTop: '0.4rem', flexWrap: 'wrap' }}>
+              <div className="admin-static-45598407bb">
                 {[5, 10, 15, 22.4, 35, 50, 75, 100].map((sample) => (
                   <button
                     key={sample}
                     type="button"
                     onClick={() => setSimDistanceKm(sample)}
-                    style={{
-                      padding: '0.2rem 0.55rem',
-                      borderRadius: 'var(--radius-xs)',
-                      background: simDistanceKm === sample ? 'var(--brand-primary)' : 'var(--bg-surface-elevated)',
-                      color: simDistanceKm === sample ? '#fff' : 'var(--text-secondary)',
-                      border: '1px solid var(--border)',
-                      fontSize: '0.72rem',
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                    }}
+                    className="admin-static-6aa4e82b60" style={{background: simDistanceKm === sample ? 'var(--brand-primary)' : 'var(--bg-surface-elevated)', color: simDistanceKm === sample ? '#fff' : 'var(--text-secondary)'}}
                   >
                     {sample} km
                   </button>
@@ -1671,23 +1567,15 @@ export function DynamicDistancePricingSection() {
             </div>
 
             <div>
-              <label style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Simulated Pickup Time</label>
-              <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.35rem', alignItems: 'center' }}>
+              <label className="admin-static-cac8192520">Simulated Pickup Time</label>
+              <div className="admin-static-062bea8a37">
                 <input
                   type="time"
                   value={simTimeOfDay}
                   onChange={(e) => setSimTimeOfDay(e.target.value)}
-                  style={{
-                    padding: '0.45rem 0.75rem',
-                    borderRadius: 'var(--radius-md)',
-                    border: '1px solid var(--border)',
-                    background: 'var(--bg-surface-elevated)',
-                    color: 'var(--text-primary)',
-                    fontSize: '0.85rem',
-                    fontWeight: 700,
-                  }}
+                  className="admin-static-dfb4bcea41"
                 />
-                <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
+                <div className="admin-static-f52773b503">
                   {[
                     { label: 'Morning Peak', time: '09:00' },
                     { label: 'Afternoon Off-Peak', time: '14:30' },
@@ -1698,16 +1586,7 @@ export function DynamicDistancePricingSection() {
                       key={s.time}
                       type="button"
                       onClick={() => setSimTimeOfDay(s.time)}
-                      style={{
-                        padding: '0.25rem 0.5rem',
-                        borderRadius: 'var(--radius-xs)',
-                        border: '1px solid var(--border)',
-                        background: simTimeOfDay === s.time ? 'rgba(99, 102, 241, 0.2)' : 'var(--bg-surface-elevated)',
-                        color: simTimeOfDay === s.time ? '#818CF8' : 'var(--text-muted)',
-                        fontSize: '0.72rem',
-                        fontWeight: 600,
-                        cursor: 'pointer',
-                      }}
+                      className="admin-static-69e9db4275" style={{background: simTimeOfDay === s.time ? 'rgba(99, 102, 241, 0.2)' : 'var(--bg-surface-elevated)', color: simTimeOfDay === s.time ? '#818CF8' : 'var(--text-muted)'}}
                     >
                       {s.label}
                     </button>
@@ -1717,19 +1596,19 @@ export function DynamicDistancePricingSection() {
             </div>
 
             {/* Escort Guard Simulation Toggle */}
-            <div style={{ background: 'var(--bg-surface-elevated)', padding: '0.75rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)' }}>
-              <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', margin: 0 }}>
+            <div className="admin-static-0e30f464bd">
+              <label className="admin-static-3c77a4c75d">
                 <input
                   type="checkbox"
                   checked={simIncludeEscort}
                   onChange={(e) => setSimIncludeEscort(e.target.checked)}
                 />
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                <div className="admin-static-45bd75df8e">
                   <ShieldCheck size={15} color="var(--brand-primary)" /> Include Security Escort Guard
                 </div>
               </label>
               {simIncludeEscort && (
-                <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '0.35rem', paddingLeft: '1.5rem' }}>
+                <div className="admin-static-e230528cd7">
                   Simulates distance-based escort fee (+₹{derivedRules.escortBaseVendor} base + ₹{derivedRules.escortStepVendor}/step) on vendor charge. Drivers do not receive an escort fee.
                 </div>
               )}
@@ -1739,95 +1618,73 @@ export function DynamicDistancePricingSection() {
           {/* Simulation Output Card */}
           {simResult ? (
             <div
-              style={{
-                background: 'var(--bg-surface-elevated)',
-                borderRadius: 'var(--radius-md)',
-                padding: '1.25rem',
-                border: '1px solid var(--border)',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '1rem',
-              }}
+              className="admin-static-afa54ef1c8"
             >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div className="admin-static-99ebfe3d87">
                 <div>
-                  <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Matching Band: </span>
-                  <strong style={{ color: 'var(--brand-primary)', fontSize: '0.95rem' }}>{simResult.slabRange}</strong>
+                  <span className="admin-static-73ea0f3714">Matching Band: </span>
+                  <strong className="admin-static-b543e31dc4">{simResult.slabRange}</strong>
                 </div>
-                <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center' }}>
+                <div className="admin-static-4e04d31e4c">
                   {simResult.hasEscort && (
                     <span
-                      style={{
-                        padding: '0.2rem 0.55rem',
-                        borderRadius: 'var(--radius-xs)',
-                        fontSize: '0.72rem',
-                        fontWeight: 800,
-                        background: 'rgba(99, 102, 241, 0.18)',
-                        color: 'var(--brand-primary)',
-                      }}
+                      className="admin-static-b1dd02fc69"
                     >
                       🛡️ ESCORT INCLUDED
                     </span>
                   )}
                   <span
-                    style={{
-                      padding: '0.2rem 0.55rem',
-                      borderRadius: 'var(--radius-xs)',
-                      fontSize: '0.72rem',
-                      fontWeight: 800,
-                      background: simResult.isPeak ? 'rgba(99, 102, 241, 0.18)' : 'rgba(16, 185, 129, 0.18)',
-                      color: simResult.isPeak ? '#818CF8' : 'var(--color-success)',
-                    }}
+                    className="admin-static-75d727f29d" style={{background: simResult.isPeak ? 'rgba(99, 102, 241, 0.18)' : 'rgba(16, 185, 129, 0.18)', color: simResult.isPeak ? '#818CF8' : 'var(--color-success)'}}
                   >
                     {simResult.isPeak ? `⚡ ${simResult.activeWindowLabel || 'PEAK HOUR'}` : '🌤️ NON-PEAK HOUR'}
                   </span>
                 </div>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.75rem' }}>
-                <div style={{ background: 'var(--bg-card)', padding: '0.85rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)' }}>
-                  <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Vendor Charge</div>
-                  <div style={{ fontSize: '1.3rem', fontWeight: 900, color: 'var(--text-primary)', marginTop: '0.2rem' }}>
+              <div className="admin-static-87df2550a1">
+                <div className="admin-static-cb282ee591">
+                  <div className="admin-static-a3b5f7d914">Vendor Charge</div>
+                  <div className="admin-static-5c8a01c304">
                     {inr(simResult.vendorPriceRupees)}
                   </div>
                   {simResult.hasEscort && simResult.baseRideVendorPriceRupees !== undefined && (
-                    <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>
+                    <div className="admin-static-e354467d21">
                       Ride {inr(simResult.baseRideVendorPriceRupees)} + Escort {inr(simResult.escortVendorFeeRupees)}
                     </div>
                   )}
                 </div>
 
-                <div style={{ background: 'var(--bg-card)', padding: '0.85rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)' }}>
-                  <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Driver Payout</div>
-                  <div style={{ fontSize: '1.3rem', fontWeight: 900, color: 'var(--color-success)', marginTop: '0.2rem' }}>
+                <div className="admin-static-cb282ee591">
+                  <div className="admin-static-a3b5f7d914">Driver Payout</div>
+                  <div className="admin-static-a01313117f">
                     {inr(simResult.driverPayoutRupees)}
                   </div>
                   {simResult.hasEscort && simResult.baseRideDriverPayoutRupees !== undefined && (
-                    <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>
+                    <div className="admin-static-e354467d21">
                       Ride {inr(simResult.baseRideDriverPayoutRupees)} + Escort {inr(simResult.escortDriverPayoutRupees)}
                     </div>
                   )}
                 </div>
 
-                <div style={{ background: 'var(--bg-card)', padding: '0.85rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)' }}>
-                  <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>Platform Net Margin</div>
-                  <div style={{ fontSize: '1.3rem', fontWeight: 900, color: '#38BDF8', marginTop: '0.2rem' }}>
+                <div className="admin-static-cb282ee591">
+                  <div className="admin-static-a3b5f7d914">Platform Net Margin</div>
+                  <div className="admin-static-96e8334363">
                     {inr(Math.max(0, simResult.vendorPriceRupees - simResult.driverPayoutRupees))}
-                    <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', marginLeft: '0.4rem' }}>
+                    <span className="admin-static-92d64a22d7">
                       ({simResult.vendorPriceRupees > 0 ? (((simResult.vendorPriceRupees - simResult.driverPayoutRupees) / simResult.vendorPriceRupees) * 100).toFixed(1) : '0'}%)
                     </span>
                   </div>
                 </div>
               </div>
 
-              <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontStyle: 'italic' }}>
+              <div className="admin-static-2144f0ec8f">
                 Vendor and driver prices are managed separately through their rate cards.
               </div>
             </div>
           ) : simulating ? (
-            <div style={{ padding: '1.5rem', textAlign: 'center', color: 'var(--text-muted)' }}>Calculating rate resolution...</div>
+            <div className="admin-static-0b21652b31">Calculating rate resolution...</div>
           ) : (
-            <div style={{ padding: '1.25rem', borderRadius: 'var(--radius-md)', background: 'rgba(239, 68, 68, 0.08)', border: '1px solid rgba(239, 68, 68, 0.25)', color: 'var(--color-danger)', fontSize: '0.82rem' }}>
+            <div className="admin-static-786f2fb653">
               <strong>Distance Exceeds Configured Slabs:</strong> The selected distance ({simDistanceKm} km) exceeds the plan&apos;s maximum configured band. Use <strong>Customize as Draft</strong> to add higher distance tiers.
             </div>
           )}
@@ -1842,8 +1699,8 @@ export function DynamicDistancePricingSection() {
         subtitle="Configure Vendor & Driver Rate Cards across Peak and Non-Peak hours with distance step generators."
         width="min(94vw, 860px)"
         footer={
-          <div style={{ display: 'flex', gap: '0.75rem', width: '100%', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div style={{ display: 'flex', gap: '0.5rem' }}>
+          <div className="admin-static-29039542fa">
+            <div className="admin-static-878f991688">
               <Button variant="secondary" size="sm" onClick={() => handleAddExtension(5)}>
                 +5 km Band
               </Button>
@@ -1851,7 +1708,7 @@ export function DynamicDistancePricingSection() {
                 +10 km Band
               </Button>
             </div>
-            <div style={{ display: 'flex', gap: '0.75rem' }}>
+            <div className="admin-static-2230180cbd">
               <Button variant="secondary" size="sm" onClick={() => setIsEditSlabsOpen(false)}>
                 Cancel
               </Button>
@@ -1868,18 +1725,18 @@ export function DynamicDistancePricingSection() {
           </div>
         }
       >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+        <div className="admin-static-203e0508dc">
           {/* Validation Feedback */}
           {(!slabValidation.valid || !peakWindowValidation.valid) && (
-            <div style={{ padding: '0.75rem 1rem', borderRadius: 'var(--radius-md)', background: 'rgba(239, 68, 68, 0.1)', border: '1px solid rgba(239, 68, 68, 0.3)', color: 'var(--color-danger)', fontSize: '0.78rem' }}>
+            <div className="admin-static-f4814a7d9a">
               {slabValidation.error || peakWindowValidation.error}
             </div>
           )}
 
           {/* Section A: Peak Hours Time Slots Configurator */}
-          <div style={{ background: 'var(--bg-surface-elevated)', padding: '1rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontWeight: 700, fontSize: '0.85rem', color: 'var(--text-primary)' }}>
+          <div className="admin-static-de13a778c1">
+            <div className="admin-static-6fa9097a9b">
+              <div className="admin-static-e481bf1cf0">
                 <Clock size={15} color="#6366F1" /> Peak Hours Schedule (Anti-Collapse Guard)
               </div>
               <Button
@@ -1891,9 +1748,9 @@ export function DynamicDistancePricingSection() {
               </Button>
             </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+            <div className="admin-static-dd6c8bc4fd">
               {editingWindows.map((w, idx) => (
-                <div key={idx} style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+                <div key={idx} className="admin-static-148483d19e">
                   <input
                     type="text"
                     value={w.label || ''}
@@ -1903,7 +1760,7 @@ export function DynamicDistancePricingSection() {
                       updated[idx] = { ...updated[idx], label: e.target.value };
                       setEditingWindows(updated);
                     }}
-                    style={{ flex: 1, padding: '0.4rem 0.6rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)', background: 'var(--bg-card)', color: 'var(--text-primary)', fontSize: '0.78rem' }}
+                    className="admin-static-f0a255d01d"
                   />
                   <input
                     type="time"
@@ -1913,9 +1770,9 @@ export function DynamicDistancePricingSection() {
                       updated[idx] = { ...updated[idx], start: e.target.value };
                       setEditingWindows(updated);
                     }}
-                    style={{ width: '110px', padding: '0.4rem 0.6rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)', background: 'var(--bg-card)', color: 'var(--text-primary)', fontSize: '0.78rem' }}
+                    className="admin-static-eef5a83e3e"
                   />
-                  <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>to</span>
+                  <span className="admin-static-73ea0f3714">to</span>
                   <input
                     type="time"
                     value={w.end}
@@ -1924,13 +1781,13 @@ export function DynamicDistancePricingSection() {
                       updated[idx] = { ...updated[idx], end: e.target.value };
                       setEditingWindows(updated);
                     }}
-                    style={{ width: '110px', padding: '0.4rem 0.6rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)', background: 'var(--bg-card)', color: 'var(--text-primary)', fontSize: '0.78rem' }}
+                    className="admin-static-eef5a83e3e"
                   />
                   {editingWindows.length > 1 && (
                     <button
                       type="button"
                       onClick={() => setEditingWindows(editingWindows.filter((_, i) => i !== idx))}
-                      style={{ background: 'transparent', border: 'none', color: 'var(--color-danger)', cursor: 'pointer', padding: '0.2rem' }}
+                      className="admin-static-5c1198a5a2"
                     >
                       <Trash2 size={14} />
                     </button>
@@ -1941,132 +1798,132 @@ export function DynamicDistancePricingSection() {
           </div>
 
           {/* Section B: Automated Step Increment & Slab Generator */}
-          <div style={{ background: 'var(--bg-surface-elevated)', padding: '1rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.75rem', flexWrap: 'wrap', gap: '0.5rem' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontWeight: 700, fontSize: '0.85rem', color: 'var(--text-primary)' }}>
+          <div className="admin-static-de13a778c1">
+            <div className="admin-static-df81a7eead">
+              <div className="admin-static-e481bf1cf0">
                 <Sliders size={15} color="var(--brand-primary)" /> Distance Step Generator
               </div>
-              <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+              <span className="admin-static-a8a909bc54">
                 Configure Initial Base Tier, +KM Steps & Decoupled Peak Surcharges
               </span>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(125px, 1fr))', gap: '0.65rem' }}>
+            <div className="admin-static-ec81f46aaa">
               <div>
-                <label style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontWeight: 600 }}>Base Dist (km)</label>
+                <label className="admin-static-d8e95930a9">Base Dist (km)</label>
                 <input
                   type="number"
                   min="1"
                   max="50"
                   value={genBaseKm}
                   onChange={(e) => setGenBaseKm(Number(e.target.value))}
-                  style={{ width: '100%', marginTop: '0.2rem', padding: '0.35rem 0.5rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)', background: 'var(--bg-card)', color: 'var(--text-primary)', fontSize: '0.78rem' }}
+                  className="admin-static-4ed9a4a080"
                 />
               </div>
               <div>
-                <label style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontWeight: 600 }}>Step Dist (km)</label>
+                <label className="admin-static-d8e95930a9">Step Dist (km)</label>
                 <input
                   type="number"
                   min="1"
                   max="50"
                   value={genStepKm}
                   onChange={(e) => setGenStepKm(Number(e.target.value))}
-                  style={{ width: '100%', marginTop: '0.2rem', padding: '0.35rem 0.5rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)', background: 'var(--bg-card)', color: 'var(--text-primary)', fontSize: '0.78rem' }}
+                  className="admin-static-4ed9a4a080"
                 />
               </div>
               <div>
-                <label style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontWeight: 600 }}>Max Dist (km)</label>
+                <label className="admin-static-d8e95930a9">Max Dist (km)</label>
                 <input
                   type="number"
                   min="10"
                   max="500"
                   value={genMaxKm}
                   onChange={(e) => setGenMaxKm(Number(e.target.value))}
-                  style={{ width: '100%', marginTop: '0.2rem', padding: '0.35rem 0.5rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)', background: 'var(--bg-card)', color: 'var(--text-primary)', fontSize: '0.78rem' }}
+                  className="admin-static-4ed9a4a080"
                 />
               </div>
               <div>
-                <label style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontWeight: 600 }}>Vendor Base (₹)</label>
+                <label className="admin-static-d8e95930a9">Vendor Base (₹)</label>
                 <input
                   type="number"
                   min="10"
                   value={genBaseVendor}
                   onChange={(e) => setGenBaseVendor(Number(e.target.value))}
-                  style={{ width: '100%', marginTop: '0.2rem', padding: '0.35rem 0.5rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)', background: 'var(--bg-card)', color: 'var(--text-primary)', fontSize: '0.78rem' }}
+                  className="admin-static-4ed9a4a080"
                 />
               </div>
               <div>
-                <label style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontWeight: 600 }}>Vendor +₹/step</label>
+                <label className="admin-static-d8e95930a9">Vendor +₹/step</label>
                 <input
                   type="number"
                   min="1"
                   value={genStepVendor}
                   onChange={(e) => setGenStepVendor(Number(e.target.value))}
-                  style={{ width: '100%', marginTop: '0.2rem', padding: '0.35rem 0.5rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)', background: 'var(--bg-card)', color: 'var(--text-primary)', fontSize: '0.78rem' }}
+                  className="admin-static-4ed9a4a080"
                 />
               </div>
               <div>
-                <label style={{ fontSize: '0.7rem', color: '#818CF8', fontWeight: 600 }}>Vendor Peak Extra Base (+₹)</label>
+                <label className="admin-static-84d733ba50">Vendor Peak Extra Base (+₹)</label>
                 <input
                   type="number"
                   min="0"
                   value={genVendorPeakExtraBase}
                   onChange={(e) => setGenVendorPeakExtraBase(Number(e.target.value))}
-                  style={{ width: '100%', marginTop: '0.2rem', padding: '0.35rem 0.5rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)', background: 'var(--bg-card)', color: '#818CF8', fontSize: '0.78rem', fontWeight: 700 }}
+                  className="admin-static-56db35963d"
                 />
               </div>
               <div>
-                <label style={{ fontSize: '0.7rem', color: '#818CF8', fontWeight: 600 }}>Vendor Peak Extra Step (+₹)</label>
+                <label className="admin-static-84d733ba50">Vendor Peak Extra Step (+₹)</label>
                 <input
                   type="number"
                   min="0"
                   value={genVendorPeakExtraStep}
                   onChange={(e) => setGenVendorPeakExtraStep(Number(e.target.value))}
-                  style={{ width: '100%', marginTop: '0.2rem', padding: '0.35rem 0.5rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)', background: 'var(--bg-card)', color: '#818CF8', fontSize: '0.78rem', fontWeight: 700 }}
+                  className="admin-static-56db35963d"
                 />
               </div>
               <div>
-                <label style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontWeight: 600 }}>Driver Base (₹)</label>
+                <label className="admin-static-d8e95930a9">Driver Base (₹)</label>
                 <input
                   type="number"
                   min="10"
                   value={genBaseDriver}
                   onChange={(e) => setGenBaseDriver(Number(e.target.value))}
-                  style={{ width: '100%', marginTop: '0.2rem', padding: '0.35rem 0.5rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)', background: 'var(--bg-card)', color: 'var(--text-primary)', fontSize: '0.78rem' }}
+                  className="admin-static-4ed9a4a080"
                 />
               </div>
               <div>
-                <label style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontWeight: 600 }}>Driver +₹/step</label>
+                <label className="admin-static-d8e95930a9">Driver +₹/step</label>
                 <input
                   type="number"
                   min="1"
                   value={genStepDriver}
                   onChange={(e) => setGenStepDriver(Number(e.target.value))}
-                  style={{ width: '100%', marginTop: '0.2rem', padding: '0.35rem 0.5rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)', background: 'var(--bg-card)', color: 'var(--text-primary)', fontSize: '0.78rem' }}
+                  className="admin-static-4ed9a4a080"
                 />
               </div>
               <div>
-                <label style={{ fontSize: '0.7rem', color: 'var(--color-success)', fontWeight: 600 }}>Driver Peak Extra Base (+₹)</label>
+                <label className="admin-static-5e10d56f79">Driver Peak Extra Base (+₹)</label>
                 <input
                   type="number"
                   min="0"
                   value={genDriverPeakExtraBase}
                   onChange={(e) => setGenDriverPeakExtraBase(Number(e.target.value))}
-                  style={{ width: '100%', marginTop: '0.2rem', padding: '0.35rem 0.5rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)', background: 'var(--bg-card)', color: 'var(--color-success)', fontSize: '0.78rem', fontWeight: 700 }}
+                  className="admin-static-8a81279eb0"
                 />
               </div>
               <div>
-                <label style={{ fontSize: '0.7rem', color: 'var(--color-success)', fontWeight: 600 }}>Driver Peak Extra Step (+₹)</label>
+                <label className="admin-static-5e10d56f79">Driver Peak Extra Step (+₹)</label>
                 <input
                   type="number"
                   min="0"
                   value={genDriverPeakExtraStep}
                   onChange={(e) => setGenDriverPeakExtraStep(Number(e.target.value))}
-                  style={{ width: '100%', marginTop: '0.2rem', padding: '0.35rem 0.5rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)', background: 'var(--bg-card)', color: 'var(--color-success)', fontSize: '0.78rem', fontWeight: 700 }}
+                  className="admin-static-8a81279eb0"
                 />
               </div>
             </div>
-            <div style={{ marginTop: '0.75rem', display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', flexWrap: 'wrap' }}>
+            <div className="admin-static-0d1546c326">
               <Button variant="outline" size="sm" onClick={handleApplyPeakUpliftToExisting}>
                 Apply Peak Extras (+₹{genVendorPeakExtraStep} / +₹{genDriverPeakExtraStep}) to Current Slabs
               </Button>
@@ -2077,70 +1934,70 @@ export function DynamicDistancePricingSection() {
           </div>
 
           {/* Section C: Slabs Rate Table */}
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.78rem' }}>
+          <div className="admin-static-1b1d75452f">
+            <table className="admin-static-6555e2db18">
               <thead>
-                <tr style={{ borderBottom: '1px solid var(--border)', textAlign: 'left', color: 'var(--text-muted)' }}>
-                  <th style={{ padding: '0.5rem' }}>Range (m)</th>
-                  <th style={{ padding: '0.5rem' }}>Vendor Std (₹)</th>
-                  <th style={{ padding: '0.5rem' }}>Driver Std (₹)</th>
-                  <th style={{ padding: '0.5rem' }}>Vendor Peak (₹)</th>
-                  <th style={{ padding: '0.5rem' }}>Driver Peak (₹)</th>
-                  <th style={{ padding: '0.5rem', textAlign: 'right' }}>Actions</th>
+                <tr className="admin-static-6bf240d497">
+                  <th className="admin-static-dab79d7dd6">Range (m)</th>
+                  <th className="admin-static-dab79d7dd6">Vendor Std (₹)</th>
+                  <th className="admin-static-dab79d7dd6">Driver Std (₹)</th>
+                  <th className="admin-static-dab79d7dd6">Vendor Peak (₹)</th>
+                  <th className="admin-static-dab79d7dd6">Driver Peak (₹)</th>
+                  <th className="admin-static-19ae34e1fd">Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {editingSlabs.map((s, idx) => (
-                  <tr key={idx} style={{ borderBottom: '1px solid var(--border)' }}>
-                    <td style={{ padding: '0.5rem', fontWeight: 700, color: 'var(--text-primary)', whiteSpace: 'nowrap' }}>
+                  <tr key={idx} className="admin-static-76497c6f03">
+                    <td className="admin-static-e9da300745">
                       {s.minDistanceMExclusive / 1000} – {s.maxDistanceMInclusive / 1000} km
                     </td>
-                    <td style={{ padding: '0.5rem' }}>
+                    <td className="admin-static-dab79d7dd6">
                       <input
                         type="number"
                         min="1"
                         step="1"
                         value={s.vendorPricePaise / 100}
                         onChange={(e) => handleUpdateSlabField(idx, 'vendorPricePaise', Math.round(Number(e.target.value) * 100))}
-                        style={{ width: '85px', padding: '0.3rem 0.5rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)', background: 'var(--bg-card)', color: 'var(--text-primary)', fontSize: '0.78rem', fontWeight: 700 }}
+                        className="admin-static-7e9d489d21"
                       />
                     </td>
-                    <td style={{ padding: '0.5rem' }}>
+                    <td className="admin-static-dab79d7dd6">
                       <input
                         type="number"
                         min="1"
                         step="1"
                         value={s.driverPayoutPaise / 100}
                         onChange={(e) => handleUpdateSlabField(idx, 'driverPayoutPaise', Math.round(Number(e.target.value) * 100))}
-                        style={{ width: '85px', padding: '0.3rem 0.5rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)', background: 'var(--bg-card)', color: 'var(--color-success)', fontSize: '0.78rem', fontWeight: 700 }}
+                        className="admin-static-c8dfbb8f4e"
                       />
                     </td>
-                    <td style={{ padding: '0.5rem' }}>
+                    <td className="admin-static-dab79d7dd6">
                       <input
                         type="number"
                         min="1"
                         step="1"
                         value={(s.vendorPeakPricePaise ?? s.vendorPricePaise) / 100}
                         onChange={(e) => handleUpdateSlabField(idx, 'vendorPeakPricePaise', Math.round(Number(e.target.value) * 100))}
-                        style={{ width: '85px', padding: '0.3rem 0.5rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)', background: 'var(--bg-card)', color: '#818CF8', fontSize: '0.78rem', fontWeight: 700 }}
+                        className="admin-static-0e51406834"
                       />
                     </td>
-                    <td style={{ padding: '0.5rem' }}>
+                    <td className="admin-static-dab79d7dd6">
                       <input
                         type="number"
                         min="1"
                         step="1"
                         value={(s.driverPeakPayoutPaise ?? s.driverPayoutPaise) / 100}
                         onChange={(e) => handleUpdateSlabField(idx, 'driverPeakPayoutPaise', Math.round(Number(e.target.value) * 100))}
-                        style={{ width: '85px', padding: '0.3rem 0.5rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)', background: 'var(--bg-card)', color: 'var(--color-success)', fontSize: '0.78rem', fontWeight: 700 }}
+                        className="admin-static-c8dfbb8f4e"
                       />
                     </td>
-                    <td style={{ padding: '0.5rem', textAlign: 'right' }}>
+                    <td className="admin-static-19ae34e1fd">
                       {editingSlabs.length > 1 && (
                         <button
                           type="button"
                           onClick={() => handleRemoveSlab(idx)}
-                          style={{ background: 'transparent', border: 'none', color: 'var(--color-danger)', cursor: 'pointer' }}
+                          className="admin-static-d6edc96793"
                         >
                           <Trash2 size={13} />
                         </button>
@@ -2153,13 +2010,13 @@ export function DynamicDistancePricingSection() {
           </div>
 
           <div>
-            <label style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Audit Reason</label>
+            <label className="admin-static-2b68b4a473">Audit Reason</label>
             <input
               type="text"
               value={slabEditReason}
               placeholder="e.g. Q4 Peak surcharge and 10km step calibration"
               onChange={(e) => setSlabEditReason(e.target.value)}
-              style={{ width: '100%', marginTop: '0.25rem', padding: '0.45rem 0.75rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)', background: 'var(--bg-surface-elevated)', color: 'var(--text-primary)', fontSize: '0.8125rem' }}
+              className="admin-static-242db7bdb0"
             />
           </div>
         </div>
@@ -2173,8 +2030,8 @@ export function DynamicDistancePricingSection() {
         subtitle={`Set what enterprise clients are billed for ${activePlan?.vehicleCategory || 'ALL'} trips.`}
         width="min(94vw, 560px)"
         footer={
-          <div style={{ display: 'flex', gap: '0.75rem', width: '100%', justifyContent: 'space-between', alignItems: 'center' }}>
-            <label style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.78rem', color: 'var(--text-secondary)', cursor: 'pointer' }}>
+          <div className="admin-static-29039542fa">
+            <label className="admin-static-083ebacec1">
               <input
                 type="checkbox"
                 checked={autoActivateLive}
@@ -2182,7 +2039,7 @@ export function DynamicDistancePricingSection() {
               />
               <span>Make Live immediately in App</span>
             </label>
-            <div style={{ display: 'flex', gap: '0.5rem' }}>
+            <div className="admin-static-878f991688">
               <Button variant="secondary" size="sm" onClick={() => setIsEditVendorOpen(false)}>
                 Cancel
               </Button>
@@ -2198,90 +2055,90 @@ export function DynamicDistancePricingSection() {
           </div>
         }
       >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+        <div className="admin-static-49876955d3">
           {/* Section 1: Base Distance Tier */}
-          <div style={{ background: 'var(--bg-surface-elevated)', padding: '1rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontWeight: 700, fontSize: '0.85rem', color: 'var(--text-primary)', marginBottom: '0.75rem' }}>
+          <div className="admin-static-de13a778c1">
+            <div className="admin-static-6c7896209c">
               <Route size={15} color="var(--brand-primary)" /> Initial Base Fare (Starting km)
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.85rem' }}>
+            <div className="admin-static-1fb2bda5ec">
               <div>
-                <label style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600 }}>Base Distance (km)</label>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', marginTop: '0.25rem' }}>
+                <label className="admin-static-7b7f155e1e">Base Distance (km)</label>
+                <div className="admin-static-ae3de6879d">
                   <input
                     type="number"
                     min="1"
                     max="50"
                     value={genBaseKm}
                     onChange={(e) => setGenBaseKm(Number(e.target.value))}
-                    style={{ width: '100%', padding: '0.45rem 0.6rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)', background: 'var(--bg-card)', color: 'var(--text-primary)', fontSize: '0.85rem', fontWeight: 700 }}
+                    className="admin-static-af4851e9fa"
                   />
-                  <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>km</span>
+                  <span className="admin-static-73ea0f3714">km</span>
                 </div>
               </div>
               <div>
-                <label style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600 }}>Standard Base Fare (₹)</label>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', marginTop: '0.25rem' }}>
-                  <span style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-secondary)' }}>₹</span>
+                <label className="admin-static-7b7f155e1e">Standard Base Fare (₹)</label>
+                <div className="admin-static-ae3de6879d">
+                  <span className="admin-static-0d1219cf21">₹</span>
                   <input
                     type="number"
                     min="10"
                     value={genBaseVendor}
                     onChange={(e) => setGenBaseVendor(Number(e.target.value))}
-                    style={{ width: '100%', padding: '0.45rem 0.6rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)', background: 'var(--bg-card)', color: 'var(--text-primary)', fontSize: '0.85rem', fontWeight: 700 }}
+                    className="admin-static-af4851e9fa"
                   />
                 </div>
               </div>
             </div>
-            <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '0.5rem' }}>
+            <div className="admin-static-f287743f8d">
               Any trip up to {genBaseKm} km will be billed this base fare.
             </div>
           </div>
 
           {/* Section 2: Incremental Steps */}
-          <div style={{ background: 'var(--bg-surface-elevated)', padding: '1rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontWeight: 700, fontSize: '0.85rem', color: 'var(--text-primary)', marginBottom: '0.75rem' }}>
+          <div className="admin-static-de13a778c1">
+            <div className="admin-static-6c7896209c">
               <Sliders size={15} color="var(--brand-primary)" /> Distance Steps Increment
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.85rem' }}>
+            <div className="admin-static-1fb2bda5ec">
               <div>
-                <label style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600 }}>Step Distance (km)</label>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', marginTop: '0.25rem' }}>
+                <label className="admin-static-7b7f155e1e">Step Distance (km)</label>
+                <div className="admin-static-ae3de6879d">
                   <input
                     type="number"
                     min="1"
                     max="50"
                     value={genStepKm}
                     onChange={(e) => setGenStepKm(Number(e.target.value))}
-                    style={{ width: '100%', padding: '0.45rem 0.6rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)', background: 'var(--bg-card)', color: 'var(--text-primary)', fontSize: '0.85rem', fontWeight: 700 }}
+                    className="admin-static-af4851e9fa"
                   />
-                  <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>km</span>
+                  <span className="admin-static-73ea0f3714">km</span>
                 </div>
               </div>
               <div>
-                <label style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600 }}>Price per Step (+₹)</label>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', marginTop: '0.25rem' }}>
-                  <span style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-secondary)' }}>+₹</span>
+                <label className="admin-static-7b7f155e1e">Price per Step (+₹)</label>
+                <div className="admin-static-ae3de6879d">
+                  <span className="admin-static-0d1219cf21">+₹</span>
                   <input
                     type="number"
                     min="1"
                     value={genStepVendor}
                     onChange={(e) => setGenStepVendor(Number(e.target.value))}
-                    style={{ width: '100%', padding: '0.45rem 0.6rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)', background: 'var(--bg-card)', color: 'var(--text-primary)', fontSize: '0.85rem', fontWeight: 700 }}
+                    className="admin-static-af4851e9fa"
                   />
-                  <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>/ step</span>
+                  <span className="admin-static-73ea0f3714">/ step</span>
                 </div>
               </div>
             </div>
-            <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '0.5rem' }}>
+            <div className="admin-static-f287743f8d">
               For every additional {genStepKm} km beyond the base distance, +₹{genStepVendor} will be added.
             </div>
           </div>
 
           {/* Section 3: Peak Hours Extra Surcharge */}
-          <div style={{ background: 'var(--bg-surface-elevated)', padding: '1rem', borderRadius: 'var(--radius-md)', border: '1px solid rgba(99, 102, 241, 0.3)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontWeight: 700, fontSize: '0.85rem', color: '#818CF8' }}>
+          <div className="admin-static-34802abd83">
+            <div className="admin-static-6fa9097a9b">
+              <div className="admin-static-fa809646fc">
                 <Zap size={15} color="#818CF8" /> Peak Hours Surcharges (Added to Client Fare)
               </div>
               <button
@@ -2290,99 +2147,99 @@ export function DynamicDistancePricingSection() {
                   setEditingWindows(peakWindows.length > 0 ? [...peakWindows] : [{ start: '08:00', end: '11:00', label: 'Morning Peak' }, { start: '17:00', end: '21:00', label: 'Evening Peak' }]);
                   setIsEditPeakHoursOpen(true);
                 }}
-                style={{ background: 'transparent', border: 'none', color: '#818CF8', fontSize: '0.74rem', fontWeight: 700, cursor: 'pointer', textDecoration: 'underline' }}
+                className="admin-static-28be7fb5fc"
               >
                 + Manage Peak Slots &amp; Vehicles
               </button>
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.85rem' }}>
+            <div className="admin-static-1fb2bda5ec">
               <div>
-                <label style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600 }}>Peak Extra on Base (+₹)</label>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', marginTop: '0.25rem' }}>
-                  <span style={{ fontSize: '0.85rem', fontWeight: 700, color: '#818CF8' }}>+₹</span>
+                <label className="admin-static-7b7f155e1e">Peak Extra on Base (+₹)</label>
+                <div className="admin-static-ae3de6879d">
+                  <span className="admin-static-495fe0675d">+₹</span>
                   <input
                     type="number"
                     min="0"
                     value={genVendorPeakExtraBase}
                     onChange={(e) => setGenVendorPeakExtraBase(Number(e.target.value))}
-                    style={{ width: '100%', padding: '0.45rem 0.6rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)', background: 'var(--bg-card)', color: '#818CF8', fontSize: '0.85rem', fontWeight: 700 }}
+                    className="admin-static-8ef0e71c5a"
                   />
                 </div>
               </div>
               <div>
-                <label style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600 }}>Peak Extra per Step (+₹)</label>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', marginTop: '0.25rem' }}>
-                  <span style={{ fontSize: '0.85rem', fontWeight: 700, color: '#818CF8' }}>+₹</span>
+                <label className="admin-static-7b7f155e1e">Peak Extra per Step (+₹)</label>
+                <div className="admin-static-ae3de6879d">
+                  <span className="admin-static-495fe0675d">+₹</span>
                   <input
                     type="number"
                     min="0"
                     value={genVendorPeakExtraStep}
                     onChange={(e) => setGenVendorPeakExtraStep(Number(e.target.value))}
-                    style={{ width: '100%', padding: '0.45rem 0.6rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)', background: 'var(--bg-card)', color: '#818CF8', fontSize: '0.85rem', fontWeight: 700 }}
+                    className="admin-static-8ef0e71c5a"
                   />
-                  <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>/ step</span>
+                  <span className="admin-static-73ea0f3714">/ step</span>
                 </div>
               </div>
             </div>
           </div>
 
           {/* Section 4: Security Escort Add-on (Client Charge) */}
-          <div style={{ background: 'var(--bg-surface-elevated)', padding: '1rem', borderRadius: 'var(--radius-md)', border: '1px solid rgba(99, 102, 241, 0.3)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontWeight: 700, fontSize: '0.85rem', color: 'var(--brand-primary)' }}>
+          <div className="admin-static-34802abd83">
+            <div className="admin-static-6fa9097a9b">
+              <div className="admin-static-7376740094">
                 <ShieldCheck size={15} color="var(--brand-primary)" /> Security Escort Add-on (Client Charge)
               </div>
-              <span style={{ fontSize: '0.68rem', fontWeight: 700, padding: '0.1rem 0.4rem', borderRadius: 'var(--radius-xs)', background: 'rgba(99, 102, 241, 0.15)', color: 'var(--brand-primary)' }}>
+              <span className="admin-static-655b0b9cf6">
                 DISTANCE BASED
               </span>
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.85rem' }}>
+            <div className="admin-static-1fb2bda5ec">
               <div>
-                <label style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600 }}>Escort Base Fee (₹)</label>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', marginTop: '0.25rem' }}>
-                  <span style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--brand-primary)' }}>₹</span>
+                <label className="admin-static-7b7f155e1e">Escort Base Fee (₹)</label>
+                <div className="admin-static-ae3de6879d">
+                  <span className="admin-static-e58971bf42">₹</span>
                   <input
                     type="number"
                     min="0"
                     value={genEscortBaseVendor}
                     onChange={(e) => setGenEscortBaseVendor(Number(e.target.value))}
-                    style={{ width: '100%', padding: '0.45rem 0.6rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)', background: 'var(--bg-card)', color: 'var(--text-primary)', fontSize: '0.85rem', fontWeight: 700 }}
+                    className="admin-static-af4851e9fa"
                   />
                 </div>
-                <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>
+                <div className="admin-static-013af391df">
                   Applied for trips 0 to {genBaseKm} km.
                 </div>
               </div>
               <div>
-                <label style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600 }}>Escort Price per Step (+₹)</label>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', marginTop: '0.25rem' }}>
-                  <span style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--brand-primary)' }}>+₹</span>
+                <label className="admin-static-7b7f155e1e">Escort Price per Step (+₹)</label>
+                <div className="admin-static-ae3de6879d">
+                  <span className="admin-static-e58971bf42">+₹</span>
                   <input
                     type="number"
                     min="0"
                     value={genEscortStepVendor}
                     onChange={(e) => setGenEscortStepVendor(Number(e.target.value))}
-                    style={{ width: '100%', padding: '0.45rem 0.6rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)', background: 'var(--bg-card)', color: 'var(--text-primary)', fontSize: '0.85rem', fontWeight: 700 }}
+                    className="admin-static-af4851e9fa"
                   />
-                  <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>/ step</span>
+                  <span className="admin-static-73ea0f3714">/ step</span>
                 </div>
-                <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>
+                <div className="admin-static-013af391df">
                   For each {genStepKm} km beyond base.
                 </div>
               </div>
             </div>
-            <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '0.5rem', background: 'rgba(99, 102, 241, 0.05)', padding: '0.4rem 0.6rem', borderRadius: 'var(--radius-xs)' }}>
+            <div className="admin-static-abec27a9af">
               Total Escort Quote = ₹{genEscortBaseVendor} + steps × ₹{genEscortStepVendor}. Billed to enterprise client when security escort is toggled.
             </div>
           </div>
 
           {/* Section 5: Live Formula Breakdown */}
-          <div style={{ background: 'rgba(99, 102, 241, 0.05)', padding: '0.9rem', borderRadius: 'var(--radius-md)', border: '1px solid rgba(99, 102, 241, 0.2)' }}>
-            <div style={{ fontSize: '0.72rem', color: '#818CF8', textTransform: 'uppercase', fontWeight: 800 }}>Live Pricing Formula Preview</div>
-            <div style={{ marginTop: '0.4rem', fontSize: '0.82rem', color: 'var(--text-primary)', lineHeight: 1.6 }}>
+          <div className="admin-static-8dcb35a356">
+            <div className="admin-static-67f0008719">Live Pricing Formula Preview</div>
+            <div className="admin-static-2848c04e8f">
               <div>🌤️ <strong>Standard Ride:</strong> ₹{genBaseVendor} for first {genBaseKm} km + ₹{genStepVendor} for every {genStepKm} km thereafter.</div>
-              <div style={{ marginTop: '0.25rem' }}>⚡ <strong>Peak Ride:</strong> ₹{genBaseVendor + genVendorPeakExtraBase} for first {genBaseKm} km + ₹{genStepVendor + genVendorPeakExtraStep} for every {genStepKm} km thereafter.</div>
-              <div style={{ marginTop: '0.25rem' }}>🛡️ <strong>Security Escort:</strong> ₹{genEscortBaseVendor} for first {genBaseKm} km + ₹{genEscortStepVendor} for every {genStepKm} km thereafter.</div>
+              <div className="admin-static-f6c1493f11">⚡ <strong>Peak Ride:</strong> ₹{genBaseVendor + genVendorPeakExtraBase} for first {genBaseKm} km + ₹{genStepVendor + genVendorPeakExtraStep} for every {genStepKm} km thereafter.</div>
+              <div className="admin-static-f6c1493f11">🛡️ <strong>Security Escort:</strong> ₹{genEscortBaseVendor} for first {genBaseKm} km + ₹{genEscortStepVendor} for every {genStepKm} km thereafter.</div>
             </div>
           </div>
         </div>
@@ -2396,8 +2253,8 @@ export function DynamicDistancePricingSection() {
         subtitle={`Set guaranteed earnings credited to driver partners for ${activePlan?.vehicleCategory || 'ALL'} trips.`}
         width="min(94vw, 560px)"
         footer={
-          <div style={{ display: 'flex', gap: '0.75rem', width: '100%', justifyContent: 'space-between', alignItems: 'center' }}>
-            <label style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.78rem', color: 'var(--text-secondary)', cursor: 'pointer' }}>
+          <div className="admin-static-29039542fa">
+            <label className="admin-static-083ebacec1">
               <input
                 type="checkbox"
                 checked={autoActivateLive}
@@ -2405,7 +2262,7 @@ export function DynamicDistancePricingSection() {
               />
               <span>Make Live immediately in App</span>
             </label>
-            <div style={{ display: 'flex', gap: '0.5rem' }}>
+            <div className="admin-static-878f991688">
               <Button variant="secondary" size="sm" onClick={() => setIsEditDriverOpen(false)}>
                 Cancel
               </Button>
@@ -2421,90 +2278,90 @@ export function DynamicDistancePricingSection() {
           </div>
         }
       >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+        <div className="admin-static-49876955d3">
           {/* Section 1: Base Distance Payout */}
-          <div style={{ background: 'var(--bg-surface-elevated)', padding: '1rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontWeight: 700, fontSize: '0.85rem', color: 'var(--text-primary)', marginBottom: '0.75rem' }}>
+          <div className="admin-static-de13a778c1">
+            <div className="admin-static-6c7896209c">
               <Route size={15} color="var(--color-success)" /> Initial Base Payout (Starting km)
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.85rem' }}>
+            <div className="admin-static-1fb2bda5ec">
               <div>
-                <label style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600 }}>Base Distance (km)</label>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', marginTop: '0.25rem' }}>
+                <label className="admin-static-7b7f155e1e">Base Distance (km)</label>
+                <div className="admin-static-ae3de6879d">
                   <input
                     type="number"
                     min="1"
                     max="50"
                     value={genBaseKm}
                     onChange={(e) => setGenBaseKm(Number(e.target.value))}
-                    style={{ width: '100%', padding: '0.45rem 0.6rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)', background: 'var(--bg-card)', color: 'var(--text-primary)', fontSize: '0.85rem', fontWeight: 700 }}
+                    className="admin-static-af4851e9fa"
                   />
-                  <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>km</span>
+                  <span className="admin-static-73ea0f3714">km</span>
                 </div>
               </div>
               <div>
-                <label style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600 }}>Standard Base Payout (₹)</label>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', marginTop: '0.25rem' }}>
-                  <span style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--color-success)' }}>₹</span>
+                <label className="admin-static-7b7f155e1e">Standard Base Payout (₹)</label>
+                <div className="admin-static-ae3de6879d">
+                  <span className="admin-static-453e9ae54d">₹</span>
                   <input
                     type="number"
                     min="10"
                     value={genBaseDriver}
                     onChange={(e) => setGenBaseDriver(Number(e.target.value))}
-                    style={{ width: '100%', padding: '0.45rem 0.6rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)', background: 'var(--bg-card)', color: 'var(--color-success)', fontSize: '0.85rem', fontWeight: 700 }}
+                    className="admin-static-f979b82fde"
                   />
                 </div>
               </div>
             </div>
-            <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '0.5rem' }}>
+            <div className="admin-static-f287743f8d">
               Driver will receive this guaranteed payout for trips up to {genBaseKm} km.
             </div>
           </div>
 
           {/* Section 2: Incremental Steps */}
-          <div style={{ background: 'var(--bg-surface-elevated)', padding: '1rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontWeight: 700, fontSize: '0.85rem', color: 'var(--text-primary)', marginBottom: '0.75rem' }}>
+          <div className="admin-static-de13a778c1">
+            <div className="admin-static-6c7896209c">
               <Sliders size={15} color="var(--color-success)" /> Distance Steps Increment
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.85rem' }}>
+            <div className="admin-static-1fb2bda5ec">
               <div>
-                <label style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600 }}>Step Distance (km)</label>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', marginTop: '0.25rem' }}>
+                <label className="admin-static-7b7f155e1e">Step Distance (km)</label>
+                <div className="admin-static-ae3de6879d">
                   <input
                     type="number"
                     min="1"
                     max="50"
                     value={genStepKm}
                     onChange={(e) => setGenStepKm(Number(e.target.value))}
-                    style={{ width: '100%', padding: '0.45rem 0.6rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)', background: 'var(--bg-card)', color: 'var(--text-primary)', fontSize: '0.85rem', fontWeight: 700 }}
+                    className="admin-static-af4851e9fa"
                   />
-                  <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>km</span>
+                  <span className="admin-static-73ea0f3714">km</span>
                 </div>
               </div>
               <div>
-                <label style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600 }}>Payout per Step (+₹)</label>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', marginTop: '0.25rem' }}>
-                  <span style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--color-success)' }}>+₹</span>
+                <label className="admin-static-7b7f155e1e">Payout per Step (+₹)</label>
+                <div className="admin-static-ae3de6879d">
+                  <span className="admin-static-453e9ae54d">+₹</span>
                   <input
                     type="number"
                     min="1"
                     value={genStepDriver}
                     onChange={(e) => setGenStepDriver(Number(e.target.value))}
-                    style={{ width: '100%', padding: '0.45rem 0.6rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)', background: 'var(--bg-card)', color: 'var(--color-success)', fontSize: '0.85rem', fontWeight: 700 }}
+                    className="admin-static-f979b82fde"
                   />
-                  <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>/ step</span>
+                  <span className="admin-static-73ea0f3714">/ step</span>
                 </div>
               </div>
             </div>
-            <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '0.5rem' }}>
+            <div className="admin-static-f287743f8d">
               For every additional {genStepKm} km beyond the base distance, +₹{genStepDriver} is added to driver payout.
             </div>
           </div>
 
           {/* Section 3: Peak Hours Extra Payout */}
-          <div style={{ background: 'var(--bg-surface-elevated)', padding: '1rem', borderRadius: 'var(--radius-md)', border: '1px solid rgba(16, 185, 129, 0.3)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontWeight: 700, fontSize: '0.85rem', color: 'var(--color-success)' }}>
+          <div className="admin-static-33c11e9e65">
+            <div className="admin-static-6fa9097a9b">
+              <div className="admin-static-8aa4a44214">
                 <Zap size={15} color="var(--color-success)" /> Peak Hours Extra Payout (Driver Incentive)
               </div>
               <button
@@ -2513,78 +2370,78 @@ export function DynamicDistancePricingSection() {
                   setEditingWindows(peakWindows.length > 0 ? [...peakWindows] : [{ start: '08:00', end: '11:00', label: 'Morning Peak' }, { start: '17:00', end: '21:00', label: 'Evening Peak' }]);
                   setIsEditPeakHoursOpen(true);
                 }}
-                style={{ background: 'transparent', border: 'none', color: '#818CF8', fontSize: '0.74rem', fontWeight: 700, cursor: 'pointer', textDecoration: 'underline' }}
+                className="admin-static-28be7fb5fc"
               >
                 + Manage Peak Slots &amp; Vehicles
               </button>
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.85rem' }}>
+            <div className="admin-static-1fb2bda5ec">
               <div>
-                <label style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600 }}>Peak Extra on Base (+₹)</label>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', marginTop: '0.25rem' }}>
-                  <span style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--color-success)' }}>+₹</span>
+                <label className="admin-static-7b7f155e1e">Peak Extra on Base (+₹)</label>
+                <div className="admin-static-ae3de6879d">
+                  <span className="admin-static-453e9ae54d">+₹</span>
                   <input
                     type="number"
                     min="0"
                     value={genDriverPeakExtraBase}
                     onChange={(e) => setGenDriverPeakExtraBase(Number(e.target.value))}
-                    style={{ width: '100%', padding: '0.45rem 0.6rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)', background: 'var(--bg-card)', color: 'var(--color-success)', fontSize: '0.85rem', fontWeight: 700 }}
+                    className="admin-static-f979b82fde"
                   />
                 </div>
               </div>
               <div>
-                <label style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600 }}>Peak Extra per Step (+₹)</label>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', marginTop: '0.25rem' }}>
-                  <span style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--color-success)' }}>+₹</span>
+                <label className="admin-static-7b7f155e1e">Peak Extra per Step (+₹)</label>
+                <div className="admin-static-ae3de6879d">
+                  <span className="admin-static-453e9ae54d">+₹</span>
                   <input
                     type="number"
                     min="0"
                     value={genDriverPeakExtraStep}
                     onChange={(e) => setGenDriverPeakExtraStep(Number(e.target.value))}
-                    style={{ width: '100%', padding: '0.45rem 0.6rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)', background: 'var(--bg-card)', color: 'var(--color-success)', fontSize: '0.85rem', fontWeight: 700 }}
+                    className="admin-static-f979b82fde"
                   />
-                  <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>/ step</span>
+                  <span className="admin-static-73ea0f3714">/ step</span>
                 </div>
               </div>
             </div>
           </div>
 
           {/* Section 4: Security Escort Guard Payout */}
-          <div style={{ background: 'var(--bg-surface-elevated)', padding: '1rem', borderRadius: 'var(--radius-md)', border: '1px solid rgba(16, 185, 129, 0.3)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontWeight: 700, fontSize: '0.85rem', color: 'var(--color-success)' }}>
+          <div className="admin-static-33c11e9e65">
+            <div className="admin-static-6fa9097a9b">
+              <div className="admin-static-8aa4a44214">
                 <ShieldCheck size={15} color="var(--color-success)" /> Security Escort Guard Payout
               </div>
-              <span style={{ fontSize: '0.68rem', fontWeight: 700, padding: '0.1rem 0.4rem', borderRadius: 'var(--radius-xs)', background: 'rgba(16, 185, 129, 0.15)', color: 'var(--color-success)' }}>
+              <span className="admin-static-b8f9c1257e">
                 DRIVER / GUARD EARNINGS
               </span>
             </div>
-            <div style={{ marginTop: '0.5rem', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+            <div className="admin-static-b27897a5c8">
               Security escort guard fee is an enterprise client-side add-on billed to the vendor. Drivers are not paid escort fees.
             </div>
           </div>
 
           {/* Section 5: Platform Margin Guard & Payout Preview */}
-          <div style={{ background: 'rgba(16, 185, 129, 0.05)', padding: '0.9rem', borderRadius: 'var(--radius-md)', border: '1px solid rgba(16, 185, 129, 0.2)' }}>
-            <div style={{ fontSize: '0.72rem', color: 'var(--color-success)', textTransform: 'uppercase', fontWeight: 800 }}>Platform Net Margin Safety Check</div>
-            <div style={{ marginTop: '0.4rem', fontSize: '0.82rem', color: 'var(--text-primary)', lineHeight: 1.6 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+          <div className="admin-static-156b21ece0">
+            <div className="admin-static-e155369999">Platform Net Margin Safety Check</div>
+            <div className="admin-static-2848c04e8f">
+              <div className="admin-static-26e45015bd">
                 <span>Ride Base Margin:</span>
                 <strong>+₹{genBaseVendor - genBaseDriver} ({genBaseVendor > 0 ? (((genBaseVendor - genBaseDriver) / genBaseVendor) * 100).toFixed(1) : 0}%)</strong>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '0.2rem' }}>
+              <div className="admin-static-bf96dc5662">
                 <span>Ride Step Margin:</span>
                 <strong>+₹{genStepVendor - genStepDriver} ({genStepVendor > 0 ? (((genStepVendor - genStepDriver) / genStepVendor) * 100).toFixed(1) : 0}%)</strong>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '0.2rem' }}>
+              <div className="admin-static-bf96dc5662">
                 <span>Escort Base Client Fee:</span>
                 <strong>+₹{genEscortBaseVendor}</strong>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '0.2rem' }}>
+              <div className="admin-static-bf96dc5662">
                 <span>Escort Step Client Fee:</span>
                 <strong>+₹{genEscortStepVendor}</strong>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '0.35rem', borderTop: '1px dashed var(--border)', paddingTop: '0.35rem', color: 'var(--color-success)' }}>
+              <div className="admin-static-e4a45b735b">
                 <span>Total Combined Base Take:</span>
                 <strong>+₹{(genBaseVendor - genBaseDriver) + genEscortBaseVendor} ({(genBaseVendor + genEscortBaseVendor) > 0 ? ((((genBaseVendor - genBaseDriver) + genEscortBaseVendor) / (genBaseVendor + genEscortBaseVendor)) * 100).toFixed(1) : 0}%)</strong>
               </div>
@@ -2601,8 +2458,8 @@ export function DynamicDistancePricingSection() {
         subtitle="Set up 3 to 4 peak hour windows in a day, and configure surge amounts for each vehicle category."
         width="min(94vw, 680px)"
         footer={
-          <div style={{ display: 'flex', gap: '0.75rem', width: '100%', justifyContent: 'space-between', alignItems: 'center' }}>
-            <label style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.78rem', color: 'var(--text-secondary)', cursor: 'pointer' }}>
+          <div className="admin-static-29039542fa">
+            <label className="admin-static-083ebacec1">
               <input
                 type="checkbox"
                 checked={autoActivateLive}
@@ -2610,7 +2467,7 @@ export function DynamicDistancePricingSection() {
               />
               <span>Make Live immediately in App</span>
             </label>
-            <div style={{ display: 'flex', gap: '0.5rem' }}>
+            <div className="admin-static-878f991688">
               <Button variant="secondary" size="sm" onClick={() => setIsEditPeakHoursOpen(false)}>
                 Cancel
               </Button>
@@ -2627,22 +2484,22 @@ export function DynamicDistancePricingSection() {
           </div>
         }
       >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+        <div className="admin-static-49876955d3">
           {/* Validation Feedback */}
           {!peakWindowValidation.valid && (
-            <div style={{ padding: '0.75rem 1rem', borderRadius: 'var(--radius-md)', background: 'rgba(239, 68, 68, 0.1)', border: '1px solid rgba(239, 68, 68, 0.3)', color: 'var(--color-danger)', fontSize: '0.78rem' }}>
+            <div className="admin-static-f4814a7d9a">
               {peakWindowValidation.error}
             </div>
           )}
 
           {/* Section A: Daily Peak Time Slots (3-4 slots per day) */}
-          <div style={{ background: 'var(--bg-surface-elevated)', padding: '1rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
+          <div className="admin-static-de13a778c1">
+            <div className="admin-static-6fa9097a9b">
               <div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontWeight: 700, fontSize: '0.85rem', color: 'var(--text-primary)' }}>
+                <div className="admin-static-e481bf1cf0">
                   <Clock size={15} color="#6366F1" /> Daily Peak Time Slots (IST)
                 </div>
-                <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                <div className="admin-static-a8a909bc54">
                   Configure multiple rush hour periods in a 24-hour day (e.g. morning, evening, night).
                 </div>
               </div>
@@ -2655,9 +2512,9 @@ export function DynamicDistancePricingSection() {
               </Button>
             </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+            <div className="admin-static-4608364377">
               {editingWindows.map((w, idx) => (
-                <div key={idx} style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', background: 'var(--bg-card)', padding: '0.5rem 0.65rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)' }}>
+                <div key={idx} className="admin-static-49f262d882">
                   <input
                     type="text"
                     value={w.label || ''}
@@ -2667,7 +2524,7 @@ export function DynamicDistancePricingSection() {
                       updated[idx] = { ...updated[idx], label: e.target.value };
                       setEditingWindows(updated);
                     }}
-                    style={{ flex: 1, padding: '0.4rem 0.6rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)', background: 'var(--bg-surface)', color: 'var(--text-primary)', fontSize: '0.78rem' }}
+                    className="admin-static-567d9a2cc8"
                   />
                   <input
                     type="time"
@@ -2677,9 +2534,9 @@ export function DynamicDistancePricingSection() {
                       updated[idx] = { ...updated[idx], start: e.target.value };
                       setEditingWindows(updated);
                     }}
-                    style={{ width: '105px', padding: '0.4rem 0.6rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)', background: 'var(--bg-surface)', color: 'var(--text-primary)', fontSize: '0.78rem' }}
+                    className="admin-static-51dc28b7d0"
                   />
-                  <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>to</span>
+                  <span className="admin-static-73ea0f3714">to</span>
                   <input
                     type="time"
                     value={w.end}
@@ -2688,13 +2545,13 @@ export function DynamicDistancePricingSection() {
                       updated[idx] = { ...updated[idx], end: e.target.value };
                       setEditingWindows(updated);
                     }}
-                    style={{ width: '105px', padding: '0.4rem 0.6rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)', background: 'var(--bg-surface)', color: 'var(--text-primary)', fontSize: '0.78rem' }}
+                    className="admin-static-51dc28b7d0"
                   />
                   {editingWindows.length > 1 && (
                     <button
                       type="button"
                       onClick={() => setEditingWindows(editingWindows.filter((_, i) => i !== idx))}
-                      style={{ background: 'transparent', border: 'none', color: 'var(--color-danger)', cursor: 'pointer', padding: '0.2rem' }}
+                      className="admin-static-5c1198a5a2"
                     >
                       <Trash2 size={14} />
                     </button>
@@ -2705,22 +2562,22 @@ export function DynamicDistancePricingSection() {
           </div>
 
           {/* Section B: Per-Vehicle Category Peak Surges */}
-          <div style={{ background: 'var(--bg-surface-elevated)', padding: '1rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)' }}>
-            <div style={{ marginBottom: '0.75rem' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontWeight: 700, fontSize: '0.85rem', color: 'var(--text-primary)' }}>
+          <div className="admin-static-de13a778c1">
+            <div className="admin-static-2fc766d78d">
+              <div className="admin-static-e481bf1cf0">
                 <Car size={15} color="var(--brand-primary)" /> Vehicle Category Surge Pricing
               </div>
-              <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+              <div className="admin-static-a8a909bc54">
                 Select a vehicle category to adjust what is added during the configured peak windows.
               </div>
             </div>
 
-            <div style={{ marginBottom: '0.85rem' }}>
-              <label style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600 }}>Vehicle Category</label>
+            <div className="admin-static-6d6ac12cf0">
+              <label className="admin-static-7b7f155e1e">Vehicle Category</label>
               <select
                 value={selectedPeakVehicleCategory}
                 onChange={(e) => setSelectedPeakVehicleCategory(e.target.value)}
-                style={{ width: '100%', marginTop: '0.25rem', padding: '0.45rem 0.6rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)', background: 'var(--bg-card)', color: 'var(--text-primary)', fontSize: '0.82rem', fontWeight: 700 }}
+                className="admin-static-ca19221589"
               >
                 <option value="ALL">ALL Categories (Default)</option>
                 {vehicleCategories.map((cat) => (
@@ -2731,67 +2588,67 @@ export function DynamicDistancePricingSection() {
               </select>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.85rem' }}>
+            <div className="admin-static-1fb2bda5ec">
               {/* Vendor Side */}
-              <div style={{ background: 'var(--bg-card)', padding: '0.85rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)' }}>
-                <div style={{ fontSize: '0.72rem', fontWeight: 800, color: 'var(--brand-primary)', marginBottom: '0.5rem' }}>
+              <div className="admin-static-cb37b17fd5">
+                <div className="admin-static-21435c7055">
                   VENDOR CHARGE SURGE
                 </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                <div className="admin-static-dd6c8bc4fd">
                   <div>
-                    <label style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>Extra on Base Fare (+₹)</label>
+                    <label className="admin-static-6cb4c1c7fc">Extra on Base Fare (+₹)</label>
                     <input
                       type="number"
                       min="0"
                       value={genVendorPeakExtraBase}
                       onChange={(e) => setGenVendorPeakExtraBase(Number(e.target.value))}
-                      style={{ width: '100%', marginTop: '0.2rem', padding: '0.35rem 0.5rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)', background: 'var(--bg-surface)', color: 'var(--text-primary)', fontSize: '0.8rem', fontWeight: 700 }}
+                      className="admin-static-d4ac2371c8"
                     />
                   </div>
                   <div>
-                    <label style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>Extra per Step (+₹ / step)</label>
+                    <label className="admin-static-6cb4c1c7fc">Extra per Step (+₹ / step)</label>
                     <input
                       type="number"
                       min="0"
                       value={genVendorPeakExtraStep}
                       onChange={(e) => setGenVendorPeakExtraStep(Number(e.target.value))}
-                      style={{ width: '100%', marginTop: '0.2rem', padding: '0.35rem 0.5rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)', background: 'var(--bg-surface)', color: 'var(--text-primary)', fontSize: '0.8rem', fontWeight: 700 }}
+                      className="admin-static-d4ac2371c8"
                     />
                   </div>
                 </div>
               </div>
 
               {/* Driver Side */}
-              <div style={{ background: 'var(--bg-card)', padding: '0.85rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)' }}>
-                <div style={{ fontSize: '0.72rem', fontWeight: 800, color: 'var(--color-success)', marginBottom: '0.5rem' }}>
+              <div className="admin-static-cb37b17fd5">
+                <div className="admin-static-e1baa53e73">
                   DRIVER PAYOUT SURGE
                 </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                <div className="admin-static-dd6c8bc4fd">
                   <div>
-                    <label style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>Extra on Base Payout (+₹)</label>
+                    <label className="admin-static-6cb4c1c7fc">Extra on Base Payout (+₹)</label>
                     <input
                       type="number"
                       min="0"
                       value={genDriverPeakExtraBase}
                       onChange={(e) => setGenDriverPeakExtraBase(Number(e.target.value))}
-                      style={{ width: '100%', marginTop: '0.2rem', padding: '0.35rem 0.5rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)', background: 'var(--bg-surface)', color: 'var(--color-success)', fontSize: '0.8rem', fontWeight: 700 }}
+                      className="admin-static-b839c1a2ef"
                     />
                   </div>
                   <div>
-                    <label style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>Extra per Step (+₹ / step)</label>
+                    <label className="admin-static-6cb4c1c7fc">Extra per Step (+₹ / step)</label>
                     <input
                       type="number"
                       min="0"
                       value={genDriverPeakExtraStep}
                       onChange={(e) => setGenDriverPeakExtraStep(Number(e.target.value))}
-                      style={{ width: '100%', marginTop: '0.2rem', padding: '0.35rem 0.5rem', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)', background: 'var(--bg-surface)', color: 'var(--color-success)', fontSize: '0.8rem', fontWeight: 700 }}
+                      className="admin-static-b839c1a2ef"
                     />
                   </div>
                 </div>
               </div>
             </div>
 
-            <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '0.6rem' }}>
+            <div className="admin-static-ca8c5ab6a4">
               Trips during peak hours in category <strong>{selectedPeakVehicleCategory}</strong> will automatically have these additions applied to both base fare and distance steps.
             </div>
           </div>
@@ -2806,7 +2663,7 @@ export function DynamicDistancePricingSection() {
         subtitle="Publishing makes this rate plan the authoritative engine for this vehicle category."
         width="min(94vw, 520px)"
         footer={
-          <div style={{ display: 'flex', gap: '0.75rem', width: '100%', justifyContent: 'flex-end' }}>
+          <div className="admin-static-264d3af7ea">
             <Button variant="secondary" size="sm" onClick={() => setIsPublishModalOpen(false)}>
               Cancel
             </Button>
@@ -2816,28 +2673,28 @@ export function DynamicDistancePricingSection() {
           </div>
         }
       >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+        <div className="admin-static-12216fa73c">
           <div>
-            <label style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Effective From (Optional)</label>
+            <label className="admin-static-cac8192520">Effective From (Optional)</label>
             <input
               type="datetime-local"
               value={publishEffectiveFrom}
               onChange={(e) => setPublishEffectiveFrom(e.target.value)}
-              style={{ width: '100%', marginTop: '0.35rem', padding: '0.5rem 0.75rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)', background: 'var(--bg-surface-elevated)', color: 'var(--text-primary)', fontSize: '0.85rem' }}
+              className="admin-static-e686a157f3"
             />
-            <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>
+            <div className="admin-static-65459b4c59">
               Leave blank to activate immediately upon publishing.
             </div>
           </div>
           <div>
-            <label style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Publish Reason (Mandatory Audit Log) *</label>
+            <label className="admin-static-cac8192520">Publish Reason (Mandatory Audit Log) *</label>
             <input
               type="text"
               required
               value={publishReason}
               placeholder="e.g. Approved Q4 Peak Schedule & Rates"
               onChange={(e) => setPublishReason(e.target.value)}
-              style={{ width: '100%', marginTop: '0.35rem', padding: '0.5rem 0.75rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)', background: 'var(--bg-surface-elevated)', color: 'var(--text-primary)', fontSize: '0.85rem' }}
+              className="admin-static-e686a157f3"
             />
           </div>
         </div>
@@ -2851,7 +2708,7 @@ export function DynamicDistancePricingSection() {
         subtitle="Initialize a new draft version to calibrate rates without affecting live production traffic."
         width="min(94vw, 520px)"
         footer={
-          <div style={{ display: 'flex', gap: '0.75rem', width: '100%', justifyContent: 'flex-end' }}>
+          <div className="admin-static-264d3af7ea">
             <Button variant="secondary" size="sm" onClick={() => setIsCreatePlanOpen(false)}>
               Cancel
             </Button>
@@ -2861,14 +2718,14 @@ export function DynamicDistancePricingSection() {
           </div>
         }
       >
-        <form onSubmit={handleCreatePlanVersion} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+        <form onSubmit={handleCreatePlanVersion} className="admin-static-12216fa73c">
           <div>
-            <label style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Category *</label>
+            <label className="admin-static-cac8192520">Category *</label>
             <select
               value={newPlanCategory}
               onChange={(e) => setNewPlanCategory(e.target.value)}
               disabled={loadingCategories}
-              style={{ width: '100%', marginTop: '0.35rem', padding: '0.5rem 0.75rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)', background: 'var(--bg-surface-elevated)', color: 'var(--text-primary)', fontSize: '0.85rem' }}
+              className="admin-static-e686a157f3"
             >
               <option value="ALL">ALL (Default Plan)</option>
               {vehicleCategories.map((category) => (
@@ -2879,26 +2736,26 @@ export function DynamicDistancePricingSection() {
             </select>
           </div>
           <div>
-            <label style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Version Name</label>
+            <label className="admin-static-cac8192520">Version Name</label>
             <input
               type="text"
               value={newPlanName}
               placeholder="e.g. Bangalore Peak & Step Rates"
               onChange={(e) => setNewPlanName(e.target.value)}
-              style={{ width: '100%', marginTop: '0.35rem', padding: '0.5rem 0.75rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)', background: 'var(--bg-surface-elevated)', color: 'var(--text-primary)', fontSize: '0.85rem' }}
+              className="admin-static-e686a157f3"
             />
           </div>
           <div>
-            <label style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Version Code (Optional)</label>
+            <label className="admin-static-cac8192520">Version Code (Optional)</label>
             <input
               type="text"
               value={newPlanVersion}
               placeholder="Leave blank for auto-increment (e.g. v2.0)"
               onChange={(e) => setNewPlanVersion(e.target.value)}
-              style={{ width: '100%', marginTop: '0.35rem', padding: '0.5rem 0.75rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)', background: 'var(--bg-surface-elevated)', color: 'var(--text-primary)', fontSize: '0.85rem' }}
+              className="admin-static-e686a157f3"
             />
           </div>
-          <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.85rem', color: 'var(--text-primary)', cursor: 'pointer' }}>
+          <label className="admin-static-59c83f310a">
             <input type="checkbox" checked={cloneFromActive} onChange={(e) => setCloneFromActive(e.target.checked)} />
             Clone rate slabs &amp; schedule from active plan
           </label>
@@ -2917,7 +2774,7 @@ export function DynamicDistancePricingSection() {
         }
         width="min(94vw, 520px)"
         footer={
-          <div style={{ display: 'flex', gap: '0.75rem', width: '100%', justifyContent: 'flex-end' }}>
+          <div className="admin-static-264d3af7ea">
             <Button variant="secondary" size="sm" onClick={() => setIsRetireOpen(false)}>
               Cancel
             </Button>
@@ -2927,16 +2784,16 @@ export function DynamicDistancePricingSection() {
           </div>
         }
       >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+        <div className="admin-static-12216fa73c">
           <div>
-            <label style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Audit Reason *</label>
+            <label className="admin-static-cac8192520">Audit Reason *</label>
             <input
               type="text"
               required
               value={retireReason}
               placeholder="e.g. Rate card superseded or seasonality change"
               onChange={(e) => setRetireReason(e.target.value)}
-              style={{ width: '100%', marginTop: '0.35rem', padding: '0.5rem 0.75rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)', background: 'var(--bg-surface-elevated)', color: 'var(--text-primary)', fontSize: '0.85rem' }}
+              className="admin-static-e686a157f3"
             />
           </div>
         </div>
@@ -2951,19 +2808,19 @@ export function DynamicDistancePricingSection() {
         width="min(94vw, 680px)"
       >
         {loadingAudit ? (
-          <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-muted)' }}>Loading audit trail...</div>
+          <div className="admin-static-86696397e1">Loading audit trail...</div>
         ) : auditLogs.length === 0 ? (
-          <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-muted)' }}>No audit events found.</div>
+          <div className="admin-static-86696397e1">No audit events found.</div>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+          <div className="admin-static-25e8a97f37">
             {auditLogs.map((log) => (
-              <div key={log.id} style={{ background: 'var(--bg-surface-elevated)', padding: '0.85rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--border)', fontSize: '0.8rem' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.25rem' }}>
-                  <span style={{ fontWeight: 800, color: 'var(--brand-primary)' }}>{log.action}</span>
-                  <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>{new Date(log.timestamp).toLocaleString()}</span>
+              <div key={log.id} className="admin-static-dfb3bd82b0">
+                <div className="admin-static-c68035c08a">
+                  <span className="admin-static-3056316bac">{log.action}</span>
+                  <span className="admin-static-ec6a7cedf9">{new Date(log.timestamp).toLocaleString()}</span>
                 </div>
-                <div style={{ color: 'var(--text-secondary)' }}>{log.reason || 'No description provided'}</div>
-                <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>By: {log.actorName || log.actorId || 'SYSTEM'}</div>
+                <div className="admin-static-3d24dca700">{log.reason || 'No description provided'}</div>
+                <div className="admin-static-65459b4c59">By: {log.actorName || log.actorId || 'SYSTEM'}</div>
               </div>
             ))}
           </div>

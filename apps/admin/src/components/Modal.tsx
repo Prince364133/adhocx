@@ -8,13 +8,6 @@ export type ModalSize = "sm" | "md" | "lg" | "xl";
 export type ModalVariant =
   "default" | "danger" | "warning" | "success" | "info";
 
-const SIZE_MAP: Record<ModalSize, string> = {
-  sm: "390px",
-  md: "490px",
-  lg: "620px",
-  xl: "780px",
-};
-
 export interface ModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -68,29 +61,21 @@ export const Modal: React.FC<ModalProps> = ({
   useEffect(() => {
     if (!isOpen) return;
     const handleEsc = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        onClose();
+      }
     };
-    document.addEventListener("keydown", handleEsc);
+    window.addEventListener("keydown", handleEsc, true);
     const releaseScroll = acquireScrollLock();
     return () => {
-      document.removeEventListener("keydown", handleEsc);
+      window.removeEventListener("keydown", handleEsc, true);
       releaseScroll();
     };
   }, [isOpen, onClose]);
 
   if (!rendered) return null;
-
-  const resolvedMaxWidth = maxWidth || SIZE_MAP[size] || "600px";
-  const accentBorder =
-    variant === "danger"
-      ? "var(--color-danger-border)"
-      : variant === "warning"
-        ? "var(--color-warning-border)"
-        : variant === "success"
-          ? "var(--color-success-border)"
-          : variant === "info"
-            ? "var(--color-info-border)"
-            : "var(--border)";
 
   return (
     <div
@@ -103,31 +88,21 @@ export const Modal: React.FC<ModalProps> = ({
       aria-label={title}
     >
       <div
-        className={`modal-content${closing ? " is-closing" : ""}`}
-        style={{ maxWidth: resolvedMaxWidth, borderColor: accentBorder }}
+        className={`modal-content modal-${size} modal-content--${variant}${closing ? " is-closing" : ""}`}
+        style={maxWidth ? { maxWidth } : undefined}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="modal-header">
-          <div className="flex items-start min-w-0" style={{ gap: "0.65rem" }}>
+          <div className="modal-heading flex items-start min-w-0">
             {icon && (
-              <div
-                className="flex-shrink-0 flex items-center"
-                style={{ marginTop: "0.05rem" }}
-              >
+              <div className="modal-heading-icon flex-shrink-0 flex items-center">
                 {icon}
               </div>
             )}
             <div className="min-w-0">
               <h3 className="modal-title">{title}</h3>
               {subtitle && (
-                <p
-                  className="text-secondary"
-                  style={{
-                    margin: "0.15rem 0 0",
-                    fontSize: "0.73rem",
-                    lineHeight: 1.35,
-                  }}
-                >
+                <p className="modal-subtitle text-secondary">
                   {subtitle}
                 </p>
               )}

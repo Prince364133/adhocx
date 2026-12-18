@@ -582,7 +582,7 @@ export const VerificationReviewModal: React.FC<VerificationReviewModalProps> = (
               )}
             </div>
 
-            <div style={{ display: "flex", alignItems: "center", gap: "0.6rem" }}>
+            <div className="admin-static-1f5b08bd91">
               <Button
                 variant="secondary"
                 size="md"
@@ -619,51 +619,33 @@ export const VerificationReviewModal: React.FC<VerificationReviewModalProps> = (
         }
       >
         {target && (
-          <div style={{ display: "flex", flexDirection: "column", gap: "1.15rem" }}>
+          <div className="admin-static-e7baa2eff0">
             {/* Top summary & mode bar */}
             <div
-              style={{
-                background: "#f8fafc",
-                border: "1px solid #e2e8f0",
-                borderRadius: "12px",
-                padding: "0.9rem 1.15rem",
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                gap: "0.85rem",
-                flexWrap: "wrap",
-              }}
+              className="admin-static-c232aac980"
             >
-              <div style={{ minWidth: 0 }}>
-                <div style={{ display: "flex", alignItems: "center", gap: "0.55rem", flexWrap: "wrap" }}>
-                  <strong className="text-primary" style={{ fontSize: "1rem" }}>
+              <div className="admin-static-0c04f05384">
+                <div className="admin-static-5de95d5de5">
+                  <strong className={"admin-static-3d2cb8b1db text-primary"} >
                     {target.name}
                   </strong>
                   {target.organizationName ? (
-                    <span className="text-secondary" style={{ fontSize: "0.85rem" }}>
+                    <span className={"admin-static-6bcb39735e text-secondary"} >
                       · {target.organizationName}
                     </span>
                   ) : null}
                   {(target.entityType === "DRIVER" || target.entityType === "VENDOR") && (
                     <span
-                      style={{
-                        fontSize: "0.72rem",
-                        fontWeight: 700,
-                        padding: "0.2rem 0.65rem",
-                        borderRadius: "9999px",
-                        background:
+                      className="admin-static-a4be6e18f8" style={{background:
                           target.verificationType === "DOCUMENT_UPDATE_VERIFICATION"
                             ? "rgba(245, 158, 11, 0.14)"
-                            : "#eff6ff",
-                        color:
+                            : "#eff6ff", color:
                           target.verificationType === "DOCUMENT_UPDATE_VERIFICATION"
                             ? "#b45309"
-                            : "#1d4ed8",
-                        border:
+                            : "#1d4ed8", border:
                           target.verificationType === "DOCUMENT_UPDATE_VERIFICATION"
                             ? "1px solid rgba(245, 158, 11, 0.35)"
-                            : "1px solid #dbeafe",
-                      }}
+                            : "1px solid #dbeafe"}}
                     >
                       {target.verificationType === "DOCUMENT_UPDATE_VERIFICATION"
                         ? "Document Update Verification"
@@ -671,38 +653,29 @@ export const VerificationReviewModal: React.FC<VerificationReviewModalProps> = (
                     </span>
                   )}
                 </div>
-                <div className="text-muted" style={{ fontSize: "0.78rem", marginTop: "0.25rem" }}>
+                <div className={"admin-static-92f2e7bdb7 text-muted"} >
                   {target.entityType} · {target.phone || "No phone"}
                   {target.email ? ` · ${target.email}` : ""}
                 </div>
               </div>
 
-              <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
+              <div className="admin-static-545809ba4f">
                 <span
-                  style={{
-                    fontSize: "0.75rem",
-                    fontWeight: 700,
-                    padding: "0.25rem 0.7rem",
-                    borderRadius: "9999px",
-                    background:
+                  className="admin-static-6142c67c41" style={{background:
                       mode === "APPROVE"
                         ? allChecked
                           ? "var(--color-success-bg)"
                           : "var(--color-warning-bg)"
                         : selectedRejectEntries.length > 0
                           ? "var(--color-danger-bg)"
-                          : "#ffffff",
-                    color:
+                          : "#ffffff", color:
                       mode === "APPROVE"
                         ? allChecked
                           ? "var(--color-success)"
                           : "var(--color-warning)"
                         : selectedRejectEntries.length > 0
                           ? "var(--color-danger)"
-                          : "var(--text-muted)",
-                    border: "1px solid #e2e8f0",
-                    whiteSpace: "nowrap",
-                  }}
+                          : "var(--text-muted)"}}
                 >
                   {mode === "APPROVE"
                     ? `${checkedCount} / ${totalCount} Checked`
@@ -711,14 +684,8 @@ export const VerificationReviewModal: React.FC<VerificationReviewModalProps> = (
                 <button
                   type="button"
                   onClick={allChecked ? clearAll : selectAll}
-                  className="bg-transparent border-0 cursor-pointer hover:underline"
-                  style={{
-                    fontSize: "0.78rem",
-                    fontWeight: 600,
-                    color: "#2563eb",
-                    padding: 0,
-                    whiteSpace: "nowrap",
-                  }}
+                  className={"admin-static-74e2263999 bg-transparent border-0 cursor-pointer hover:underline"}
+
                 >
                   {allChecked ? "Uncheck All" : "Check All"}
                 </button>
@@ -727,12 +694,8 @@ export const VerificationReviewModal: React.FC<VerificationReviewModalProps> = (
 
             {target.verificationType === "DOCUMENT_UPDATE_VERIFICATION" && (
               <div
-                className="rounded-md px-3.5 py-2.5 text-sm flex flex-col gap-1.5"
-                style={{
-                  background: "rgba(245, 158, 11, 0.1)",
-                  border: "1px solid rgba(245, 158, 11, 0.35)",
-                  color: "#b45309",
-                }}
+                className={"admin-static-7480669bc2 rounded-md px-3.5 py-2.5 text-sm flex flex-col gap-1.5"}
+
               >
                 <div className="font-bold text-xs uppercase">
                   Document Update Verification — Modified Documents
@@ -743,11 +706,8 @@ export const VerificationReviewModal: React.FC<VerificationReviewModalProps> = (
                     {target.pendingDocumentChanges!.updatedDocTypes!.map((dt) => (
                       <span
                         key={dt}
-                        className="text-xs font-bold px-2 py-0.5 rounded"
-                        style={{
-                          background: "rgba(245, 158, 11, 0.22)",
-                          border: "1px solid rgba(245, 158, 11, 0.45)",
-                        }}
+                        className={"admin-static-1ef903edfd text-xs font-bold px-2 py-0.5 rounded"}
+
                       >
                         {dt.replace(/_/g, " ")}
                       </span>
@@ -763,12 +723,8 @@ export const VerificationReviewModal: React.FC<VerificationReviewModalProps> = (
 
             {mode === "APPROVE" && !allChecked && (
               <div
-                className="rounded-md px-3.5 py-2.5 text-sm flex items-center justify-between gap-3 flex-wrap"
-                style={{
-                  background: "var(--color-warning-bg)",
-                  border: "1px solid var(--color-warning)",
-                  color: "var(--color-warning)",
-                }}
+                className={"admin-static-5b162fe82b rounded-md px-3.5 py-2.5 text-sm flex items-center justify-between gap-3 flex-wrap"}
+
               >
                 <span>
                   All applicant data &amp; uploaded documents must be checked before accepting.
@@ -776,8 +732,8 @@ export const VerificationReviewModal: React.FC<VerificationReviewModalProps> = (
                 <button
                   type="button"
                   onClick={handleSwitchToRejectWithUnchecked}
-                  className="text-xs font-bold underline bg-transparent border-0 cursor-pointer"
-                  style={{ color: "var(--color-danger)" }}
+                  className={"admin-static-337f9381ac text-xs font-bold underline bg-transparent border-0 cursor-pointer"}
+
                 >
                   Reject &amp; flag unchecked ({uncheckedEntries.length}) →
                 </button>
@@ -794,23 +750,15 @@ export const VerificationReviewModal: React.FC<VerificationReviewModalProps> = (
                 {/* Incoming Personal / Vehicle / Business Data */}
                 <div>
                   <div
-                    className="text-muted uppercase font-bold"
-                    style={{
-                      fontSize: "0.72rem",
-                      letterSpacing: "0.06em",
-                      marginBottom: "0.6rem",
-                    }}
+                    className={"admin-static-876222abbe text-muted uppercase font-bold"}
+
                   >
                     {mode === "APPROVE"
                       ? "1. Incoming Applicant Details (Checked by Default)"
                       : "1. Select Any Incorrect Applicant Details"}
                   </div>
                   <div
-                    style={{
-                      display: "grid",
-                      gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))",
-                      gap: "0.65rem",
-                    }}
+                    className="admin-static-97c8ccbe81"
                   >
                     {fieldEntries.map((entry) => {
                       const isChecked = checkedKeys.has(entry.key);
@@ -818,62 +766,35 @@ export const VerificationReviewModal: React.FC<VerificationReviewModalProps> = (
                       return (
                         <div
                           key={entry.key}
-                          style={{
-                            borderRadius: "10px",
-                            padding: "0.7rem 0.9rem",
-                            display: "flex",
-                            flexDirection: "column",
-                            gap: "0.5rem",
-                            border: isDanger
+                          className="admin-static-c97ee1a4cd" style={{border: isDanger
                               ? "1px solid var(--color-danger)"
                               : isChecked && mode === "APPROVE"
                                 ? "1px solid #bfdbfe"
-                                : "1px solid #e2e8f0",
-                            background: isDanger
+                                : "1px solid #e2e8f0", background: isDanger
                               ? "var(--color-danger-bg)"
                               : isChecked && mode === "APPROVE"
                                 ? "#f8fafc"
-                                : "#ffffff",
-                            transition: "all 0.15s ease",
-                          }}
+                                : "#ffffff"}}
                         >
                           <label
-                            style={{
-                              display: "flex",
-                              alignItems: "flex-start",
-                              gap: "0.65rem",
-                              cursor: "pointer",
-                              userSelect: "none",
-                            }}
+                            className="admin-static-5ef57a28c9"
                           >
                             <input
                               type="checkbox"
                               checked={isChecked}
                               onChange={() => toggleKey(entry.key)}
-                              style={{
-                                marginTop: "0.2rem",
-                                width: "15px",
-                                height: "15px",
-                                accentColor: "#2563eb",
-                                cursor: "pointer",
-                                flexShrink: 0,
-                              }}
+                              className="admin-static-ec66a65c36"
                             />
-                            <div style={{ minWidth: 0, flex: 1 }}>
+                            <div className="admin-static-8bf370a3ef">
                               <div
-                                className="text-muted font-semibold"
-                                style={{ fontSize: "0.72rem", lineHeight: 1.3 }}
+                                className={"admin-static-ac5ff8994e text-muted font-semibold"}
+
                               >
                                 {entry.label}
                               </div>
                               <div
-                                className="text-primary font-semibold"
-                                style={{
-                                  fontSize: "0.84rem",
-                                  lineHeight: 1.35,
-                                  marginTop: "0.15rem",
-                                  wordBreak: "break-word",
-                                }}
+                                className={"admin-static-05d8e5c0d8 text-primary font-semibold"}
+
                               >
                                 {entry.value}
                               </div>
@@ -890,8 +811,8 @@ export const VerificationReviewModal: React.FC<VerificationReviewModalProps> = (
                                 }))
                               }
                               placeholder={`Describe issue with ${entry.label}...`}
-                              className="bg-surface border rounded text-xs text-primary w-full"
-                              style={{ padding: "0.4rem 0.65rem", borderRadius: "6px" }}
+                              className={"admin-static-5594e436ef bg-surface border rounded text-xs text-primary w-full"}
+
                             />
                           )}
                         </div>
@@ -903,12 +824,8 @@ export const VerificationReviewModal: React.FC<VerificationReviewModalProps> = (
                 {/* Uploaded Documents */}
                 <div>
                   <div
-                    className="text-muted uppercase font-bold"
-                    style={{
-                      fontSize: "0.72rem",
-                      letterSpacing: "0.06em",
-                      marginBottom: "0.6rem",
-                    }}
+                    className={"admin-static-876222abbe text-muted uppercase font-bold"}
+
                   >
                     {mode === "APPROVE"
                       ? `2. Uploaded Documents (${docEntries.length})`
@@ -916,18 +833,13 @@ export const VerificationReviewModal: React.FC<VerificationReviewModalProps> = (
                   </div>
                   {docEntries.length === 0 ? (
                     <div
-                      className="text-muted text-center"
-                      style={{
-                        border: "1px dashed #cbd5e1",
-                        borderRadius: "10px",
-                        padding: "1.25rem",
-                        fontSize: "0.85rem",
-                      }}
+                      className={"admin-static-980ddadef9 text-muted text-center"}
+
                     >
                       No uploaded documents found on this application.
                     </div>
                   ) : (
-                    <div style={{ display: "flex", flexDirection: "column", gap: "0.55rem" }}>
+                    <div className="admin-static-4410bdce26">
                       {docEntries.map((entry) => {
                         const isChecked = checkedKeys.has(entry.key);
                         const isDanger = mode === "REJECT" && isChecked;
@@ -938,79 +850,34 @@ export const VerificationReviewModal: React.FC<VerificationReviewModalProps> = (
                         return (
                           <div
                             key={entry.key}
-                            style={{
-                              borderRadius: "10px",
-                              padding: "0.65rem 0.9rem",
-                              display: "flex",
-                              flexDirection: "column",
-                              gap: "0.55rem",
-                              border: isDanger
+                            className="admin-static-a859778671" style={{border: isDanger
                                 ? "1px solid var(--color-danger)"
                                 : isChecked && mode === "APPROVE"
                                   ? "1px solid #bfdbfe"
-                                  : "1px solid #e2e8f0",
-                              background: isDanger
+                                  : "1px solid #e2e8f0", background: isDanger
                                 ? "var(--color-danger-bg)"
-                                : "#ffffff",
-                              transition: "all 0.15s ease",
-                            }}
+                                : "#ffffff"}}
                           >
                             <div
-                              style={{
-                                display: "flex",
-                                alignItems: "center",
-                                justifyContent: "space-between",
-                                gap: "0.75rem",
-                              }}
+                              className="admin-static-a294e36adb"
                             >
                               <label
-                                style={{
-                                  display: "flex",
-                                  alignItems: "center",
-                                  gap: "0.75rem",
-                                  cursor: "pointer",
-                                  flex: 1,
-                                  minWidth: 0,
-                                  userSelect: "none",
-                                }}
+                                className="admin-static-2b994b9eac"
                               >
                                 <input
                                   type="checkbox"
                                   checked={isChecked}
                                   onChange={() => toggleKey(entry.key)}
-                                  style={{
-                                    width: "15px",
-                                    height: "15px",
-                                    accentColor: "#2563eb",
-                                    cursor: "pointer",
-                                    flexShrink: 0,
-                                  }}
+                                  className="admin-static-a77abdbf6a"
                                 />
                                 <div
-                                  style={{
-                                    position: "relative",
-                                    width: "48px",
-                                    height: "48px",
-                                    borderRadius: "8px",
-                                    overflow: "hidden",
-                                    background: "#f8fafc",
-                                    border: "1px solid #e2e8f0",
-                                    display: "flex",
-                                    alignItems: "center",
-                                    justifyContent: "center",
-                                    flexShrink: 0,
-                                  }}
+                                  className="admin-static-0e37efcba0"
                                 >
                                   {!isPdf && !thumbFailed ? (
                                     <img
                                       src={resolvedThumbUrl}
                                       alt={entry.label}
-                                      style={{
-                                        width: "100%",
-                                        height: "100%",
-                                        objectFit: "cover",
-                                        display: "block",
-                                      }}
+                                      className="admin-static-55d0d6f20e"
                                       onError={(e) => {
                                         handleDocumentImageError(e, entry.label);
                                         setFailedThumbKeys((prev) => ({
@@ -1023,28 +890,16 @@ export const VerificationReviewModal: React.FC<VerificationReviewModalProps> = (
                                     <FileText size={18} color="#64748b" />
                                   )}
                                 </div>
-                                <div style={{ minWidth: 0, flex: 1 }}>
+                                <div className="admin-static-8bf370a3ef">
                                   <div
-                                    className="font-semibold text-primary"
-                                    style={{
-                                      fontSize: "0.85rem",
-                                      lineHeight: 1.3,
-                                      whiteSpace: "nowrap",
-                                      overflow: "hidden",
-                                      textOverflow: "ellipsis",
-                                    }}
+                                    className={"admin-static-af4b9436bf font-semibold text-primary"}
+
                                   >
                                     {entry.label}
                                   </div>
                                   <div
-                                    className="text-muted"
-                                    style={{
-                                      fontSize: "0.73rem",
-                                      marginTop: "0.15rem",
-                                      whiteSpace: "nowrap",
-                                      overflow: "hidden",
-                                      textOverflow: "ellipsis",
-                                    }}
+                                    className={"admin-static-792fd650c2 text-muted"}
+
                                   >
                                     {doc.documentType}
                                     {entry.value ? ` · ${entry.value}` : ""}
@@ -1055,21 +910,7 @@ export const VerificationReviewModal: React.FC<VerificationReviewModalProps> = (
                               <button
                                 type="button"
                                 onClick={() => setPreviewIdx(entry.docIndex ?? 0)}
-                                style={{
-                                  display: "inline-flex",
-                                  alignItems: "center",
-                                  gap: "0.35rem",
-                                  padding: "0.38rem 0.75rem",
-                                  borderRadius: "8px",
-                                  background: "#eff6ff",
-                                  border: "1px solid #dbeafe",
-                                  color: "#1d4ed8",
-                                  fontSize: "0.75rem",
-                                  fontWeight: 600,
-                                  cursor: "pointer",
-                                  flexShrink: 0,
-                                  whiteSpace: "nowrap",
-                                }}
+                                className="admin-static-9975b75f2a"
                               >
                                 <Eye size={13} /> Inspect
                               </button>
@@ -1077,14 +918,9 @@ export const VerificationReviewModal: React.FC<VerificationReviewModalProps> = (
 
                             {isDanger && (
                               <div
-                                style={{
-                                  paddingLeft: "1.75rem",
-                                  display: "flex",
-                                  flexDirection: "column",
-                                  gap: "0.45rem",
-                                }}
+                                className="admin-static-07a3d095bb"
                               >
-                                <div style={{ display: "flex", flexWrap: "wrap", gap: "0.35rem" }}>
+                                <div className="admin-static-696b6535ad">
                                   {REJECT_PRESETS.map((preset) => (
                                     <button
                                       key={preset}
@@ -1095,14 +931,8 @@ export const VerificationReviewModal: React.FC<VerificationReviewModalProps> = (
                                           [entry.key]: preset,
                                         }))
                                       }
-                                      className="text-secondary cursor-pointer"
-                                      style={{
-                                        fontSize: "0.72rem",
-                                        padding: "0.2rem 0.55rem",
-                                        borderRadius: "6px",
-                                        border: "1px solid #cbd5e1",
-                                        background: "#ffffff",
-                                      }}
+                                      className={"admin-static-eba434a149 text-secondary cursor-pointer"}
+
                                     >
                                       {preset}
                                     </button>
@@ -1118,8 +948,8 @@ export const VerificationReviewModal: React.FC<VerificationReviewModalProps> = (
                                     }))
                                   }
                                   placeholder={`Exact feedback for ${entry.label} (shown to applicant)...`}
-                                  className="bg-surface border text-xs text-primary w-full"
-                                  style={{ padding: "0.45rem 0.65rem", borderRadius: "6px" }}
+                                  className={"admin-static-59e15554b2 bg-surface border text-xs text-primary w-full"}
+
                                 />
                               </div>
                             )}
@@ -1132,26 +962,14 @@ export const VerificationReviewModal: React.FC<VerificationReviewModalProps> = (
 
                 {/* Notes / Override / Overall Rejection Description */}
                 {mode === "APPROVE" ? (
-                  <div style={{ display: "flex", flexDirection: "column", gap: "0.65rem" }}>
+                  <div className="admin-static-496acfd835">
                     {needsOverride && (
                       <div
-                        style={{
-                          borderRadius: "10px",
-                          padding: "0.8rem 0.95rem",
-                          fontSize: "0.84rem",
-                          background: "rgba(244, 63, 94, 0.06)",
-                          border: "1px solid rgba(244, 63, 94, 0.3)",
-                        }}
+                        className="admin-static-56607e0f17"
                       >
                         <div
-                          className="font-bold text-danger"
-                          style={{
-                            display: "flex",
-                            alignItems: "center",
-                            gap: "0.4rem",
-                            marginBottom: "0.4rem",
-                            fontSize: "0.8rem",
-                          }}
+                          className={"admin-static-43b4b21582 font-bold text-danger"}
+
                         >
                           <AlertTriangle size={14} /> Compliance Override Justification
                         </div>
@@ -1160,22 +978,22 @@ export const VerificationReviewModal: React.FC<VerificationReviewModalProps> = (
                           value={overrideReason}
                           onChange={(e) => setOverrideReason(e.target.value)}
                           placeholder="Reason for overriding compliance blocker (min 10 chars recommended)"
-                          className="form-textarea w-full"
-                          style={{ padding: "0.55rem 0.75rem", borderRadius: "8px" }}
+                          className={"admin-static-dfaafa5be8 form-textarea w-full"}
+
                         />
                       </div>
                     )}
                     <div className="form-group mb-0">
                       <label
-                        className="form-label"
-                        style={{ fontSize: "0.78rem", fontWeight: 600, marginBottom: "0.35rem", display: "block" }}
+                        className={"admin-static-1f3efa2e7b form-label"}
+
                       >
                         Approval Notes (Optional)
                       </label>
                       <textarea
                         rows={2}
-                        className="form-textarea"
-                        style={{ padding: "0.6rem 0.8rem", borderRadius: "8px" }}
+                        className={"admin-static-b8c00047d8 form-textarea"}
+
                         placeholder="Optional verification note recorded in audit history..."
                         value={overallNotes}
                         onChange={(e) => setOverallNotes(e.target.value)}
@@ -1185,16 +1003,16 @@ export const VerificationReviewModal: React.FC<VerificationReviewModalProps> = (
                 ) : (
                   <div className="form-group mb-0">
                     <label
-                      className="form-label"
-                      style={{ fontSize: "0.78rem", fontWeight: 600, marginBottom: "0.35rem", display: "block" }}
+                      className={"admin-static-1f3efa2e7b form-label"}
+
                     >
                       Overall Rejection Description Shown to Applicant{" "}
                       <span className="text-danger">*</span>
                     </label>
                     <textarea
                       rows={3}
-                      className="form-textarea"
-                      style={{ padding: "0.6rem 0.8rem", borderRadius: "8px" }}
+                      className={"admin-static-b8c00047d8 form-textarea"}
+
                       placeholder="Explain clearly what needs to be re-uploaded or corrected (e.g., Aadhaar Front photo is blurry and PAN details are cropped)..."
                       value={overallNotes}
                       onChange={(e) => setOverallNotes(e.target.value)}
@@ -1226,13 +1044,7 @@ export const VerificationReviewModal: React.FC<VerificationReviewModalProps> = (
         footer={
           activePreviewDoc && (
             <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                gap: "0.75rem",
-                width: "100%",
-              }}
+              className="admin-static-48495d912d"
             >
               <Button
                 variant="outline"
@@ -1270,79 +1082,36 @@ export const VerificationReviewModal: React.FC<VerificationReviewModalProps> = (
         }
       >
         {activePreviewDoc && (
-          <div style={{ display: "flex", flexDirection: "column", gap: "0.85rem", height: "100%" }}>
+          <div className="admin-static-d6e895786c">
             {/* Toolbar: Zoom & Rotate & Open Original */}
             <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                flexWrap: "wrap",
-                gap: "0.5rem",
-                padding: "0.55rem 0.75rem",
-                borderRadius: "10px",
-                background: "#f8fafc",
-                border: "1px solid #e2e8f0",
-              }}
+              className="admin-static-14b04d1c01"
             >
-              <div style={{ display: "flex", alignItems: "center", gap: "0.4rem" }}>
+              <div className="admin-static-9f33c05232">
                 <button
                   type="button"
                   onClick={() => setPreviewZoom((z) => Math.max(0.5, Number((z - 0.25).toFixed(2))))}
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: "0.25rem",
-                    padding: "0.3rem 0.6rem",
-                    borderRadius: "6px",
-                    background: "#ffffff",
-                    border: "1px solid #cbd5e1",
-                    fontSize: "0.75rem",
-                    fontWeight: 600,
-                    cursor: "pointer",
-                  }}
+                  className="admin-static-ee81eb358c"
                 >
                   <ZoomOut size={13} />
                 </button>
                 <span
-                  className="tabular-nums font-semibold text-primary"
-                  style={{ fontSize: "0.75rem", minWidth: "44px", textAlign: "center" }}
+                  className={"admin-static-9fb0f2ac91 tabular-nums font-semibold text-primary"}
+
                 >
                   {Math.round(previewZoom * 100)}%
                 </span>
                 <button
                   type="button"
                   onClick={() => setPreviewZoom((z) => Math.min(3, Number((z + 0.25).toFixed(2))))}
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: "0.25rem",
-                    padding: "0.3rem 0.6rem",
-                    borderRadius: "6px",
-                    background: "#ffffff",
-                    border: "1px solid #cbd5e1",
-                    fontSize: "0.75rem",
-                    fontWeight: 600,
-                    cursor: "pointer",
-                  }}
+                  className="admin-static-ee81eb358c"
                 >
                   <ZoomIn size={13} />
                 </button>
                 <button
                   type="button"
                   onClick={() => setPreviewRotation((r) => (r + 90) % 360)}
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: "0.3rem",
-                    padding: "0.3rem 0.65rem",
-                    borderRadius: "6px",
-                    background: "#ffffff",
-                    border: "1px solid #cbd5e1",
-                    fontSize: "0.75rem",
-                    fontWeight: 600,
-                    cursor: "pointer",
-                  }}
+                  className="admin-static-87d5b551c9"
                 >
                   <RotateCw size={13} /> Rotate
                 </button>
@@ -1353,19 +1122,7 @@ export const VerificationReviewModal: React.FC<VerificationReviewModalProps> = (
                   href={resolveDocumentUrl(activePreviewDoc.fileUrl)}
                   target="_blank"
                   rel="noreferrer"
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: "0.3rem",
-                    padding: "0.3rem 0.65rem",
-                    borderRadius: "6px",
-                    background: "#eff6ff",
-                    border: "1px solid #dbeafe",
-                    color: "#1d4ed8",
-                    fontSize: "0.75rem",
-                    fontWeight: 600,
-                    textDecoration: "none",
-                  }}
+                  className="admin-static-ac802b3782"
                 >
                   <ExternalLink size={13} /> Open Original
                 </a>
@@ -1374,18 +1131,7 @@ export const VerificationReviewModal: React.FC<VerificationReviewModalProps> = (
 
             {/* Preview Canvas */}
             <div
-              style={{
-                flex: 1,
-                minHeight: "380px",
-                borderRadius: "10px",
-                border: "1px solid #e2e8f0",
-                background: "#f1f5f9",
-                overflow: "auto",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                padding: "1rem",
-              }}
+              className="admin-static-46edf79aa9"
             >
               {(() => {
                 const docUrl = resolveDocumentUrl(activePreviewDoc.fileUrl);
@@ -1401,13 +1147,7 @@ export const VerificationReviewModal: React.FC<VerificationReviewModalProps> = (
                     <iframe
                       src={docUrl}
                       title={activePreviewDoc.title || "PDF Preview"}
-                      style={{
-                        width: "100%",
-                        height: "460px",
-                        border: "none",
-                        borderRadius: "8px",
-                        background: "#ffffff",
-                      }}
+                      className="admin-static-dc134da9c3"
                     />
                   );
                 }
@@ -1421,15 +1161,7 @@ export const VerificationReviewModal: React.FC<VerificationReviewModalProps> = (
                         activePreviewDoc.title || activePreviewDoc.documentType,
                       )
                     }
-                    style={{
-                      maxWidth: "100%",
-                      maxHeight: "520px",
-                      objectFit: "contain",
-                      borderRadius: "8px",
-                      transform: `scale(${previewZoom}) rotate(${previewRotation}deg)`,
-                      transformOrigin: "center center",
-                      transition: "transform 0.15s ease",
-                    }}
+                    className="admin-static-b4999e8b68" style={{transform: `scale(${previewZoom}) rotate(${previewRotation}deg)`}}
                   />
                 );
               })()}

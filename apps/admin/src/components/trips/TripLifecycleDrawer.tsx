@@ -70,7 +70,7 @@ export const TripLifecycleDrawer: React.FC<TripLifecycleDrawerProps> = ({
               </div>
             </div>
             <div className="flex items-start gap-2 text-xs text-secondary mt-1">
-              <MapPin size={14} className="text-brand flex-shrink-0" style={{ marginTop: "2px" }} />
+              <MapPin size={14} className={"admin-static-f456164974 text-brand flex-shrink-0"}  />
               <span>
                 <strong className="text-primary">{detail.pickupAddress}</strong> →{" "}
                 <strong className="text-primary">{detail.dropAddress}</strong>
@@ -88,8 +88,8 @@ export const TripLifecycleDrawer: React.FC<TripLifecycleDrawerProps> = ({
 
           {/* Parties: Who Booked vs Who Drove */}
           <div
-            className="grid gap-3"
-            style={{ gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))" }}
+            className={"admin-static-fa8d880ade grid gap-3"}
+
           >
             <div className="p-3.5 rounded-md bg-card border border-subtle flex flex-col gap-1">
               <div className="text-xs font-bold uppercase text-muted flex items-center gap-1.5">
@@ -130,8 +130,8 @@ export const TripLifecycleDrawer: React.FC<TripLifecycleDrawerProps> = ({
               <span>Dual-Sided Unit Economics &amp; Margin</span>
             </div>
             <div
-              className="grid gap-3 text-xs"
-              style={{ gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))" }}
+              className={"admin-static-8683cf8ced grid gap-3 text-xs"}
+
             >
               <div className="p-2.5 rounded-sm bg-card-elevated border border-subtle">
                 <div className="text-muted">User / Client Expense</div>
@@ -144,7 +144,7 @@ export const TripLifecycleDrawer: React.FC<TripLifecycleDrawerProps> = ({
                 <div className="text-base font-bold text-success mt-0.5">
                   {formatINR(detail.economics.driverTotalEarningInr)}
                 </div>
-                <div className="text-muted" style={{ fontSize: "0.68rem" }}>
+                <div className={"admin-static-750264448b text-muted"} >
                   Base {formatINR(detail.economics.driverBaseInr)} + Toll{" "}
                   {formatINR(detail.economics.driverTollInr)} + Park{" "}
                   {formatINR(detail.economics.driverParkingInr)}
@@ -159,7 +159,7 @@ export const TripLifecycleDrawer: React.FC<TripLifecycleDrawerProps> = ({
                 >
                   {formatINR(detail.economics.netPlatformSpreadInr)}
                 </div>
-                <div className="text-muted" style={{ fontSize: "0.68rem" }}>
+                <div className={"admin-static-750264448b text-muted"} >
                   {detail.economics.marginPct}% margin
                 </div>
               </div>
@@ -173,8 +173,8 @@ export const TripLifecycleDrawer: React.FC<TripLifecycleDrawerProps> = ({
               <span>Lifecycle Cycle Times</span>
             </div>
             <div
-              className="grid gap-2 text-xs"
-              style={{ gridTemplateColumns: "repeat(auto-fit, minmax(110px, 1fr))" }}
+              className={"admin-static-356a544016 grid gap-2 text-xs"}
+
             >
               {[
                 { label: "Dispatch Wait", val: detail.durations.dispatchWaitMinutes },

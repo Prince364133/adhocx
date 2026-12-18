@@ -63,15 +63,7 @@ export const SosSmsDeliveryPanel: React.FC<SosSmsDeliveryPanelProps> = ({
 
   return (
     <div
-      style={{
-        padding: "14px",
-        backgroundColor: "var(--bg-surface)",
-        borderRadius: "var(--radius-md, 8px)",
-        border: "1px solid var(--border-subtle)",
-        display: "flex",
-        flexDirection: "column",
-        gap: "10px",
-      }}
+      className="admin-static-db2b710dc3"
     >
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div className="flex items-center gap-2 text-sm font-bold text-primary">

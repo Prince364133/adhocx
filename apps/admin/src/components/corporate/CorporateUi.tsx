@@ -99,22 +99,22 @@ export const ForbiddenState: React.FC<{ what: string; message?: string }> = ({
   message,
 }) => (
   <div
-    className="card text-center rounded-xl bg-warning-subtle"
+    className={"admin-static-1e4b1966e0 card text-center rounded-xl bg-warning-subtle"}
     role="alert"
-    style={{ padding: "1.35rem", borderColor: "var(--color-warning-border)" }}
+
   >
-    <div className="flex justify-center" style={{ marginBottom: "0.55rem" }}>
+    <div className={"admin-static-c88bf383ad flex justify-center"} >
       <Lock size={24} color="var(--color-warning)" />
     </div>
     <h3
-      className="font-bold text-primary"
-      style={{ fontSize: "1.04rem", marginBottom: "0.24rem" }}
+      className={"admin-static-85b40bdf9a font-bold text-primary"}
+
     >
       You are not authorised to view {what}
     </h3>
     <p
-      className="text-compact text-secondary my-0 mx-auto"
-      style={{ maxWidth: 460 }}
+      className={"admin-static-7b033dad72 text-compact text-secondary my-0 mx-auto"}
+
     >
       {message ??
         "This area is limited to AdhocX platform administrators. Sign in with an admin account or ask a super admin for access."}
@@ -169,14 +169,8 @@ export const Banner: React.FC<{ banner: BannerState; onClose: () => void }> = ({
   return (
     <div
       role={banner.type === "error" ? "alert" : "status"}
-      className="animate-banner flex items-center rounded-lg text-base font-semibold"
-      style={{
-        gap: "0.7rem",
-        padding: "0.7rem 0.95rem",
-        backgroundColor: palette.bg,
-        border: `1px solid ${palette.border}`,
-        color: palette.color,
-      }}
+      className={"admin-static-39f347a365 animate-banner flex items-center rounded-lg text-base font-semibold"}
+      style={{backgroundColor: palette.bg, border: `1px solid ${palette.border}`, color: palette.color}}
     >
       {banner.type === "success" ? (
         <CheckCircle size={18} />
@@ -188,8 +182,8 @@ export const Banner: React.FC<{ banner: BannerState; onClose: () => void }> = ({
         type="button"
         onClick={onClose}
         aria-label="Dismiss message"
-        className="bg-transparent border-0 cursor-pointer flex"
-        style={{ color: "inherit" }}
+        className={"admin-static-e2e86c5248 bg-transparent border-0 cursor-pointer flex"}
+
       >
         <X size={16} />
       </button>
@@ -204,22 +198,14 @@ export const RuleNote: React.FC<{
   tone?: "info" | "warning";
 }> = ({ icon, children, tone = "info" }) => (
   <div
-    className="flex items-start py-3 px-4 rounded-md text-primary text-base"
-    style={{
-      gap: "0.625rem",
-      backgroundColor:
-        tone === "warning" ? "var(--color-warning-bg)" : "var(--color-info-bg)",
-      border: `1px solid ${tone === "warning" ? "var(--color-warning-border)" : "var(--color-info-border)"}`,
-      lineHeight: 1.5,
-    }}
+    className={"admin-static-00cc37f964 flex items-start py-3 px-4 rounded-md text-primary text-base"}
+    style={{backgroundColor:
+        tone === "warning" ? "var(--color-warning-bg)" : "var(--color-info-bg)", border: `1px solid ${tone === "warning" ? "var(--color-warning-border)" : "var(--color-info-border)"}`}}
   >
     {icon && (
       <span
-        style={{
-          color:
-            tone === "warning" ? "var(--color-warning)" : "var(--color-info)",
-          marginTop: 2,
-        }}
+        className="admin-static-f456164974" style={{color:
+            tone === "warning" ? "var(--color-warning)" : "var(--color-info)"}}
       >
         {icon}
       </span>
@@ -236,15 +222,15 @@ export const SectionCard: React.FC<{
 }> = ({ title, subtitle, actions, children }) => (
   <div className="card p-0 overflow-hidden">
     <div
-      className="flex items-center justify-between gap-4 flex-wrap border-b"
-      style={{ padding: "1.02rem 1.15rem 0.92rem" }}
+      className={"admin-static-61371aed95 flex items-center justify-between gap-4 flex-wrap border-b"}
+
     >
       <div>
         <h2 className="text-title-md font-bold text-primary m-0">{title}</h2>
         {subtitle && (
           <p
-            className="text-compact text-muted"
-            style={{ margin: "0.2rem 0 0" }}
+            className={"admin-static-f5d3804328 text-compact text-muted"}
+
           >
             {subtitle}
           </p>

@@ -267,7 +267,7 @@ export function VehicleCategoriesDrawer({
       width="620px"
       icon={<Settings size={20} color="var(--brand-primary)" />}
     >
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', paddingBottom: '2rem' }}>
+      <div className="admin-static-ea6ce9b396">
         {alert && (
           <FeedbackBanner
             type={alert.type}
@@ -278,31 +278,23 @@ export function VehicleCategoriesDrawer({
 
         {/* Top Summary Bar */}
         <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            padding: '1rem 1.25rem',
-            background: 'var(--bg-surface-elevated)',
-            border: '1px solid var(--border)',
-            borderRadius: 'var(--radius-lg)',
-          }}
+          className="admin-static-dd62647ba4"
         >
           <div>
-            <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontWeight: 600, textTransform: 'uppercase' }}>
+            <div className="admin-static-9036a9debc">
               Database Categories
             </div>
-            <div style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-primary)', marginTop: '0.15rem' }}>
+            <div className="admin-static-80aa4712b4">
               {loading ? 'Loading...' : `${activeCount} Active ${activeCount === 1 ? 'Tier' : 'Tiers'}`}
               {categories.length > activeCount && (
-                <span style={{ fontSize: '0.85rem', fontWeight: 500, color: 'var(--text-muted)', marginLeft: '0.5rem' }}>
+                <span className="admin-static-80702a9c78">
                   ({categories.length - activeCount} inactive)
                 </span>
               )}
             </div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+          <div className="admin-static-62d18a3e1f">
             <Button
               variant="secondary"
               size="sm"
@@ -328,32 +320,23 @@ export function VehicleCategoriesDrawer({
         {isAddOpen && (
           <form
             onSubmit={handleCreateCategory}
-            style={{
-              padding: '1.25rem',
-              borderRadius: 'var(--radius-lg)',
-              border: '1.5px solid var(--brand-primary)',
-              background: 'linear-gradient(135deg, var(--bg-surface) 0%, rgba(91, 66, 243, 0.05) 100%)',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '1rem',
-              boxShadow: '0 4px 20px rgba(0, 0, 0, 0.06)',
-            }}
+            className="admin-static-00ff85caf1"
           >
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <div className="admin-static-e309777fad">
+              <div className="admin-static-62d18a3e1f">
                 <Sparkles size={17} color="var(--brand-primary)" />
-                <span style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                <span className="admin-static-c7df890e6b">
                   New Vehicle Category
                 </span>
               </div>
-              <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600 }}>
+              <span className="admin-static-7b7f155e1e">
                 PERSISTED TO POSTGRESQL
               </span>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.875rem' }}>
+            <div className="admin-static-3c45864d19">
               <div>
-                <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-secondary)', marginBottom: '0.35rem' }}>
+                <label className="admin-static-61d40c2184">
                   Category Code (ID) *
                 </label>
                 <input
@@ -362,22 +345,13 @@ export function VehicleCategoriesDrawer({
                   value={newCategory.vehicleType}
                   onChange={(e) => setNewCategory({ ...newCategory, vehicleType: e.target.value.toUpperCase() })}
                   required
-                  style={{
-                    width: '100%',
-                    padding: '0.55rem 0.75rem',
-                    borderRadius: 'var(--radius-md)',
-                    border: '1px solid var(--border)',
-                    background: 'var(--bg-surface)',
-                    color: 'var(--text-primary)',
-                    fontSize: '0.875rem',
-                    fontWeight: 700,
-                  }}
+                  className="admin-static-baa59a2582"
                 />
-                <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>Uppercase unique key</span>
+                <span className="admin-static-ec6a7cedf9">Uppercase unique key</span>
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-secondary)', marginBottom: '0.35rem' }}>
+                <label className="admin-static-61d40c2184">
                   Display Label *
                 </label>
                 <input
@@ -386,23 +360,14 @@ export function VehicleCategoriesDrawer({
                   value={newCategory.categoryLabel}
                   onChange={(e) => setNewCategory({ ...newCategory, categoryLabel: e.target.value })}
                   required
-                  style={{
-                    width: '100%',
-                    padding: '0.55rem 0.75rem',
-                    borderRadius: 'var(--radius-md)',
-                    border: '1px solid var(--border)',
-                    background: 'var(--bg-surface)',
-                    color: 'var(--text-primary)',
-                    fontSize: '0.875rem',
-                    fontWeight: 600,
-                  }}
+                  className="admin-static-2bab78b5ed"
                 />
-                <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>Shown in UI and apps</span>
+                <span className="admin-static-ec6a7cedf9">Shown in UI and apps</span>
               </div>
             </div>
 
             <div>
-              <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-secondary)', marginBottom: '0.35rem' }}>
+              <label className="admin-static-61d40c2184">
                 Seating Capacity *
               </label>
               <input
@@ -411,34 +376,16 @@ export function VehicleCategoriesDrawer({
                 value={newCategory.seatingCapacity}
                 onChange={(e) => setNewCategory({ ...newCategory, seatingCapacity: e.target.value })}
                 required
-                style={{
-                  width: '100%',
-                  padding: '0.55rem 0.75rem',
-                  borderRadius: 'var(--radius-md)',
-                  border: '1px solid var(--border)',
-                  background: 'var(--bg-surface)',
-                  color: 'var(--text-primary)',
-                  fontSize: '0.875rem',
-                  fontWeight: 600,
-                }}
+                className="admin-static-2bab78b5ed"
               />
               {/* Capacity Quick Presets */}
-              <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', marginTop: '0.4rem' }}>
+              <div className="admin-static-72f1cf9cdb">
                 {COMMON_CAPACITY_PRESETS.map((preset) => (
                   <button
                     type="button"
                     key={preset}
                     onClick={() => setNewCategory({ ...newCategory, seatingCapacity: preset })}
-                    style={{
-                      padding: '0.2rem 0.55rem',
-                      borderRadius: '999px',
-                      fontSize: '0.72rem',
-                      fontWeight: 600,
-                      background: newCategory.seatingCapacity === preset ? 'var(--brand-primary)' : 'var(--bg-surface-elevated)',
-                      color: newCategory.seatingCapacity === preset ? '#fff' : 'var(--text-secondary)',
-                      border: '1px solid var(--border)',
-                      cursor: 'pointer',
-                    }}
+                    className="admin-static-54f4839bac" style={{background: newCategory.seatingCapacity === preset ? 'var(--brand-primary)' : 'var(--bg-surface-elevated)', color: newCategory.seatingCapacity === preset ? '#fff' : 'var(--text-secondary)'}}
                   >
                     {preset}
                   </button>
@@ -446,12 +393,12 @@ export function VehicleCategoriesDrawer({
               </div>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.875rem' }}>
+            <div className="admin-static-3c45864d19">
               <div>
-                <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-secondary)', marginBottom: '0.35rem' }}>
+                <label className="admin-static-61d40c2184">
                   Vehicle Icon
                 </label>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '0.4rem' }}>
+                <div className="admin-static-aca896eff6">
                   {(['car', 'truck', 'bus', 'bike'] as const).map((key) => {
                     const isSelected = newCategory.iconKey === key;
                     return (
@@ -459,21 +406,7 @@ export function VehicleCategoriesDrawer({
                         type="button"
                         key={key}
                         onClick={() => setNewCategory({ ...newCategory, iconKey: key })}
-                        style={{
-                          padding: '0.5rem',
-                          borderRadius: 'var(--radius-md)',
-                          border: isSelected ? '2px solid var(--brand-primary)' : '1px solid var(--border)',
-                          background: isSelected ? 'rgba(91, 66, 243, 0.12)' : 'var(--bg-surface)',
-                          color: isSelected ? 'var(--brand-primary)' : 'var(--text-secondary)',
-                          cursor: 'pointer',
-                          display: 'flex',
-                          flexDirection: 'column',
-                          alignItems: 'center',
-                          gap: '0.2rem',
-                          fontSize: '0.7rem',
-                          fontWeight: 700,
-                          textTransform: 'capitalize',
-                        }}
+                        className="admin-static-2b7af427fa" style={{border: isSelected ? '2px solid var(--brand-primary)' : '1px solid var(--border)', background: isSelected ? 'rgba(91, 66, 243, 0.12)' : 'var(--bg-surface)', color: isSelected ? 'var(--brand-primary)' : 'var(--text-secondary)'}}
                       >
                         {getVehicleIcon(key, 18)}
                         <span>{key === 'truck' ? 'SUV' : key}</span>
@@ -484,7 +417,7 @@ export function VehicleCategoriesDrawer({
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-secondary)', marginBottom: '0.35rem' }}>
+                <label className="admin-static-61d40c2184">
                   Description (Optional)
                 </label>
                 <input
@@ -492,20 +425,12 @@ export function VehicleCategoriesDrawer({
                   placeholder="e.g. Budget 4-seat transit"
                   value={newCategory.description}
                   onChange={(e) => setNewCategory({ ...newCategory, description: e.target.value })}
-                  style={{
-                    width: '100%',
-                    padding: '0.55rem 0.75rem',
-                    borderRadius: 'var(--radius-md)',
-                    border: '1px solid var(--border)',
-                    background: 'var(--bg-surface)',
-                    color: 'var(--text-primary)',
-                    fontSize: '0.875rem',
-                  }}
+                  className="admin-static-d81884c4da"
                 />
               </div>
             </div>
 
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', marginTop: '0.5rem' }}>
+            <div className="admin-static-f0a29fc542">
               <Button
                 type="button"
                 variant="secondary"
@@ -528,36 +453,29 @@ export function VehicleCategoriesDrawer({
         )}
 
         {/* Existing Categories List */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.875rem' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <span style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-primary)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+        <div className="admin-static-c7d922e78b">
+          <div className="admin-static-e309777fad">
+            <span className="admin-static-51fb581986">
               Configured Categories & Capacities
             </span>
-            <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+            <span className="admin-static-576e21a9b3">
               {categories.length} registered in PostgreSQL
             </span>
           </div>
 
           {loading && categories.length === 0 ? (
-            <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
+            <div className="admin-static-e24eb0dc60">
               Loading categories...
             </div>
           ) : categories.length === 0 ? (
             <div
-              style={{
-                padding: '2.5rem',
-                textAlign: 'center',
-                background: 'var(--bg-surface)',
-                border: '1px dashed var(--border)',
-                borderRadius: 'var(--radius-lg)',
-                color: 'var(--text-secondary)',
-              }}
+              className="admin-static-f70ea11d47"
             >
-              <Car size={32} style={{ margin: '0 auto 0.75rem auto', opacity: 0.5 }} />
-              <div style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--text-primary)' }}>
+              <Car size={32} className="admin-static-ef9be22ae5" />
+              <div className="admin-static-da07a1759a">
                 No vehicle categories found
               </div>
-              <p style={{ fontSize: '0.825rem', marginTop: '0.25rem' }}>
+              <p className="admin-static-a5ea812aaf">
                 Click "+ Add Category" above to register your first vehicle category.
               </p>
             </div>
@@ -570,52 +488,33 @@ export function VehicleCategoriesDrawer({
               return (
                 <div
                   key={cat.vehicleType}
-                  style={{
-                    padding: '1.125rem',
-                    background: 'var(--bg-surface)',
-                    border: `1px solid ${isActive ? 'var(--border)' : 'var(--border-subtle)'}`,
-                    borderRadius: 'var(--radius-lg)',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '0.75rem',
-                    opacity: isActive ? 1 : 0.65,
-                    transition: 'all 0.15s ease',
-                  }}
+                  className="admin-static-ae5fa8d571" style={{border: `1px solid ${isActive ? 'var(--border)' : 'var(--border-subtle)'}`, opacity: isActive ? 1 : 0.65}}
                 >
                   {isEditing ? (
                     // Inline Edit Form
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                        <span style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--brand-primary)' }}>
+                    <div className="admin-static-25e8a97f37">
+                      <div className="admin-static-e309777fad">
+                        <span className="admin-static-e58971bf42">
                           Editing Category: {cat.vehicleType}
                         </span>
-                        <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>CODE CANNOT BE CHANGED</span>
+                        <span className="admin-static-a8a909bc54">CODE CANNOT BE CHANGED</span>
                       </div>
 
-                      <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: '0.75rem' }}>
+                      <div className="admin-static-a70d802c91">
                         <div>
-                          <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.25rem' }}>
+                          <label className="admin-static-a910832789">
                             Display Label
                           </label>
                           <input
                             type="text"
                             value={editForm.categoryLabel}
                             onChange={(e) => setEditForm({ ...editForm, categoryLabel: e.target.value })}
-                            style={{
-                              width: '100%',
-                              padding: '0.45rem 0.65rem',
-                              borderRadius: 'var(--radius-md)',
-                              border: '1px solid var(--border)',
-                              background: 'var(--bg-surface-elevated)',
-                              color: 'var(--text-primary)',
-                              fontSize: '0.85rem',
-                              fontWeight: 600,
-                            }}
+                            className="admin-static-7ebf774edd"
                           />
                         </div>
 
                         <div>
-                          <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.25rem' }}>
+                          <label className="admin-static-a910832789">
                             Seating Capacity
                           </label>
                           <input
@@ -623,42 +522,25 @@ export function VehicleCategoriesDrawer({
                             value={editForm.seatingCapacity}
                             onChange={(e) => setEditForm({ ...editForm, seatingCapacity: e.target.value })}
                             placeholder="e.g. 4 Passengers"
-                            style={{
-                              width: '100%',
-                              padding: '0.45rem 0.65rem',
-                              borderRadius: 'var(--radius-md)',
-                              border: '1px solid var(--border)',
-                              background: 'var(--bg-surface-elevated)',
-                              color: 'var(--text-primary)',
-                              fontSize: '0.85rem',
-                              fontWeight: 600,
-                            }}
+                            className="admin-static-7ebf774edd"
                           />
                         </div>
                       </div>
 
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: '0.75rem', alignItems: 'flex-end' }}>
+                      <div className="admin-static-cf2c1b59f4">
                         <div>
-                          <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.25rem' }}>
+                          <label className="admin-static-a910832789">
                             Description
                           </label>
                           <input
                             type="text"
                             value={editForm.description}
                             onChange={(e) => setEditForm({ ...editForm, description: e.target.value })}
-                            style={{
-                              width: '100%',
-                              padding: '0.45rem 0.65rem',
-                              borderRadius: 'var(--radius-md)',
-                              border: '1px solid var(--border)',
-                              background: 'var(--bg-surface-elevated)',
-                              color: 'var(--text-primary)',
-                              fontSize: '0.85rem',
-                            }}
+                            className="admin-static-acbb1a3f62"
                           />
                         </div>
 
-                        <div style={{ display: 'flex', gap: '0.5rem' }}>
+                        <div className="admin-static-878f991688">
                           <Button
                             size="sm"
                             variant="secondary"
@@ -680,41 +562,22 @@ export function VehicleCategoriesDrawer({
                     </div>
                   ) : (
                     // Normal Display View
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap' }}>
+                    <div className="admin-static-f1d935359a">
                       {/* Left: Icon & Details */}
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.875rem' }}>
+                      <div className="admin-static-0942c8a5e9">
                         <div
-                          style={{
-                            width: '44px',
-                            height: '44px',
-                            borderRadius: '12px',
-                            background: isActive ? 'rgba(91, 66, 243, 0.1)' : 'var(--bg-surface-elevated)',
-                            color: isActive ? 'var(--brand-primary)' : 'var(--text-muted)',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            flexShrink: 0,
-                          }}
+                          className="admin-static-d1595bca8d" style={{background: isActive ? 'rgba(91, 66, 243, 0.1)' : 'var(--bg-surface-elevated)', color: isActive ? 'var(--brand-primary)' : 'var(--text-muted)'}}
                         >
                           {getVehicleIcon(cat.iconKey, 22)}
                         </div>
 
                         <div>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                            <span style={{ fontSize: '1rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+                          <div className="admin-static-62d18a3e1f">
+                            <span className="admin-static-20d0847b72">
                               {cat.categoryLabel || cat.vehicleType}
                             </span>
                             <span
-                              style={{
-                                fontSize: '0.7rem',
-                                fontWeight: 800,
-                                padding: '0.15rem 0.45rem',
-                                borderRadius: '4px',
-                                background: 'var(--bg-surface-elevated)',
-                                border: '1px solid var(--border)',
-                                color: 'var(--text-secondary)',
-                                letterSpacing: '0.04em',
-                              }}
+                              className="admin-static-1b40f1c6e5"
                             >
                               {cat.vehicleType}
                             </span>
@@ -724,28 +587,17 @@ export function VehicleCategoriesDrawer({
                             />
                           </div>
 
-                          <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: '0.2rem' }}>
+                          <div className="admin-static-e5584b2eb6">
                             {cat.description || `${cat.categoryLabel} vehicle service`}
                           </div>
                         </div>
                       </div>
 
                       {/* Right: Prominent Capacity Badge & Actions */}
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                      <div className="admin-static-545809ba4f">
                         {/* Seating Capacity Badge */}
                         <div
-                          style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '0.45rem',
-                            padding: '0.4rem 0.75rem',
-                            borderRadius: 'var(--radius-md)',
-                            background: 'rgba(16, 185, 129, 0.1)',
-                            border: '1px solid rgba(16, 185, 129, 0.25)',
-                            color: 'var(--color-success)',
-                            fontWeight: 700,
-                            fontSize: '0.85rem',
-                          }}
+                          className="admin-static-eb981ab891"
                           title="Fleet Seating Capacity"
                         >
                           <Users size={16} />
@@ -753,23 +605,11 @@ export function VehicleCategoriesDrawer({
                         </div>
 
                         {/* Action Buttons */}
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                        <div className="admin-static-d2c317a453">
                           <button
                             onClick={() => startEditing(cat)}
                             title="Edit Category"
-                            style={{
-                              padding: '0.4rem 0.55rem',
-                              borderRadius: 'var(--radius-md)',
-                              border: '1px solid var(--border)',
-                              background: 'var(--bg-surface-elevated)',
-                              color: 'var(--text-secondary)',
-                              cursor: 'pointer',
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: '0.3rem',
-                              fontSize: '0.75rem',
-                              fontWeight: 600,
-                            }}
+                            className="admin-static-b7b555a8bf"
                           >
                             <Edit2 size={13} />
                             <span>Edit</span>
@@ -779,19 +619,7 @@ export function VehicleCategoriesDrawer({
                             onClick={() => handleToggleActive(cat)}
                             disabled={isBusy}
                             title={isActive ? 'Deactivate Category' : 'Reactivate Category'}
-                            style={{
-                              padding: '0.4rem 0.55rem',
-                              borderRadius: 'var(--radius-md)',
-                              border: '1px solid var(--border)',
-                              background: 'var(--bg-surface-elevated)',
-                              color: isActive ? 'var(--color-danger)' : 'var(--color-success)',
-                              cursor: isBusy ? 'not-allowed' : 'pointer',
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: '0.3rem',
-                              fontSize: '0.75rem',
-                              fontWeight: 600,
-                            }}
+                            className="admin-static-32d001eece" style={{color: isActive ? 'var(--color-danger)' : 'var(--color-success)', cursor: isBusy ? 'not-allowed' : 'pointer'}}
                           >
                             {isActive ? <Trash2 size={13} /> : <RotateCcw size={13} />}
                             <span>{isActive ? 'Deactivate' : 'Reactivate'}</span>

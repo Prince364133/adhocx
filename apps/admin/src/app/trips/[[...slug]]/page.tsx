@@ -456,8 +456,8 @@ export default function TripsLifecyclePage() {
                   <span>From</span>
                   <input
                     type="date"
-                    className="form-input"
-                    style={{ width: "auto", padding: "0.3rem 0.45rem" }}
+                    className={"admin-static-663877fc96 form-input"}
+
                     value={fromDate}
                     onChange={(e) => setFromDate(e.target.value)}
                   />
@@ -466,8 +466,8 @@ export default function TripsLifecyclePage() {
                   <span>To</span>
                   <input
                     type="date"
-                    className="form-input"
-                    style={{ width: "auto", padding: "0.3rem 0.45rem" }}
+                    className={"admin-static-663877fc96 form-input"}
+
                     value={toDate}
                     onChange={(e) => setToDate(e.target.value)}
                   />
@@ -564,8 +564,8 @@ export default function TripsLifecyclePage() {
           )}
 
           <div
-            className="grid gap-4"
-            style={{ gridTemplateColumns: "repeat(auto-fit, minmax(360px, 1fr))" }}
+            className={"admin-static-dfba6d86c6 grid gap-4"}
+
           >
             {/* Corridor Analytics */}
             <div className="card p-4 flex flex-col gap-3">

@@ -80,11 +80,7 @@ export const EntityDocumentsSection: React.FC<EntityDocumentsSectionProps> = ({
         </div>
       ) : (
         <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fill, minmax(170px, 1fr))",
-            gap: "0.75rem",
-          }}
+          className="admin-static-24ea1175dc"
         >
           {docs.map((doc) => {
             const url = resolveDocumentUrl(doc.fileUrl);
@@ -98,8 +94,8 @@ export const EntityDocumentsSection: React.FC<EntityDocumentsSectionProps> = ({
                 className="p-2.5 rounded-lg border bg-surface flex flex-col gap-2 no-underline hover:shadow-sm transition-shadow"
               >
                 <div
-                  className="bg-surface-elevated rounded flex items-center justify-center overflow-hidden relative border"
-                  style={{ height: "90px" }}
+                  className={"admin-static-e53192462e bg-surface-elevated rounded flex items-center justify-center overflow-hidden relative border"}
+
                 >
                   {isPdf ? (
                     <div className="flex flex-col items-center gap-1 text-center px-2">
@@ -119,7 +115,7 @@ export const EntityDocumentsSection: React.FC<EntityDocumentsSectionProps> = ({
                       <FileText
                         size={22}
                         color="var(--text-muted)"
-                        style={{ position: "absolute", zIndex: 0 }}
+                        className="admin-static-46a5f39085"
                       />
                     </>
                   )}

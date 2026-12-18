@@ -115,7 +115,7 @@ export const TripSosFeedSection: React.FC<TripSosFeedSectionProps> = ({
   return (
     <section
       aria-label="Marketplace Trip SOS Incidents"
-      style={{ display: "flex", flexDirection: "column", gap: "12px", marginBottom: "24px" }}
+      className="admin-static-651ddb0c25"
     >
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
@@ -130,11 +130,7 @@ export const TripSosFeedSection: React.FC<TripSosFeedSectionProps> = ({
       </div>
 
       <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fill, minmax(340px, 1fr))",
-          gap: "14px",
-        }}
+        className="admin-static-07339eb33a"
       >
         {filtered.map((item) => {
           const isOpen =

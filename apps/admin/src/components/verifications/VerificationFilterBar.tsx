@@ -3,6 +3,7 @@
 import React from "react";
 import { Search, RotateCw, X } from "lucide-react";
 import { EntityFilter, StatusFilter } from "../../hooks/useVerificationCenter";
+import { Card } from "../common/Card";
 
 interface FilterBarProps {
   searchQuery: string;
@@ -30,43 +31,29 @@ export const VerificationFilterBar: React.FC<FilterBarProps> = ({
   scopedContext,
 }) => {
   return (
-    <div
-      className="card mb-4 flex flex-col gap-3"
-      style={{ padding: "0.9rem 1.05rem" }}
-    >
+    <Card padding="md" className="mb-4 flex flex-col gap-3">
       {/* Top row: Search input & Refresh */}
-      <div className="flex items-center flex-wrap" style={{ gap: "0.65rem" }}>
-        <div className="relative" style={{ flex: "1 1 280px" }}>
+      <div className={"admin-static-9a63ec18c7 flex items-center flex-wrap"} >
+        <div className={"admin-static-d69425bc7f relative"} >
           <Search
             size={14}
-            style={{
-              position: "absolute",
-              left: "0.78rem",
-              top: "50%",
-              transform: "translateY(-50%)",
-              color: "var(--text-muted)",
-              pointerEvents: "none",
-            }}
+            className="admin-static-386e19e419"
           />
           <input
             type="text"
             placeholder="Search by Name, Mobile (+91), License, Vehicle Plate, or GST..."
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
-            className="form-input pl-8"
-            style={{
-              paddingRight: searchQuery ? "1.85rem" : "0.68rem",
-              height: "32px",
-              fontSize: "0.775rem",
-            }}
+            className={"admin-static-584634751b form-input pl-8"}
+            style={{paddingRight: searchQuery ? "1.85rem" : "0.68rem"}}
           />
           {searchQuery && (
             <button
               type="button"
               onClick={() => onSearchChange("")}
               aria-label="Clear verification search"
-              className="absolute top-1/2 center-y bg-transparent border-0 text-muted cursor-pointer inline-flex"
-              style={{ right: "0.55rem", padding: "0.15rem" }}
+              className={"admin-static-012b55e146 absolute top-1/2 center-y bg-transparent border-0 text-muted cursor-pointer inline-flex"}
+
             >
               <X size={13} />
             </button>
@@ -77,8 +64,8 @@ export const VerificationFilterBar: React.FC<FilterBarProps> = ({
           type="button"
           onClick={onRefresh}
           disabled={isLoading}
-          className="btn btn-secondary btn-sm"
-          style={{ height: "32px" }}
+          className={"admin-static-bea2031474 btn btn-secondary btn-sm"}
+
         >
           <RotateCw size={13} className={isLoading ? "animate-spin" : ""} />
           <span>{isLoading ? "Syncing..." : "Refresh Queue"}</span>
@@ -105,12 +92,6 @@ export const VerificationFilterBar: React.FC<FilterBarProps> = ({
                   type="button"
                   onClick={() => onEntityFilterChange(tab.id)}
                   className={`tab-item${isSelected ? " active" : ""}`}
-                  style={{
-                    background: isSelected
-                      ? "var(--brand-primary)"
-                      : "transparent",
-                    color: isSelected ? "#ffffff" : "var(--text-secondary)",
-                  }}
                 >
                   {tab.label}
                 </button>
@@ -151,6 +132,6 @@ export const VerificationFilterBar: React.FC<FilterBarProps> = ({
           </span>
         </div>
       </div>
-    </div>
+    </Card>
   );
 };

@@ -89,8 +89,8 @@ export const SyncHealthRecoveryStrip: React.FC<SyncHealthRecoveryStripProps> = (
 
   return (
     <div
-      className="bg-card border border-subtle rounded-lg mb-4 flex flex-col gap-3"
-      style={{ padding: "0.75rem 1rem" }}
+      className={"admin-static-44be32bb4d bg-card border border-subtle rounded-lg mb-4 flex flex-col gap-3"}
+
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3 text-sm">
@@ -145,8 +145,8 @@ export const SyncHealthRecoveryStrip: React.FC<SyncHealthRecoveryStripProps> = (
 
       {showSyncDrawer && (
         <div
-          className="pt-3 border-t border-subtle grid gap-4"
-          style={{ gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))" }}
+          className={"admin-static-6b486249fd pt-3 border-t border-subtle grid gap-4"}
+
         >
           <div className="flex flex-col gap-2">
             <div className="text-xs font-bold uppercase text-muted">

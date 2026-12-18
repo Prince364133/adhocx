@@ -274,8 +274,8 @@ export const FleetPayoutsDesk: React.FC = () => {
           <label className="text-xs text-muted flex items-center gap-1.5">
             <span>Status</span>
             <select
-              className="form-select"
-              style={{ width: "auto", padding: "0.35rem 0.5rem" }}
+              className={"admin-static-fb6b076bb3 form-select"}
+
               value={activeTab}
               onChange={(e) => {
                 setActiveTab(e.target.value);
@@ -303,8 +303,8 @@ export const FleetPayoutsDesk: React.FC = () => {
               <span>From</span>
               <input
                 type="date"
-                className="form-input"
-                style={{ width: "auto", padding: "0.35rem 0.5rem" }}
+                className={"admin-static-fb6b076bb3 form-input"}
+
                 value={fromDate}
                 onChange={(e) => setFromDate(e.target.value)}
                 aria-label="Filter fleet payouts from date"
@@ -314,8 +314,8 @@ export const FleetPayoutsDesk: React.FC = () => {
               <span>To</span>
               <input
                 type="date"
-                className="form-input"
-                style={{ width: "auto", padding: "0.35rem 0.5rem" }}
+                className={"admin-static-fb6b076bb3 form-input"}
+
                 value={toDate}
                 onChange={(e) => setToDate(e.target.value)}
                 aria-label="Filter fleet payouts to date"
@@ -504,7 +504,7 @@ export const FleetPayoutsDesk: React.FC = () => {
               </div>
               <div className="text-right">
                 <div className="text-sm text-muted">Requested Payout</div>
-                <div className="font-bold text-success" style={{ fontSize: "1.3rem" }}>
+                <div className={"admin-static-08ad8b53af font-bold text-success"} >
                   ₹ {Number(selected.amount).toLocaleString("en-IN")}
                 </div>
               </div>
@@ -553,8 +553,8 @@ export const FleetPayoutsDesk: React.FC = () => {
                   Enterprise Fleet Financial Snapshot
                 </div>
                 <div
-                  className="grid gap-3 text-sm"
-                  style={{ gridTemplateColumns: "repeat(3, minmax(0, 1fr))" }}
+                  className={"admin-static-787a29a950 grid gap-3 text-sm"}
+
                 >
                   <div>
                     <div className="text-xs text-muted">Lifetime Earned</div>

@@ -310,8 +310,8 @@ export const CorporatePayoutBatchesDesk: React.FC = () => {
               <span>From</span>
               <input
                 type="date"
-                className="form-input"
-                style={{ width: "auto", padding: "0.35rem 0.5rem" }}
+                className={"admin-static-fb6b076bb3 form-input"}
+
                 value={fromDate}
                 onChange={(e) => setFromDate(e.target.value)}
                 aria-label="Filter corporate payout batches from date"
@@ -321,8 +321,8 @@ export const CorporatePayoutBatchesDesk: React.FC = () => {
               <span>To</span>
               <input
                 type="date"
-                className="form-input"
-                style={{ width: "auto", padding: "0.35rem 0.5rem" }}
+                className={"admin-static-fb6b076bb3 form-input"}
+
                 value={toDate}
                 onChange={(e) => setToDate(e.target.value)}
                 aria-label="Filter corporate payout batches to date"

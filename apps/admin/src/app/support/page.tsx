@@ -681,17 +681,10 @@ function SupportPageContent() {
 
           {/* Corporate ETS Aligned Filter Row (Doc 2 §3: Search Ticket | All Categories | Filter by Status) */}
           <div className="bg-card border rounded-xl p-3 flex flex-wrap items-center gap-2.5">
-            <div className="relative" style={{ flex: "1 1 240px", minWidth: "220px" }}>
+            <div className={"admin-static-5c962bcde9 relative"} >
               <Search
                 size={14}
-                style={{
-                  position: "absolute",
-                  left: "0.7rem",
-                  top: "50%",
-                  transform: "translateY(-50%)",
-                  color: "var(--text-muted)",
-                  pointerEvents: "none",
-                }}
+                className="admin-static-b5d47d5d82"
               />
               <input
                 type="text"
@@ -699,8 +692,8 @@ function SupportPageContent() {
                 onChange={(e) => setCorpSearchQuery(e.target.value)}
                 placeholder="Search Ticket #, company, employee, driver, route..."
                 aria-label="Search Corporate Tickets"
-                className="form-input text-xs"
-                style={{ paddingLeft: "2rem", height: "34px" }}
+                className={"admin-static-657f2f044b form-input text-xs"}
+
               />
             </div>
 
@@ -708,8 +701,8 @@ function SupportPageContent() {
               value={corpCategoryFilter}
               aria-label="Filter Corporate Tickets by Category"
               onChange={(e) => setCorpCategoryFilter(e.target.value)}
-              className="form-select text-xs"
-              style={{ width: "auto", minWidth: "175px", height: "34px" }}
+              className={"admin-static-71a36f0435 form-select text-xs"}
+
             >
               <option value="ALL">All Categories</option>
               {corpCategoryOptions.map((cat) => (
@@ -723,8 +716,8 @@ function SupportPageContent() {
               value={corpActiveTab}
               aria-label="Filter Corporate Tickets by Status"
               onChange={(e) => setCorpActiveTab(e.target.value)}
-              className="form-select text-xs"
-              style={{ width: "auto", minWidth: "165px", height: "34px" }}
+              className={"admin-static-1a703a3390 form-select text-xs"}
+
             >
               {CORP_STATUS_TABS.map((t) => (
                 <option key={t.id} value={t.id}>
@@ -759,8 +752,8 @@ function SupportPageContent() {
                 render: (t: CorporateSupportTicket) => (
                   <div>
                     <div
-                      className="text-mono font-bold text-base"
-                      style={{ color: "var(--text-brand)" }}
+                      className={"admin-static-5c7a419d2c text-mono font-bold text-base"}
+
                     >
                       #{t.ticketNumber || t.id.slice(0, 8).toUpperCase()}
                     </div>
@@ -775,13 +768,8 @@ function SupportPageContent() {
                       })}
                     </div>
                     <div
-                      className="inline-block mt-1 text-xs font-semibold"
-                      style={{
-                        color: "var(--support-accent)",
-                        backgroundColor: "var(--support-accent-soft)",
-                        padding: "1px 6px",
-                        borderRadius: 4,
-                      }}
+                      className={"admin-static-a284ffcd8a inline-block mt-1 text-xs font-semibold"}
+
                     >
                       SLA: {t.slaMinutes}m
                     </div>
@@ -817,8 +805,8 @@ function SupportPageContent() {
                       {t.employee?.phoneNumber || t.employee?.phone || "—"}
                       {t.employee?.employeeCode && (
                         <span
-                          className="text-brand font-medium"
-                          style={{ marginLeft: 6 }}
+                          className={"admin-static-4b17347c23 text-brand font-medium"}
+
                         >
                           ({t.employee.employeeCode})
                         </span>
@@ -844,8 +832,8 @@ function SupportPageContent() {
                         </div>
                         {t.driver.vehiclePlate && (
                           <div
-                            className="text-mono font-bold"
-                            style={{ color: "var(--text-brand)" }}
+                            className={"admin-static-5c7a419d2c text-mono font-bold"}
+
                           >
                             {t.driver.vehiclePlate}
                           </div>
@@ -860,8 +848,8 @@ function SupportPageContent() {
                       </div>
                     ) : (
                       <span
-                        className="text-muted"
-                        style={{ fontStyle: "italic" }}
+                        className={"admin-static-afccd1dd2e text-muted"}
+
                       >
                         Direct Portal Issue
                       </span>
@@ -873,11 +861,11 @@ function SupportPageContent() {
                 key: "issue",
                 label: "CATEGORY & SUMMARY",
                 render: (t: CorporateSupportTicket) => (
-                  <div style={{ maxWidth: "280px" }}>
+                  <div className="admin-static-63b0844a71">
                     <div className="mb-1">
                       <span
-                        className="rounded-sm bg-card-elevated border border-subtle text-xs font-bold uppercase"
-                        style={{ padding: "0.15rem 0.5rem", color: "var(--text-secondary)" }}
+                        className={"admin-static-8618edd4ec rounded-sm bg-card-elevated border border-subtle text-xs font-bold uppercase"}
+
                       >
                         {t.category.replace(/_/g, " ")}
                       </span>
@@ -886,8 +874,8 @@ function SupportPageContent() {
                       {t.subject}
                     </div>
                     <div
-                      className="text-sm text-muted whitespace-nowrap overflow-hidden text-ellipsis"
-                      style={{ marginTop: "0.1rem" }}
+                      className={"admin-static-94e4fbc11b text-sm text-muted whitespace-nowrap overflow-hidden text-ellipsis"}
+
                     >
                       {t.description}
                     </div>
@@ -902,14 +890,8 @@ function SupportPageContent() {
                   const isHigh = p === "CRITICAL" || p === "HIGH";
                   return (
                     <span
-                      className="text-xs font-bold"
-                      style={{
-                        padding: "0.2rem 0.5rem",
-                        borderRadius: 4,
-                        backgroundColor: isHigh ? "var(--danger-bg)" : "var(--support-blue-soft)",
-                        color: isHigh ? "var(--color-danger)" : "var(--support-accent)",
-                        border: `1px solid ${isHigh ? "var(--danger-border)" : "var(--support-accent-border)"}`,
-                      }}
+                      className={"admin-static-57a8a7d85e text-xs font-bold"}
+                      style={{backgroundColor: isHigh ? "var(--danger-bg)" : "var(--support-blue-soft)", color: isHigh ? "var(--color-danger)" : "var(--support-accent)", border: `1px solid ${isHigh ? "var(--danger-border)" : "var(--support-accent-border)"}`}}
                     >
                       {p}
                     </span>
@@ -959,21 +941,13 @@ function SupportPageContent() {
                       size="sm"
                       onClick={() => handleSelectCorpTicket(t)}
                       leftIcon={
-                        <span style={{ position: "relative", display: "inline-flex" }}>
+                        <span className="admin-static-c006ddb80c">
                           <Eye size={13} />
                           {t.unreadForAdmin && (
                             <span
                               role="status"
                               aria-label="Unread ticket updates"
-                              style={{
-                                position: "absolute",
-                                top: -4,
-                                right: -7,
-                                width: 7,
-                                height: 7,
-                                borderRadius: "50%",
-                                background: "var(--color-danger)",
-                              }}
+                              className="admin-static-5fc9569f61" style={{top: -4, right: -7}}
                             />
                           )}
                         </span>
@@ -1061,7 +1035,7 @@ function SupportPageContent() {
                           )
                         }
                       >
-                        <RotateCcw size={13} style={{ marginRight: 4 }} />{" "}
+                        <RotateCcw size={13} className="admin-static-1ac2df864b" />{" "}
                         Reopen
                       </Button>
                     )}
@@ -1074,8 +1048,8 @@ function SupportPageContent() {
               <div className="flex flex-col gap-5">
                 {/* Status Summary & Quick Status Switcher */}
                 <div
-                  className="p-4 rounded-md bg-surface-elevated border border-subtle flex flex-col"
-                  style={{ gap: "0.875rem" }}
+                  className={"admin-static-d8dfe547d4 p-4 rounded-md bg-surface-elevated border border-subtle flex flex-col"}
+
                 >
                   <div className="flex justify-between items-center">
                     <div>
@@ -1094,8 +1068,8 @@ function SupportPageContent() {
                         ).toLocaleString()}
                       </div>
                       <div
-                        className="text-sm font-semibold"
-                        style={{ color: "var(--support-accent)" }}
+                        className={"admin-static-2f20900c1a text-sm font-semibold"}
+
                       >
                         SLA Window: {selectedCorpTicket.slaMinutes} mins
                       </div>
@@ -1105,8 +1079,8 @@ function SupportPageContent() {
                   {/* Operator Status Changer */}
                   <div className="border-t border-subtle pt-3">
                     <div
-                      className="text-sm font-semibold text-primary"
-                      style={{ marginBottom: "0.375rem" }}
+                      className={"admin-static-f1565d87fd text-sm font-semibold text-primary"}
+
                     >
                       Update Ticket Status & Notes:
                     </div>
@@ -1123,23 +1097,17 @@ function SupportPageContent() {
                           key={st}
                           type="button"
                           onClick={() => setCorpTargetStatus(st)}
-                          className="text-sm font-bold cursor-pointer"
-                          style={{
-                            padding: "4px 10px",
-                            borderRadius: 4,
-                            border:
+                          className={"admin-static-53af6b5a50 text-sm font-bold cursor-pointer"}
+                          style={{border:
                               corpTargetStatus === st
                                 ? "2px solid var(--border-focus)"
-                                : "1px solid var(--border-color)",
-                            backgroundColor:
+                                : "1px solid var(--border-color)", backgroundColor:
                               corpTargetStatus === st
                                 ? "var(--support-accent-softer)"
-                                : "var(--bg-surface)",
-                            color:
+                                : "var(--bg-surface)", color:
                               corpTargetStatus === st
                                 ? "var(--text-brand)"
-                                : "var(--text-secondary)",
-                          }}
+                                : "var(--text-secondary)"}}
                         >
                           {st.replace(/_/g, " ")}
                         </button>
@@ -1168,14 +1136,14 @@ function SupportPageContent() {
 
                 {/* Information Cards: Company, Employee, Driver */}
                 <div
-                  className="grid gap-3"
-                  style={{ gridTemplateColumns: "1fr 1fr" }}
+                  className={"admin-static-9430410d62 grid gap-3"}
+
                 >
                   {/* Company Info */}
                   <div className="p-4 rounded-md bg-surface-elevated border border-subtle">
                     <div
-                      className="flex items-center text-sm font-bold mb-2"
-                      style={{ gap: 6, color: "var(--text-brand)" }}
+                      className={"admin-static-7c7040c44c flex items-center text-sm font-bold mb-2"}
+
                     >
                       <Building2 size={14} /> Corporate Account
                     </div>
@@ -1193,8 +1161,8 @@ function SupportPageContent() {
                   {/* Employee Info */}
                   <div className="p-4 rounded-md bg-surface-elevated border border-subtle">
                     <div
-                      className="flex items-center text-sm font-bold mb-2"
-                      style={{ gap: 6, color: "var(--support-accent)" }}
+                      className={"admin-static-cd0bd02742 flex items-center text-sm font-bold mb-2"}
+
                     >
                       <User size={14} /> Affected Employee
                     </div>
@@ -1221,8 +1189,8 @@ function SupportPageContent() {
                 {(selectedCorpTicket.driver || selectedCorpTicket.routeId) && (
                   <div className="p-4 rounded-md bg-surface-elevated border border-subtle">
                     <div
-                      className="flex items-center text-sm font-bold mb-2"
-                      style={{ gap: 6, color: "var(--color-success)" }}
+                      className={"admin-static-a9ba358e5d flex items-center text-sm font-bold mb-2"}
+
                     >
                       <Car size={14} /> Driver & Vehicle Telemetry
                     </div>
@@ -1264,8 +1232,8 @@ function SupportPageContent() {
                     {selectedCorpTicket.subject}
                   </div>
                   <p
-                    className="text-base text-secondary p-3 rounded-sm bg-surface border border-subtle m-0 whitespace-pre-wrap"
-                    style={{ lineHeight: 1.5 }}
+                    className={"admin-static-1dac370ff8 text-base text-secondary p-3 rounded-sm bg-surface border border-subtle m-0 whitespace-pre-wrap"}
+
                   >
                     {selectedCorpTicket.description ||
                       "No description provided."}
@@ -1275,30 +1243,26 @@ function SupportPageContent() {
                 {/* Resolution Summary (If present) */}
                 {selectedCorpTicket.resolutionNotes && (
                   <div
-                    className="p-4 rounded-md flex flex-col"
-                    style={{
-                      backgroundColor: "var(--color-success-bg)",
-                      border: "1px solid var(--color-success-border)",
-                      gap: 4,
-                    }}
+                    className={"admin-static-3165c632f3 p-4 rounded-md flex flex-col"}
+
                   >
                     <div
-                      className="flex items-center text-sm font-bold"
-                      style={{ gap: 6, color: "var(--color-success)" }}
+                      className={"admin-static-a9ba358e5d flex items-center text-sm font-bold"}
+
                     >
                       <CheckCircle2 size={15} color="var(--color-success)" /> Official
                       Resolution Notes
                     </div>
                     <div
-                      className="text-base text-primary"
-                      style={{ lineHeight: 1.5 }}
+                      className={"admin-static-1dac370ff8 text-base text-primary"}
+
                     >
                       {selectedCorpTicket.resolutionNotes}
                     </div>
                     {selectedCorpTicket.resolvedAt && (
                       <div
-                        className="text-sm"
-                        style={{ color: "var(--color-success)", marginTop: 4 }}
+                        className={"admin-static-ad2b6acfa5 text-sm"}
+
                       >
                         Resolved at:{" "}
                         {new Date(
@@ -1361,8 +1325,8 @@ function SupportPageContent() {
                 <div className="p-4 rounded-md bg-surface-elevated border border-subtle flex flex-col gap-3">
                   <div className="flex justify-between items-center">
                     <div
-                      className="flex items-center text-base font-bold text-primary"
-                      style={{ gap: 6 }}
+                      className={"admin-static-3f0497fe70 flex items-center text-base font-bold text-primary"}
+
                     >
                       <MessageSquare size={15} color="var(--text-brand)" /> Conversation
                       History ({corpMessages.length})
@@ -1371,8 +1335,8 @@ function SupportPageContent() {
                       type="button"
                       onClick={() => loadCorpMessages(selectedCorpTicket.id)}
                       disabled={corpMessagesLoading}
-                      className="border-0 cursor-pointer text-muted flex items-center text-sm"
-                      style={{ background: "none", gap: 4 }}
+                      className={"admin-static-13d4191e27 border-0 cursor-pointer text-muted flex items-center text-sm"}
+
                     >
                       <RefreshCw
                         size={12}
@@ -1388,8 +1352,8 @@ function SupportPageContent() {
 
                   {/* Messages Stream */}
                   <div
-                    className="overflow-y-auto flex flex-col p-2 bg-surface rounded-sm border border-subtle"
-                    style={{ maxHeight: "260px", gap: "0.625rem" }}
+                    className={"admin-static-d6f868221e overflow-y-auto flex flex-col p-2 bg-surface rounded-sm border border-subtle"}
+
                   >
                     {corpMessagesLoading && corpMessages.length === 0 ? (
                       <div className="text-center p-6 text-muted text-sm">
@@ -1409,24 +1373,18 @@ function SupportPageContent() {
                         return (
                           <div
                             key={m.id}
-                            className="rounded-sm"
-                            style={{
-                              padding: "0.625rem 0.875rem",
-                              backgroundColor: isInternal
+                            className={"admin-static-39fb73b7fc rounded-sm"}
+                            style={{backgroundColor: isInternal
                                 ? "var(--warning-bg)"
                                 : isPlatformStaff
                                   ? "var(--support-accent-soft)"
-                                  : "var(--bg-surface-elevated)",
-                              border: `1px solid ${
+                                  : "var(--bg-surface-elevated)", border: `1px solid ${
                                 isInternal
                                   ? "var(--warning-border)"
                                   : isPlatformStaff
                                     ? "var(--support-accent-border-strong)"
                                     : "var(--border-subtle)"
-                              }`,
-                              marginLeft: isPlatformStaff ? "1rem" : 0,
-                              marginRight: isPlatformStaff ? 0 : "1rem",
-                            }}
+                              }`, marginLeft: isPlatformStaff ? "1rem" : 0, marginRight: isPlatformStaff ? 0 : "1rem"}}
                           >
                             <div className="flex justify-between items-center mb-1">
                               <div
@@ -1442,21 +1400,15 @@ function SupportPageContent() {
                                     ? "AdhocX Support Desk"
                                     : "Client User")}
                                 <span
-                                  className="text-xs font-semibold text-muted"
-                                  style={{ marginLeft: 6 }}
+                                  className={"admin-static-4b17347c23 text-xs font-semibold text-muted"}
+
                                 >
                                   ({m.senderRole})
                                 </span>
                                 {isInternal && (
                                   <span
-                                    className="text-2xs font-extrabold"
-                                    style={{
-                                      marginLeft: 6,
-                                      padding: "1px 5px",
-                                      backgroundColor: "var(--color-warning)",
-                                      color: "var(--text-inverse, #ffffff)",
-                                      borderRadius: 3,
-                                    }}
+                                    className={"admin-static-75f7a3a93b text-2xs font-extrabold"}
+
                                   >
                                     INTERNAL NOTE
                                   </span>
@@ -1470,8 +1422,8 @@ function SupportPageContent() {
                               </span>
                             </div>
                             <div
-                              className="text-base text-primary whitespace-pre-wrap"
-                              style={{ lineHeight: 1.4 }}
+                              className={"admin-static-e838da691d text-base text-primary whitespace-pre-wrap"}
+
                             >
                               {m.message}
                             </div>
@@ -1484,12 +1436,7 @@ function SupportPageContent() {
                   {/* Reply Form */}
                   <Form
                     onSubmit={handleSendCorpReply}
-                    style={{
-                      display: "flex",
-                      flexDirection: "column",
-                      gap: "0.5rem",
-                      marginTop: "0.25rem",
-                    }}
+                    className="admin-static-3400c0b560"
                   >
                     <Textarea
                       rows={3}
@@ -1524,8 +1471,8 @@ function SupportPageContent() {
                     <div className="flex justify-between items-center flex-wrap gap-2">
                       <div className="flex items-center gap-3 flex-wrap">
                         <label
-                          className="flex items-center text-sm text-secondary cursor-pointer"
-                          style={{ gap: 6 }}
+                          className={"admin-static-3f0497fe70 flex items-center text-sm text-secondary cursor-pointer"}
+
                         >
                           <input
                             type="checkbox"
@@ -1570,7 +1517,7 @@ function SupportPageContent() {
                               onClick={() => corpReplyFileRef.current?.click()}
                               disabled={sendingReply}
                             >
-                              <Paperclip size={12} style={{ marginRight: 4 }} />
+                              <Paperclip size={12} className="admin-static-1ac2df864b" />
                               Attach Images
                             </Button>
                           </>
@@ -1585,7 +1532,7 @@ function SupportPageContent() {
                           (!replyMessage.trim() && (isInternalReply || replyFiles.length === 0))
                         }
                       >
-                        <Send size={13} style={{ marginRight: 4 }} />
+                        <Send size={13} className="admin-static-1ac2df864b" />
                         {sendingReply ? "Sending..." : "Send Reply"}
                       </Button>
                     </div>
@@ -1638,17 +1585,10 @@ function SupportPageContent() {
 
           {/* On-Demand Aligned Filter Row (Doc 2 §3: Search Ticket | All Categories | Filter by Status) */}
           <div className="bg-card border rounded-xl p-3 flex flex-wrap items-center gap-2.5">
-            <div className="relative" style={{ flex: "1 1 240px", minWidth: "220px" }}>
+            <div className={"admin-static-5c962bcde9 relative"} >
               <Search
                 size={14}
-                style={{
-                  position: "absolute",
-                  left: "0.7rem",
-                  top: "50%",
-                  transform: "translateY(-50%)",
-                  color: "var(--text-muted)",
-                  pointerEvents: "none",
-                }}
+                className="admin-static-b5d47d5d82"
               />
               <input
                 type="text"
@@ -1656,8 +1596,8 @@ function SupportPageContent() {
                 onChange={(e) => setOnDemandSearchQuery(e.target.value)}
                 placeholder="Search Ticket #, reporter, phone, handler, description..."
                 aria-label="Search On-Demand Tickets"
-                className="form-input text-xs"
-                style={{ paddingLeft: "2rem", height: "34px" }}
+                className={"admin-static-657f2f044b form-input text-xs"}
+
               />
             </div>
 
@@ -1665,8 +1605,8 @@ function SupportPageContent() {
               value={onDemandCategoryFilter}
               aria-label="Filter On-Demand Tickets by Category"
               onChange={(e) => setOnDemandCategoryFilter(e.target.value)}
-              className="form-select text-xs"
-              style={{ width: "auto", minWidth: "175px", height: "34px" }}
+              className={"admin-static-71a36f0435 form-select text-xs"}
+
             >
               <option value="ALL">All Categories</option>
               {onDemandCategoryOptions.map((cat) => (
@@ -1680,8 +1620,8 @@ function SupportPageContent() {
               value={onDemandActiveTab}
               aria-label="Filter On-Demand Tickets by Status"
               onChange={(e) => setOnDemandActiveTab(e.target.value)}
-              className="form-select text-xs"
-              style={{ width: "auto", minWidth: "165px", height: "34px" }}
+              className={"admin-static-1a703a3390 form-select text-xs"}
+
             >
               {ON_DEMAND_STATUS_TABS.map((t) => (
                 <option key={t.id} value={t.id}>
@@ -1751,8 +1691,8 @@ function SupportPageContent() {
                 label: "ISSUE CATEGORY",
                 render: (t: SupportTicketItem) => (
                   <span
-                    className="rounded-sm bg-card-elevated border border-subtle text-sm font-semibold text-secondary"
-                    style={{ padding: "0.2rem 0.5rem" }}
+                    className={"admin-static-49946d6de4 rounded-sm bg-card-elevated border border-subtle text-sm font-semibold text-secondary"}
+
                   >
                     {t.issueType.replace(/_/g, " ")}
                   </span>
@@ -1762,7 +1702,7 @@ function SupportPageContent() {
                 key: "description",
                 label: "DESCRIPTION & CONTEXT",
                 render: (t: SupportTicketItem) => (
-                  <div style={{ maxWidth: "320px" }}>
+                  <div className="admin-static-3948c0f128">
                     <div className="text-base text-primary whitespace-nowrap overflow-hidden text-ellipsis">
                       {t.description || "No description provided"}
                     </div>
@@ -1959,8 +1899,8 @@ function SupportPageContent() {
                     Issue Description ({selectedOnDemandTicket.issueType})
                   </div>
                   <p
-                    className="text-base text-secondary rounded-sm bg-surface border border-subtle"
-                    style={{ lineHeight: 1.5, padding: "0.875rem" }}
+                    className={"admin-static-21ccc0dccc text-base text-secondary rounded-sm bg-surface border border-subtle"}
+
                   >
                     {selectedOnDemandTicket.description ||
                       "No description provided."}

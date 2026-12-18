@@ -68,17 +68,8 @@ function VerificationCenterContent() {
         {/* Toast Feedback Notification */}
         {toastMessage && (
           <div
-            className="animate-toast-in bg-surface text-primary font-semibold flex items-center fixed text-body-lg"
-            style={{
-              top: "20px",
-              right: "20px",
-              border: "1px solid var(--border-focus)",
-              padding: "0.75rem 1.15rem",
-              borderRadius: "10px",
-              boxShadow: "var(--shadow-lg)",
-              zIndex: 200,
-              gap: "0.625rem",
-            }}
+            className={"admin-static-203177cb71 animate-toast-in bg-surface text-primary font-semibold flex items-center fixed text-body-lg"}
+
           >
             <Bell size={16} color="var(--text-brand)" />
             <span>{toastMessage}</span>
@@ -107,27 +98,27 @@ function VerificationCenterContent() {
 
         {isLoading ? (
           <div
-            className="flex flex-col items-center justify-center gap-3 text-muted bg-surface border text-body-lg"
-            style={{ padding: "3.25rem 1.5rem", borderRadius: "12px" }}
+            className={"admin-static-901e6d6112 flex flex-col items-center justify-center gap-3 text-muted bg-surface border text-body-lg"}
+
           >
             <Clock size={26} color="var(--text-brand)" />
             <div>Loading verification queue from secure storage...</div>
           </div>
         ) : items.length === 0 ? (
           <div
-            className="bg-surface border py-12 px-6 text-center flex flex-col items-center gap-relaxed"
-            style={{ borderRadius: "12px" }}
+            className={"admin-static-a28c64423e bg-surface border py-12 px-6 text-center flex flex-col items-center gap-relaxed"}
+
           >
             <div
-              className="rounded-full bg-brand-subtle flex items-center justify-center text-brand"
-              style={{ width: "52px", height: "52px" }}
+              className={"admin-static-b7150c415f rounded-full bg-brand-subtle flex items-center justify-center text-brand"}
+
             >
               <ShieldCheck size={20} />
             </div>
             <div>
               <h3
-                className="font-bold text-primary m-0"
-                style={{ fontSize: "1.06rem" }}
+                className={"admin-static-619c1d3afe font-bold text-primary m-0"}
+
               >
                 No Applications in This Filter
               </h3>

@@ -110,21 +110,14 @@ export const CompanyFilterDropdown: React.FC<CompanyFilterDropdownProps> = ({
             return next;
           });
         }}
-        className="form-input inline-flex items-center justify-between gap-snug text-compact font-medium cursor-pointer bg-surface text-primary"
-        style={{
-          width: "auto",
-          minWidth: "175px",
-          maxWidth: "235px",
-          padding: "0.36rem 0.65rem",
-          borderColor: isOpen ? "var(--border-focus)" : "var(--border)",
-          boxShadow: isOpen ? "0 0 0 3px var(--brand-primary-subtle)" : "none",
-        }}
+        className={"admin-static-92b09d8ed7 form-input inline-flex items-center justify-between gap-snug text-compact font-medium cursor-pointer bg-surface text-primary"}
+        style={{borderColor: isOpen ? "var(--border-focus)" : "var(--border)", boxShadow: isOpen ? "0 0 0 3px var(--brand-primary-subtle)" : "none"}}
       >
         <span className="inline-flex items-center gap-compact min-w-0 flex-1">
           <Building2
             size={13}
             color="var(--text-muted)"
-            style={{ flexShrink: 0 }}
+            className="admin-static-867764b6d2"
           />
           <span className="overflow-hidden text-ellipsis whitespace-nowrap">
             {selectedCompany ? selectedCompany.name : "All Companies"}
@@ -133,23 +126,14 @@ export const CompanyFilterDropdown: React.FC<CompanyFilterDropdownProps> = ({
         <ChevronDown
           size={13}
           color="var(--text-muted)"
-          style={{
-            flexShrink: 0,
-            transition: "transform 0.15s ease",
-            transform: isOpen ? "rotate(180deg)" : "rotate(0deg)",
-          }}
+          className="admin-static-b992194796" style={{transform: isOpen ? "rotate(180deg)" : "rotate(0deg)"}}
         />
       </button>
 
       {isOpen && (
         <div
-          className="absolute right-0 bg-card border rounded-lg shadow-elevated overflow-hidden"
-          style={{
-            top: "calc(100% + 0.35rem)",
-            width: "270px",
-            maxWidth: "min(90vw, 300px)",
-            zIndex: 60,
-          }}
+          className={"admin-static-6110e494dd absolute right-0 bg-card border rounded-lg shadow-elevated overflow-hidden"}
+
         >
           {/* Search box inside dropdown */}
           <div className="p-2 border-b bg-surface">
@@ -157,11 +141,7 @@ export const CompanyFilterDropdown: React.FC<CompanyFilterDropdownProps> = ({
               <Search
                 size={13}
                 color="var(--text-muted)"
-                style={{
-                  position: "absolute",
-                  left: "0.55rem",
-                  pointerEvents: "none",
-                }}
+                className="admin-static-4056b82be6"
               />
               <input
                 ref={searchInputRef}
@@ -170,8 +150,8 @@ export const CompanyFilterDropdown: React.FC<CompanyFilterDropdownProps> = ({
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search companies..."
                 aria-label="Search companies"
-                className="form-input text-control-lg"
-                style={{ padding: "0.34rem 1.75rem 0.34rem 1.85rem" }}
+                className={"admin-static-1e0b7573cd form-input text-control-lg"}
+
               />
               {searchQuery && (
                 <button
@@ -181,8 +161,8 @@ export const CompanyFilterDropdown: React.FC<CompanyFilterDropdownProps> = ({
                     setSearchQuery("");
                     searchInputRef.current?.focus();
                   }}
-                  className="absolute inline-flex items-center justify-center rounded-sm border-0 bg-transparent text-muted cursor-pointer"
-                  style={{ right: "0.4rem", width: "18px", height: "18px" }}
+                  className={"admin-static-9acdda2dc5 absolute inline-flex items-center justify-center rounded-sm border-0 bg-transparent text-muted cursor-pointer"}
+
                 >
                   <X size={12} />
                 </button>
@@ -194,8 +174,8 @@ export const CompanyFilterDropdown: React.FC<CompanyFilterDropdownProps> = ({
           <div
             role="listbox"
             aria-label="Companies"
-            className="overflow-y-auto flex flex-col"
-            style={{ maxHeight: "240px", padding: "0.35rem", gap: "0.12rem" }}
+            className={"admin-static-e319e21a4e overflow-y-auto flex flex-col"}
+
           >
             {!normalizedQuery && (
               <>
@@ -204,20 +184,14 @@ export const CompanyFilterDropdown: React.FC<CompanyFilterDropdownProps> = ({
                   role="option"
                   aria-selected={selectedCompanyId === null}
                   onClick={() => handleSelect(null)}
-                  className="flex items-center justify-between gap-2 w-full text-left rounded-md border-0 text-compact cursor-pointer"
-                  style={{
-                    padding: "0.42rem 0.58rem",
-                    backgroundColor:
+                  className={"admin-static-d4393207a6 flex items-center justify-between gap-2 w-full text-left rounded-md border-0 text-compact cursor-pointer"}
+                  style={{backgroundColor:
                       selectedCompanyId === null
                         ? "var(--brand-primary-subtle)"
-                        : "transparent",
-                    color:
+                        : "transparent", color:
                       selectedCompanyId === null
                         ? "var(--text-brand)"
-                        : "var(--text-primary)",
-                    fontWeight: selectedCompanyId === null ? 600 : 500,
-                    transition: "background-color 0.12s ease",
-                  }}
+                        : "var(--text-primary)", fontWeight: selectedCompanyId === null ? 600 : 500}}
                   onMouseEnter={(e) => {
                     if (selectedCompanyId !== null) {
                       e.currentTarget.style.backgroundColor =
@@ -232,16 +206,12 @@ export const CompanyFilterDropdown: React.FC<CompanyFilterDropdownProps> = ({
                 >
                   <span>All Companies</span>
                   {selectedCompanyId === null && (
-                    <Check size={13} style={{ flexShrink: 0 }} />
+                    <Check size={13} className="admin-static-867764b6d2" />
                   )}
                 </button>
                 {sortedCompanies.length > 0 && (
                   <div
-                    style={{
-                      height: "1px",
-                      backgroundColor: "var(--border)",
-                      margin: "0.2rem 0.25rem",
-                    }}
+                    className="admin-static-1182a1c032"
                   />
                 )}
               </>
@@ -249,15 +219,15 @@ export const CompanyFilterDropdown: React.FC<CompanyFilterDropdownProps> = ({
 
             {loading && sortedCompanies.length === 0 ? (
               <div
-                className="text-center text-sm text-muted"
-                style={{ padding: "0.85rem 0.6rem" }}
+                className={"admin-static-9995295fea text-center text-sm text-muted"}
+
               >
                 Loading companies...
               </div>
             ) : filteredCompanies.length === 0 ? (
               <div
-                className="text-center text-sm text-muted"
-                style={{ padding: "0.85rem 0.6rem" }}
+                className={"admin-static-9995295fea text-center text-sm text-muted"}
+
               >
                 No matching companies
               </div>
@@ -274,18 +244,12 @@ export const CompanyFilterDropdown: React.FC<CompanyFilterDropdownProps> = ({
                     role="option"
                     aria-selected={isSelected}
                     onClick={() => handleSelect(company)}
-                    className="flex items-center justify-between gap-2 w-full text-left rounded-md border-0 text-compact cursor-pointer"
-                    style={{
-                      padding: "0.42rem 0.58rem",
-                      backgroundColor: isSelected
+                    className={"admin-static-d4393207a6 flex items-center justify-between gap-2 w-full text-left rounded-md border-0 text-compact cursor-pointer"}
+                    style={{backgroundColor: isSelected
                         ? "var(--brand-primary-subtle)"
-                        : "transparent",
-                      color: isSelected
+                        : "transparent", color: isSelected
                         ? "var(--text-brand)"
-                        : "var(--text-primary)",
-                      fontWeight: isSelected ? 600 : 400,
-                      transition: "background-color 0.12s ease",
-                    }}
+                        : "var(--text-primary)", fontWeight: isSelected ? 600 : 400}}
                     onMouseEnter={(e) => {
                       if (!isSelected) {
                         e.currentTarget.style.backgroundColor =
@@ -304,11 +268,8 @@ export const CompanyFilterDropdown: React.FC<CompanyFilterDropdownProps> = ({
                       </span>
                       {isDuplicateName && (
                         <span
-                          className="text-muted bg-surface-elevated rounded-sm flex-shrink-0"
-                          style={{
-                            fontSize: "0.64rem",
-                            padding: "0.06rem 0.34rem",
-                          }}
+                          className={"admin-static-477530c130 text-muted bg-surface-elevated rounded-sm flex-shrink-0"}
+
                         >
                           {company.companyType === "CORPORATE_TENANT"
                             ? company.code || "Corporate"
@@ -317,7 +278,7 @@ export const CompanyFilterDropdown: React.FC<CompanyFilterDropdownProps> = ({
                       )}
                     </span>
                     {isSelected && (
-                      <Check size={13} style={{ flexShrink: 0 }} />
+                      <Check size={13} className="admin-static-867764b6d2" />
                     )}
                   </button>
                 );

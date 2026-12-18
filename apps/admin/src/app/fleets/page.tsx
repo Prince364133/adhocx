@@ -416,9 +416,9 @@ export default function FleetListPage() {
         key: "fleetDetails",
         header: "Fleet Details",
         render: (f) => (
-          <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-              <span style={{ fontWeight: 700, color: "var(--text-primary)", fontSize: "14px" }}>
+          <div className="admin-static-08a40a3c03">
+            <div className="admin-static-a4e017b7b0">
+              <span className="admin-static-ab18a20b7f">
                 {f.name}
               </span>
               <button
@@ -428,27 +428,14 @@ export default function FleetListPage() {
                   handleCopyCode(f.code);
                 }}
                 title="Click to copy unique Fleet Code"
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: "4px",
-                  padding: "2px 7px",
-                  fontSize: "11px",
-                  fontWeight: 700,
-                  fontFamily: "monospace",
-                  backgroundColor: "var(--bg-card-nested, rgba(99, 102, 241, 0.08))",
-                  color: "var(--brand-primary, #6366F1)",
-                  border: "1px solid var(--border-subtle, rgba(99, 102, 241, 0.2))",
-                  borderRadius: "4px",
-                  cursor: "pointer",
-                }}
+                className="admin-static-b2cba4849e"
               >
                 {copiedCode === f.code ? <Check size={11} /> : <Copy size={11} />}
                 {f.code}
               </button>
             </div>
             {f.city && (
-              <span style={{ fontSize: "12px", color: "var(--text-muted)", display: "flex", alignItems: "center", gap: "4px" }}>
+              <span className="admin-static-3c6f01caf6">
                 <MapPin size={12} /> {f.city}
               </span>
             )}
@@ -459,19 +446,19 @@ export default function FleetListPage() {
         key: "fleetOwner",
         header: "Fleet Owner & Contact",
         render: (f) => (
-          <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
-            <span style={{ fontWeight: 600, color: "var(--text-primary)", fontSize: "13px" }}>
+          <div className="admin-static-75b7cae809">
+            <span className="admin-static-9a921ee01a">
               {f.ownerName}
             </span>
-            <div style={{ display: "flex", alignItems: "center", gap: "10px", fontSize: "12px", color: "var(--text-secondary)" }}>
+            <div className="admin-static-c3bbb01ad8">
               <a
                 href={`tel:${f.phone}`}
-                style={{ color: "var(--brand-primary, #6366F1)", textDecoration: "none", display: "inline-flex", alignItems: "center", gap: "3px" }}
+                className="admin-static-1743250e31"
               >
                 <Phone size={11} /> {f.phone}
               </a>
               {f.email && (
-                <span style={{ display: "inline-flex", alignItems: "center", gap: "3px" }}>
+                <span className="admin-static-3a1f959d87">
                   <Mail size={11} /> {f.email}
                 </span>
               )}
@@ -494,7 +481,7 @@ export default function FleetListPage() {
         key: "createdAt",
         header: "Registration Date",
         render: (f) => (
-          <span style={{ fontSize: "12.5px", color: "var(--text-secondary)", whiteSpace: "nowrap" }}>
+          <span className="admin-static-084ca12feb">
             {new Date(f.createdAt).toLocaleDateString("en-IN", {
               day: "2-digit",
               month: "short",
@@ -507,14 +494,14 @@ export default function FleetListPage() {
         key: "actions",
         header: "Actions",
         render: (f) => (
-          <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+          <div className="admin-static-311c619ca0">
             <Button
               variant="outline"
               size="sm"
               onClick={() => setSelectedFleetId(f.id)}
               title="View fleet profile, drivers, activity, and financials"
             >
-              <Eye size={13} style={{ marginRight: "4px" }} />
+              <Eye size={13} className="admin-static-1ac2df864b" />
               Details
             </Button>
             <Button
@@ -543,7 +530,7 @@ export default function FleetListPage() {
               onClick={() => setDeleteTargetFleet(f)}
               title="Permanently delete fleet and portal accounts from database"
             >
-              <Trash2 size={13} style={{ marginRight: "4px" }} />
+              <Trash2 size={13} className="admin-static-1ac2df864b" />
               Delete
             </Button>
           </div>
@@ -557,7 +544,7 @@ export default function FleetListPage() {
     <main className="admin-page">
       {/* Feedback Banner */}
       {feedback && (
-        <div style={{ marginBottom: "16px" }}>
+        <div className="admin-static-bf4a218e05">
           <FeedbackBanner
             type={feedback.type}
             message={feedback.message}
@@ -571,10 +558,10 @@ export default function FleetListPage() {
         title="Fleet List"
         subtitle="Centrally monitor, register, and configure platform commercial fleets and verify fleet-code operations."
         actions={
-          <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+          <div className="admin-static-250dad817d">
             <Link href="/settlements?context=fleet">
               <Button variant="outline" size="md">
-                <ExternalLink size={14} style={{ marginRight: "5px" }} />
+                <ExternalLink size={14} className="admin-static-e89fb59922" />
                 Fleet Payouts
               </Button>
             </Link>
@@ -589,7 +576,7 @@ export default function FleetListPage() {
               </Button>
             </Link>
             <Button variant="primary" size="md" onClick={() => setShowCreateModal(true)}>
-              <Plus size={15} style={{ marginRight: "6px" }} />
+              <Plus size={15} className="admin-static-7813b6c92c" />
               Register Fleet
             </Button>
           </div>
@@ -597,7 +584,7 @@ export default function FleetListPage() {
       />
 
       {/* KPI Overview Strip */}
-      <div style={{ marginTop: "20px", marginBottom: "24px" }}>
+      <div className="admin-static-65919919e5">
         <KpiStrip
           items={[
             {
@@ -654,8 +641,8 @@ export default function FleetListPage() {
               setPayoutStatusFilter(e.target.value);
               setCurrentPage(1);
             }}
-            className="form-select text-xs"
-            style={{ width: "auto", minWidth: "180px", height: "32px" }}
+            className={"admin-static-64c72243ed form-select text-xs"}
+
           >
             <option value="ALL">All Settlement & Payout</option>
             <option value="REQUESTED">Payout: Requested</option>
@@ -705,7 +692,7 @@ export default function FleetListPage() {
           }
         />
       ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+        <div className="admin-static-8b0ebad996">
           <DataTable
             data={fleets}
             columns={columns}
@@ -715,20 +702,12 @@ export default function FleetListPage() {
           {/* Pagination Controls */}
           {totalPages > 1 && (
             <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                padding: "12px 16px",
-                borderTop: "1px solid var(--border-subtle)",
-                fontSize: "13px",
-                color: "var(--text-secondary)",
-              }}
+              className="admin-static-4089e1cabe"
             >
               <span>
                 Showing page {currentPage} of {totalPages} ({totalCount} total fleets)
               </span>
-              <div style={{ display: "flex", gap: "8px" }}>
+              <div className="admin-static-9c40389b4a">
                 <Button
                   variant="outline"
                   size="sm"
@@ -760,49 +739,27 @@ export default function FleetListPage() {
         width="680px"
       >
         {detailLoading ? (
-          <div style={{ padding: "24px" }}>
+          <div className="admin-static-a859f9d073">
             <TableLoadingSkeleton rows={4} columns={3} />
           </div>
         ) : fleetDetail ? (
-          <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
+          <div className="admin-static-cb29959e19">
             {/* Header Badge Strip */}
             <div
-              style={{
-                padding: "16px",
-                backgroundColor: "var(--bg-surface)",
-                borderRadius: "8px",
-                border: "1px solid var(--border-subtle)",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                flexWrap: "wrap",
-                gap: "12px",
-              }}
+              className="admin-static-dc42060258"
             >
-              <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
-                <div style={{ fontSize: "12px", color: "var(--text-muted)", fontWeight: 700 }}>
+              <div className="admin-static-08a40a3c03">
+                <div className="admin-static-6b14b253ef">
                   OFFICIAL FLEET CODE
                 </div>
-                <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                  <span style={{ fontSize: "18px", fontWeight: 800, fontFamily: "monospace", color: "var(--text-primary)" }}>
+                <div className="admin-static-a4e017b7b0">
+                  <span className="admin-static-469a3a69c8">
                     {fleetDetail.fleet.code}
                   </span>
                   <button
                     type="button"
                     onClick={() => handleCopyCode(fleetDetail.fleet.code)}
-                    style={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: "4px",
-                      padding: "4px 8px",
-                      fontSize: "12px",
-                      fontWeight: 600,
-                      backgroundColor: "var(--bg-card-nested, rgba(99, 102, 241, 0.08))",
-                      color: "var(--brand-primary, #6366F1)",
-                      border: "1px solid var(--border-subtle)",
-                      borderRadius: "4px",
-                      cursor: "pointer",
-                    }}
+                    className="admin-static-02d5fcec99"
                   >
                     {copiedCode === fleetDetail.fleet.code ? <Check size={12} /> : <Copy size={12} />}
                     {copiedCode === fleetDetail.fleet.code ? "Copied" : "Copy Code"}
@@ -811,27 +768,16 @@ export default function FleetListPage() {
                     type="button"
                     onClick={() => setRegenTargetFleet(fleetDetail.fleet)}
                     title="Regenerate Fleet Code"
-                    style={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: "4px",
-                      padding: "4px 8px",
-                      fontSize: "12px",
-                      color: "var(--text-secondary)",
-                      backgroundColor: "transparent",
-                      border: "1px solid var(--border-subtle)",
-                      borderRadius: "4px",
-                      cursor: "pointer",
-                    }}
+                    className="admin-static-a8d233118d"
                   >
                     <RotateCcw size={12} />
                     Regenerate
                   </button>
                 </div>
               </div>
-              <div style={{ textAlign: "right", display: "flex", flexDirection: "column", alignItems: "flex-end", gap: "8px" }}>
+              <div className="admin-static-2938a71e53">
                 <div>
-                  <div style={{ fontSize: "12px", color: "var(--text-muted)", fontWeight: 700, marginBottom: "4px" }}>
+                  <div className="admin-static-d170bfe672">
                     OPERATIONAL STATUS
                   </div>
                   <StatusBadge
@@ -846,7 +792,7 @@ export default function FleetListPage() {
                   onClick={() => setDeleteTargetFleet(fleetDetail.fleet)}
                   title="Permanently delete this fleet from database"
                 >
-                  <Trash2 size={13} style={{ marginRight: "4px" }} />
+                  <Trash2 size={13} className="admin-static-1ac2df864b" />
                   Delete Fleet
                 </Button>
               </div>
@@ -854,11 +800,7 @@ export default function FleetListPage() {
 
             {/* Drawer Sub-tabs */}
             <div
-              style={{
-                display: "flex",
-                borderBottom: "1px solid var(--border-subtle)",
-                gap: "8px",
-              }}
+              className="admin-static-af9dd51b82"
             >
               {[
                 { id: "overview", label: "Overview" },
@@ -874,19 +816,7 @@ export default function FleetListPage() {
                   key={t.id}
                   type="button"
                   onClick={() => setActiveDetailTab(t.id as any)}
-                  style={{
-                    padding: "8px 16px",
-                    fontSize: "13px",
-                    fontWeight: activeDetailTab === t.id ? 700 : 500,
-                    color: activeDetailTab === t.id ? "var(--text-brand)" : "var(--text-secondary)",
-                    borderTop: "none",
-                    borderLeft: "none",
-                    borderRight: "none",
-                    borderBottom: activeDetailTab === t.id ? "2px solid var(--text-brand)" : "2px solid transparent",
-                    background: "transparent",
-                    cursor: "pointer",
-                    outline: "none",
-                  }}
+                  className="admin-static-7ae3278f85" style={{fontWeight: activeDetailTab === t.id ? 700 : 500, color: activeDetailTab === t.id ? "var(--text-brand)" : "var(--text-secondary)", borderBottom: activeDetailTab === t.id ? "2px solid var(--text-brand)" : "2px solid transparent"}}
                 >
                   {t.label}
                 </button>
@@ -895,77 +825,69 @@ export default function FleetListPage() {
 
             {/* TAB 1: OVERVIEW */}
             {activeDetailTab === "overview" && (
-              <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+              <div className="admin-static-8b0ebad996">
                 <div
-                  style={{
-                    display: "grid",
-                    gridTemplateColumns: "1fr 1fr",
-                    gap: "16px",
-                    padding: "16px",
-                    backgroundColor: "var(--bg-surface)",
-                    borderRadius: "8px",
-                    border: "1px solid var(--border-subtle)",
-                  }}
+                  className="admin-static-67267191bd"
                 >
                   <div>
-                    <div style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-muted)" }}>OWNER NAME</div>
-                    <div style={{ fontSize: "14px", fontWeight: 600, color: "var(--text-primary)", marginTop: "2px" }}>
+                    <div className="admin-static-3e06e0631a">OWNER NAME</div>
+                    <div className="admin-static-8beb183785">
                       {fleetDetail.fleet.ownerName}
                     </div>
                   </div>
                   <div>
-                    <div style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-muted)" }}>CONTACT PHONE</div>
-                    <div style={{ fontSize: "14px", fontWeight: 600, color: "var(--text-primary)", marginTop: "2px" }}>
-                      <a href={`tel:${fleetDetail.fleet.phone}`} style={{ color: "var(--brand-primary, #6366F1)", textDecoration: "none" }}>
+                    <div className="admin-static-3e06e0631a">CONTACT PHONE</div>
+                    <div className="admin-static-8beb183785">
+                      <a href={`tel:${fleetDetail.fleet.phone}`} className="admin-static-41f027a23c">
                         {fleetDetail.fleet.phone}
                       </a>
                     </div>
                   </div>
                   <div>
-                    <div style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-muted)" }}>EMAIL ADDRESS</div>
-                    <div style={{ fontSize: "13px", color: "var(--text-primary)", marginTop: "2px" }}>
+                    <div className="admin-static-3e06e0631a">EMAIL ADDRESS</div>
+                    <div className="admin-static-4a196a26d3">
                       {fleetDetail.fleet.email || "Not specified"}
                     </div>
                   </div>
                   <div>
-                    <div style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-muted)" }}>CITY / REGION</div>
-                    <div style={{ fontSize: "13px", color: "var(--text-primary)", marginTop: "2px" }}>
+                    <div className="admin-static-3e06e0631a">CITY / REGION</div>
+                    <div className="admin-static-4a196a26d3">
                       {fleetDetail.fleet.city || "Not specified"}
                     </div>
                   </div>
                   <div>
-                    <div style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-muted)" }}>GSTIN / TAX ID</div>
-                    <div style={{ fontSize: "13px", fontFamily: "monospace", color: "var(--text-primary)", marginTop: "2px" }}>
+                    <div className="admin-static-3e06e0631a">GSTIN / TAX ID</div>
+                    <div className="admin-static-ab9d4d7d60">
                       {fleetDetail.fleet.gstin || "Not provided"}
                     </div>
                   </div>
                   <div>
-                    <div style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-muted)" }}>REGISTERED ON</div>
-                    <div style={{ fontSize: "13px", color: "var(--text-primary)", marginTop: "2px" }}>
+                    <div className="admin-static-3e06e0631a">REGISTERED ON</div>
+                    <div className="admin-static-4a196a26d3">
                       {new Date(fleetDetail.fleet.createdAt).toLocaleString("en-IN")}
                     </div>
                   </div>
                 </div>
 
                 {fleetDetail.fleet.address && (
-                  <div style={{ padding: "14px", backgroundColor: "var(--bg-surface)", borderRadius: "8px", border: "1px solid var(--border-subtle)" }}>
-                    <div style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", marginBottom: "4px" }}>
+                  <div className="admin-static-59253f8498">
+                    <div className="admin-static-6afbb751ec">
                       BUSINESS ADDRESS
                     </div>
-                    <div style={{ fontSize: "13px", color: "var(--text-primary)" }}>{fleetDetail.fleet.address}</div>
+                    <div className="admin-static-4cdf73e90f">{fleetDetail.fleet.address}</div>
                   </div>
                 )}
 
                 {fleetDetail.fleet.notes && (
-                  <div style={{ padding: "14px", backgroundColor: "var(--bg-surface)", borderRadius: "8px", border: "1px solid var(--border-subtle)" }}>
-                    <div style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", marginBottom: "4px" }}>
+                  <div className="admin-static-59253f8498">
+                    <div className="admin-static-6afbb751ec">
                       INTERNAL AUDIT NOTES
                     </div>
-                    <div style={{ fontSize: "13px", color: "var(--text-secondary)" }}>{fleetDetail.fleet.notes}</div>
+                    <div className="admin-static-68955646cf">{fleetDetail.fleet.notes}</div>
                   </div>
                 )}
 
-                <div style={{ padding: "14px", backgroundColor: "var(--bg-surface)", borderRadius: "8px", border: "1px solid var(--border-subtle)" }}>
+                <div className="admin-static-59253f8498">
                   <EntityDocumentsSection
                     entityType="FLEET"
                     entityId={fleetDetail.fleet.id}
@@ -978,19 +900,19 @@ export default function FleetListPage() {
 
             {/* TAB 2: DRIVERS */}
             {activeDetailTab === "drivers" && (
-              <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-                  <span style={{ fontSize: "13px", fontWeight: 600, color: "var(--text-secondary)" }}>
+              <div className="admin-static-f0de252a84">
+                <div className="admin-static-d1b6f13e05">
+                  <span className="admin-static-a0851732d1">
                     {fleetDetail.drivers.length} Associated Drivers
                   </span>
-                  <div style={{ display: "flex", gap: "6px", alignItems: "center" }}>
+                  <div className="admin-static-d1a8f8bc31">
                     <input
                       type="text"
                       placeholder="Driver UUID to assign..."
                       value={assignDriverIdInput}
                       onChange={(e) => setAssignDriverIdInput(e.target.value)}
-                      className="form-input"
-                      style={{ width: "220px", fontSize: "12px", padding: "6px 8px" }}
+                      className={"admin-static-5cf76050f2 form-input"}
+
                     />
                     <Button
                       type="button"
@@ -1024,46 +946,38 @@ export default function FleetListPage() {
                 </div>
 
                 {fleetDetail.drivers.length === 0 ? (
-                  <div style={{ padding: "32px", textAlign: "center", color: "var(--text-muted)", backgroundColor: "var(--bg-surface)", borderRadius: "8px" }}>
+                  <div className="admin-static-6f425f3521">
                     No drivers are currently associated with this fleet.
                   </div>
                 ) : (
-                  <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+                  <div className="admin-static-0fbf9e859f">
                     {fleetDetail.drivers.map((drv) => (
                       <div
                         key={drv.id}
-                        style={{
-                          padding: "12px 14px",
-                          backgroundColor: "var(--bg-surface)",
-                          borderRadius: "6px",
-                          border: "1px solid var(--border-subtle)",
-                          display: "flex",
-                          justifyContent: "space-between",
-                          alignItems: "center",
-                        }}
+                        className="admin-static-a8d5d85a5c"
                       >
                         <div>
-                          <div style={{ fontWeight: 600, fontSize: "13.5px", color: "var(--text-primary)" }}>
+                          <div className="admin-static-d636ca0586">
                             {drv.fullName}
                           </div>
-                          <div style={{ fontSize: "12px", color: "var(--text-secondary)", marginTop: "2px" }}>
+                          <div className="admin-static-04bbaf154f">
                             {drv.phone || "No phone"} · Plate: {drv.vehiclePlate || "N/A"} ({drv.vehicleModel || "Vehicle"})
                           </div>
                         </div>
-                        <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-                          <span style={{ fontSize: "12px", color: "var(--text-muted)", display: "flex", alignItems: "center", gap: "3px" }}>
-                            <Star size={12} style={{ color: "var(--color-warning)" }} /> {drv.averageRating?.toFixed(1) || "5.0"}
+                        <div className="admin-static-b4e7d324c7">
+                          <span className="admin-static-ad7f821276">
+                            <Star size={12} className="admin-static-7d50e0f35b" /> {drv.averageRating?.toFixed(1) || "5.0"}
                           </span>
                           <StatusBadge status={drv.availabilityStatus} size="sm" />
                           {fleets.filter((f) => f.id !== fleetDetail.fleet.id && f.status === "ACTIVE").length > 0 && (
-                            <div style={{ display: "flex", alignItems: "center", gap: "4px" }}>
+                            <div className="admin-static-0a2ace13a1">
                               <select
                                 value={transferTargetByDriver[drv.id] || ""}
                                 onChange={(e) =>
                                   setTransferTargetByDriver((prev) => ({ ...prev, [drv.id]: e.target.value }))
                                 }
-                                className="form-input"
-                                style={{ fontSize: "11px", padding: "3px 6px", maxWidth: "130px" }}
+                                className={"admin-static-bfe2440698 form-input"}
+
                               >
                                 <option value="">Transfer to...</option>
                                 {fleets
@@ -1136,40 +1050,32 @@ export default function FleetListPage() {
 
             {/* TAB 3: ACTIVITY */}
             {activeDetailTab === "activity" && (
-              <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-                <div style={{ fontSize: "13px", fontWeight: 600, color: "var(--text-secondary)" }}>
+              <div className="admin-static-f0de252a84">
+                <div className="admin-static-a0851732d1">
                   Recent Trips by Drivers of {fleetDetail.fleet.name}
                 </div>
                 {fleetDetail.activity.recentTrips.length === 0 ? (
-                  <div style={{ padding: "32px", textAlign: "center", color: "var(--text-muted)", backgroundColor: "var(--bg-surface)", borderRadius: "8px" }}>
+                  <div className="admin-static-6f425f3521">
                     No recent trip activity recorded for drivers associated with this fleet.
                   </div>
                 ) : (
-                  <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+                  <div className="admin-static-0fbf9e859f">
                     {fleetDetail.activity.recentTrips.map((tr) => (
                       <div
                         key={tr.id}
-                        style={{
-                          padding: "12px 14px",
-                          backgroundColor: "var(--bg-surface)",
-                          borderRadius: "6px",
-                          border: "1px solid var(--border-subtle)",
-                          display: "flex",
-                          justifyContent: "space-between",
-                          alignItems: "center",
-                        }}
+                        className="admin-static-a8d5d85a5c"
                       >
-                        <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
-                          <span style={{ fontWeight: 600, fontSize: "13px", color: "var(--text-primary)" }}>
+                        <div className="admin-static-75b7cae809">
+                          <span className="admin-static-911bddc940">
                             Driver: {tr.driver?.fullName || "Assigned Driver"}
                           </span>
-                          <span style={{ fontSize: "12px", color: "var(--text-muted)" }}>
+                          <span className="admin-static-1f87c943ee">
                             {tr.pickupAddress?.slice(0, 30)} → {tr.dropAddress?.slice(0, 30)}
                           </span>
                         </div>
-                        <div style={{ textAlign: "right" }}>
+                        <div className="admin-static-5f326564a5">
                           <StatusBadge status={tr.status} size="sm" />
-                          <div style={{ fontSize: "11px", color: "var(--text-muted)", marginTop: "4px" }}>
+                          <div className="admin-static-3e1f896582">
                             {new Date(tr.createdAt).toLocaleDateString()}
                           </div>
                         </div>
@@ -1182,37 +1088,28 @@ export default function FleetListPage() {
 
             {/* TAB 3.5: DRIVER ASSOCIATION HISTORY */}
             {activeDetailTab === "history" && (
-              <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+              <div className="admin-static-0fbf9e859f">
                 {(fleetDetail.history || []).length === 0 ? (
-                  <div style={{ padding: "32px", textAlign: "center", color: "var(--text-muted)", backgroundColor: "var(--bg-surface)", borderRadius: "8px" }}>
+                  <div className="admin-static-6f425f3521">
                     No driver association history recorded yet.
                   </div>
                 ) : (
                   (fleetDetail.history || []).map((h) => (
                     <div
                       key={h.id}
-                      style={{
-                        padding: "10px 14px",
-                        backgroundColor: "var(--bg-surface)",
-                        borderRadius: "6px",
-                        border: "1px solid var(--border-subtle)",
-                        display: "flex",
-                        justifyContent: "space-between",
-                        alignItems: "center",
-                        gap: "10px",
-                      }}
+                      className="admin-static-3ce21a46e5"
                     >
                       <div>
-                        <div style={{ fontWeight: 600, fontSize: "13px" }}>
+                        <div className="admin-static-538fe62910">
                           {h.driver?.fullName || h.driver?.phone || "Driver"} · <StatusBadge status={h.action} size="sm" />
                         </div>
                         {h.notes && (
-                          <div style={{ fontSize: "12px", color: "var(--text-secondary)", marginTop: "2px" }}>
+                          <div className="admin-static-04bbaf154f">
                             {h.notes}
                           </div>
                         )}
                       </div>
-                      <div style={{ fontSize: "11.5px", color: "var(--text-muted)", whiteSpace: "nowrap" }}>
+                      <div className="admin-static-60ad3f4a4c">
                         {new Date(h.createdAt).toLocaleString("en-IN")}
                       </div>
                     </div>
@@ -1223,65 +1120,44 @@ export default function FleetListPage() {
 
             {/* TAB 4: FINANCIAL DETAILS */}
             {activeDetailTab === "financials" && (
-              <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+              <div className="admin-static-8b0ebad996">
                 <div
-                  style={{
-                    display: "grid",
-                    gridTemplateColumns: "1fr 1fr",
-                    gap: "16px",
-                  }}
+                  className="admin-static-80f5e269f3"
                 >
                   <div
-                    style={{
-                      padding: "16px",
-                      backgroundColor: "var(--bg-surface)",
-                      borderRadius: "8px",
-                      border: "1px solid var(--border-subtle)",
-                    }}
+                    className="admin-static-3ca7081487"
                   >
-                    <div style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-muted)" }}>
+                    <div className="admin-static-3e06e0631a">
                       COMPLETED TRIPS
                     </div>
-                    <div style={{ fontSize: "22px", fontWeight: 800, color: "var(--text-primary)", marginTop: "4px" }}>
+                    <div className="admin-static-66c8cea2bc">
                       {fleetDetail.financials.completedTrips}
                     </div>
-                    <div style={{ fontSize: "12px", color: "var(--text-secondary)", marginTop: "2px" }}>
+                    <div className="admin-static-04bbaf154f">
                       Executed by fleet drivers
                     </div>
                   </div>
 
                   <div
-                    style={{
-                      padding: "16px",
-                      backgroundColor: "var(--bg-surface)",
-                      borderRadius: "8px",
-                      border: "1px solid var(--border-subtle)",
-                    }}
+                    className="admin-static-3ca7081487"
                   >
-                    <div style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-muted)" }}>
+                    <div className="admin-static-3e06e0631a">
                       ESTIMATED DRIVER EARNINGS
                     </div>
-                    <div style={{ fontSize: "22px", fontWeight: 800, color: "var(--color-success, #10B981)", marginTop: "4px" }}>
+                    <div className="admin-static-ff252378da">
                       ₹{fleetDetail.financials.estimatedEarnings.toLocaleString("en-IN")}
                     </div>
-                    <div style={{ fontSize: "12px", color: "var(--text-secondary)", marginTop: "2px" }}>
+                    <div className="admin-static-04bbaf154f">
                       Gross platform driver payouts
                     </div>
                   </div>
                 </div>
 
                 <div
-                  style={{
-                    padding: "14px",
-                    backgroundColor: "rgba(99, 102, 241, 0.05)",
-                    border: "1px solid rgba(99, 102, 241, 0.15)",
-                    borderRadius: "6px",
-                    fontSize: "12.5px",
-                    color: "var(--text-secondary)",
-                  }}
+                  className="admin-static-700e47305e"
                 >
                   Financial metrics reflect aggregated performance of drivers active in this fleet. Use{" "}
-                  <Link href="/settlements?context=fleet" style={{ color: "var(--brand-primary)", fontWeight: 600 }}>
+                  <Link href="/settlements?context=fleet" className="admin-static-aac7aae007">
                     Fleet Payouts
                   </Link>{" "}
                   and the <strong>Shortfall Claims</strong> tab to manage disbursals and guaranteed trip compensation.
@@ -1327,7 +1203,7 @@ export default function FleetListPage() {
         subtitle="Configure commercial fleet identity, Fleet Code, and Fleet Portal login credentials"
         width="600px"
         footer={
-          <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px", width: "100%" }}>
+          <div className="admin-static-fc6cf3d98b">
             <Button
               variant="outline"
               size="md"
@@ -1354,15 +1230,15 @@ export default function FleetListPage() {
         <form
           id="register-fleet-form"
           onSubmit={handleCreateSubmit}
-          style={{ display: "flex", flexDirection: "column", gap: "14px" }}
+          className="admin-static-022625b12b"
         >
-          <p style={{ fontSize: "13px", color: "var(--text-secondary)", margin: 0 }}>
+          <p className="admin-static-15e6d48af5">
             Enter official business credentials. A unique Fleet Code will be generated automatically if left blank.
           </p>
 
           <div>
-            <label style={{ fontSize: "12px", fontWeight: 600, color: "var(--text-primary)", display: "block", marginBottom: "4px" }}>
-              Fleet Name <span style={{ color: "red" }}>*</span>
+            <label className="admin-static-53eb3bc4ec">
+              Fleet Name <span className="admin-static-f1ff77e5dd">*</span>
             </label>
             <input
               type="text"
@@ -1370,21 +1246,13 @@ export default function FleetListPage() {
               placeholder="e.g. Metro Express Mobility"
               value={createForm.name}
               onChange={(e) => setCreateForm({ ...createForm, name: e.target.value })}
-              style={{
-                width: "100%",
-                padding: "8px 12px",
-                borderRadius: "6px",
-                border: "1px solid var(--border-subtle)",
-                backgroundColor: "var(--bg-surface)",
-                color: "var(--text-primary)",
-                fontSize: "13.5px",
-              }}
+              className="admin-static-5e39382ef9"
             />
           </div>
 
           <div>
-            <label htmlFor="fleet-profile-photo" style={{ fontSize: "12px", fontWeight: 600, color: "var(--text-primary)", display: "block", marginBottom: "4px" }}>
-              Fleet Profile Photo / Logo <span style={{ color: "red" }}>*</span>
+            <label htmlFor="fleet-profile-photo" className="admin-static-53eb3bc4ec">
+              Fleet Profile Photo / Logo <span className="admin-static-f1ff77e5dd">*</span>
             </label>
             <input
               ref={profilePhotoInputRef}
@@ -1393,23 +1261,15 @@ export default function FleetListPage() {
               accept="image/jpeg,image/png,image/webp"
               required
               onChange={(event) => setProfilePhotoFile(event.target.files?.[0] || null)}
-              style={{
-                width: "100%",
-                padding: "8px 12px",
-                borderRadius: "6px",
-                border: "1px solid var(--border-subtle)",
-                backgroundColor: "var(--bg-surface)",
-                color: "var(--text-primary)",
-                fontSize: "13px",
-              }}
+              className="admin-static-1982e1af1f"
             />
-            <div style={{ fontSize: "11.5px", color: "var(--text-muted)", marginTop: "4px" }}>
+            <div className="admin-static-10be54d842">
               JPG, PNG, or WebP; maximum 2 MB.
             </div>
           </div>
 
           <div>
-            <label style={{ fontSize: "12px", fontWeight: 600, color: "var(--text-primary)", display: "block", marginBottom: "4px" }}>
+            <label className="admin-static-53eb3bc4ec">
               Fleet Code (Optional — leave blank to auto-generate)
             </label>
             <input
@@ -1417,23 +1277,14 @@ export default function FleetListPage() {
               placeholder="e.g. FLT-BLR01 (auto-generated if empty)"
               value={createForm.code}
               onChange={(e) => setCreateForm({ ...createForm, code: e.target.value.toUpperCase() })}
-              style={{
-                width: "100%",
-                padding: "8px 12px",
-                borderRadius: "6px",
-                border: "1px solid var(--border-subtle)",
-                backgroundColor: "var(--bg-surface)",
-                color: "var(--text-primary)",
-                fontSize: "13.5px",
-                fontFamily: "monospace",
-              }}
+              className="admin-static-fc9827d49c"
             />
           </div>
 
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
+          <div className="admin-static-28fe69c991">
             <div>
-              <label style={{ fontSize: "12px", fontWeight: 600, color: "var(--text-primary)", display: "block", marginBottom: "4px" }}>
-                Fleet Owner Name <span style={{ color: "red" }}>*</span>
+              <label className="admin-static-53eb3bc4ec">
+                Fleet Owner Name <span className="admin-static-f1ff77e5dd">*</span>
               </label>
               <input
                 type="text"
@@ -1441,21 +1292,13 @@ export default function FleetListPage() {
                 placeholder="Full Legal Name"
                 value={createForm.ownerName}
                 onChange={(e) => setCreateForm({ ...createForm, ownerName: e.target.value })}
-                style={{
-                  width: "100%",
-                  padding: "8px 12px",
-                  borderRadius: "6px",
-                  border: "1px solid var(--border-subtle)",
-                  backgroundColor: "var(--bg-surface)",
-                  color: "var(--text-primary)",
-                  fontSize: "13.5px",
-                }}
+                className="admin-static-5e39382ef9"
               />
             </div>
 
             <div>
-              <label style={{ fontSize: "12px", fontWeight: 600, color: "var(--text-primary)", display: "block", marginBottom: "4px" }}>
-                Phone Number <span style={{ color: "red" }}>*</span>
+              <label className="admin-static-53eb3bc4ec">
+                Phone Number <span className="admin-static-f1ff77e5dd">*</span>
               </label>
               <input
                 type="tel"
@@ -1463,22 +1306,14 @@ export default function FleetListPage() {
                 placeholder="+91 98765 43210"
                 value={createForm.phone}
                 onChange={(e) => setCreateForm({ ...createForm, phone: e.target.value })}
-                style={{
-                  width: "100%",
-                  padding: "8px 12px",
-                  borderRadius: "6px",
-                  border: "1px solid var(--border-subtle)",
-                  backgroundColor: "var(--bg-surface)",
-                  color: "var(--text-primary)",
-                  fontSize: "13.5px",
-                }}
+                className="admin-static-5e39382ef9"
               />
             </div>
           </div>
 
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
+          <div className="admin-static-28fe69c991">
             <div>
-              <label style={{ fontSize: "12px", fontWeight: 600, color: "var(--text-primary)", display: "block", marginBottom: "4px" }}>
+              <label className="admin-static-53eb3bc4ec">
                 Email Address
               </label>
               <input
@@ -1486,20 +1321,12 @@ export default function FleetListPage() {
                 placeholder="owner@fleetdomain.com"
                 value={createForm.email}
                 onChange={(e) => setCreateForm({ ...createForm, email: e.target.value })}
-                style={{
-                  width: "100%",
-                  padding: "8px 12px",
-                  borderRadius: "6px",
-                  border: "1px solid var(--border-subtle)",
-                  backgroundColor: "var(--bg-surface)",
-                  color: "var(--text-primary)",
-                  fontSize: "13.5px",
-                }}
+                className="admin-static-5e39382ef9"
               />
             </div>
 
             <div>
-              <label style={{ fontSize: "12px", fontWeight: 600, color: "var(--text-primary)", display: "block", marginBottom: "4px" }}>
+              <label className="admin-static-53eb3bc4ec">
                 Operating City
               </label>
               <input
@@ -1507,21 +1334,13 @@ export default function FleetListPage() {
                 placeholder="e.g. Bengaluru, Hyderabad"
                 value={createForm.city}
                 onChange={(e) => setCreateForm({ ...createForm, city: e.target.value })}
-                style={{
-                  width: "100%",
-                  padding: "8px 12px",
-                  borderRadius: "6px",
-                  border: "1px solid var(--border-subtle)",
-                  backgroundColor: "var(--bg-surface)",
-                  color: "var(--text-primary)",
-                  fontSize: "13.5px",
-                }}
+                className="admin-static-5e39382ef9"
               />
             </div>
           </div>
 
           <div>
-            <label style={{ fontSize: "12px", fontWeight: 600, color: "var(--text-primary)", display: "block", marginBottom: "4px" }}>
+            <label className="admin-static-53eb3bc4ec">
               GSTIN / Tax ID
             </label>
             <input
@@ -1529,21 +1348,12 @@ export default function FleetListPage() {
               placeholder="e.g. 29ABCDE1234F1Z5"
               value={createForm.gstin}
               onChange={(e) => setCreateForm({ ...createForm, gstin: e.target.value.toUpperCase() })}
-              style={{
-                width: "100%",
-                padding: "8px 12px",
-                borderRadius: "6px",
-                border: "1px solid var(--border-subtle)",
-                backgroundColor: "var(--bg-surface)",
-                color: "var(--text-primary)",
-                fontSize: "13.5px",
-                fontFamily: "monospace",
-              }}
+              className="admin-static-fc9827d49c"
             />
           </div>
 
           <div>
-            <label style={{ fontSize: "12px", fontWeight: 600, color: "var(--text-primary)", display: "block", marginBottom: "4px" }}>
+            <label className="admin-static-53eb3bc4ec">
               Address
             </label>
             <textarea
@@ -1551,39 +1361,16 @@ export default function FleetListPage() {
               placeholder="Registered business address..."
               value={createForm.address}
               onChange={(e) => setCreateForm({ ...createForm, address: e.target.value })}
-              style={{
-                width: "100%",
-                padding: "8px 12px",
-                borderRadius: "6px",
-                border: "1px solid var(--border-subtle)",
-                backgroundColor: "var(--bg-surface)",
-                color: "var(--text-primary)",
-                fontSize: "13px",
-              }}
+              className="admin-static-1982e1af1f"
             />
           </div>
 
           <div
-            style={{
-              padding: "12px 14px",
-              borderRadius: "8px",
-              backgroundColor: "var(--bg-surface)",
-              border: "1px solid var(--border-subtle)",
-              display: "flex",
-              flexDirection: "column",
-              gap: "10px",
-            }}
+            className="admin-static-16edf1ee60"
           >
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+            <div className="admin-static-d1b6f13e05">
               <div
-                style={{
-                  fontSize: "12.5px",
-                  fontWeight: 700,
-                  color: "var(--text-primary)",
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "6px",
-                }}
+                className="admin-static-bc68583499"
               >
                 <Shield size={14} color="var(--brand-primary)" />
                 Fleet Portal Login Password Creation
@@ -1594,53 +1381,34 @@ export default function FleetListPage() {
                 size="sm"
                 onClick={handleGeneratePortalPassword}
               >
-                <KeyRound size={12} style={{ marginRight: "4px" }} />
+                <KeyRound size={12} className="admin-static-1ac2df864b" />
                 Generate Password
               </Button>
             </div>
 
-            <div style={{ fontSize: "12px", color: "var(--text-secondary)" }}>
+            <div className="admin-static-9ced33f767">
               Set an initial password (at least 8 characters) to immediately enable signing in on AdhocX Fleet Portal with the owner phone or email above, or leave blank to provision later.
             </div>
 
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
+            <div className="admin-static-7165868144">
               <div>
-                <label style={{ fontSize: "11.5px", fontWeight: 600, color: "var(--text-primary)", display: "block", marginBottom: "4px" }}>
+                <label className="admin-static-15a8c6bea4">
                   Portal Password
                 </label>
-                <div style={{ position: "relative" }}>
+                <div className="admin-static-2a9495ecbb">
                   <input
                     type={showPortalPassword ? "text" : "password"}
                     minLength={8}
                     placeholder="Min 8 characters (optional)"
                     value={createForm.portalPassword}
                     onChange={(e) => setCreateForm({ ...createForm, portalPassword: e.target.value })}
-                    style={{
-                      width: "100%",
-                      padding: "8px 34px 8px 12px",
-                      borderRadius: "6px",
-                      border: "1px solid var(--border-subtle)",
-                      backgroundColor: "var(--bg-card, var(--bg-surface))",
-                      color: "var(--text-primary)",
-                      fontSize: "13px",
-                    }}
+                    className="admin-static-d3c7623e94"
                   />
                   <button
                     type="button"
                     aria-label={showPortalPassword ? "Hide password" : "Show password"}
                     onClick={() => setShowPortalPassword((prev) => !prev)}
-                    style={{
-                      position: "absolute",
-                      right: "8px",
-                      top: "50%",
-                      transform: "translateY(-50%)",
-                      background: "transparent",
-                      border: "none",
-                      color: "var(--text-muted)",
-                      cursor: "pointer",
-                      display: "inline-flex",
-                      alignItems: "center",
-                    }}
+                    className="admin-static-cfed6eb734"
                   >
                     {showPortalPassword ? <EyeOff size={14} /> : <Eye size={14} />}
                   </button>
@@ -1648,7 +1416,7 @@ export default function FleetListPage() {
               </div>
 
               <div>
-                <label style={{ fontSize: "11.5px", fontWeight: 600, color: "var(--text-primary)", display: "block", marginBottom: "4px" }}>
+                <label className="admin-static-15a8c6bea4">
                   Confirm Password
                 </label>
                 <input
@@ -1657,21 +1425,13 @@ export default function FleetListPage() {
                   placeholder="Re-enter password"
                   value={createForm.confirmPortalPassword}
                   onChange={(e) => setCreateForm({ ...createForm, confirmPortalPassword: e.target.value })}
-                  style={{
-                    width: "100%",
-                    padding: "8px 12px",
-                    borderRadius: "6px",
-                    border: "1px solid var(--border-subtle)",
-                    backgroundColor: "var(--bg-card, var(--bg-surface))",
-                    color: "var(--text-primary)",
-                    fontSize: "13px",
-                  }}
+                  className="admin-static-da43d23cfc"
                 />
               </div>
             </div>
 
-            <div style={{ marginTop: "12px" }}>
-              <label style={{ fontSize: "11.5px", fontWeight: 600, color: "var(--text-primary)", display: "block", marginBottom: "4px" }}>
+            <div className="admin-static-0ee7f66ad9">
+              <label className="admin-static-15a8c6bea4">
                 Internal Audit Notes
               </label>
               <textarea
@@ -1679,15 +1439,7 @@ export default function FleetListPage() {
                 placeholder="Optional onboarding remarks or SLA notes..."
                 value={createForm.notes}
                 onChange={(e) => setCreateForm({ ...createForm, notes: e.target.value })}
-                style={{
-                  width: "100%",
-                  padding: "8px 12px",
-                  borderRadius: "6px",
-                  border: "1px solid var(--border-subtle)",
-                  backgroundColor: "var(--bg-card, var(--bg-surface))",
-                  color: "var(--text-primary)",
-                  fontSize: "13px",
-                }}
+                className="admin-static-da43d23cfc"
               />
             </div>
           </div>
@@ -1702,7 +1454,7 @@ export default function FleetListPage() {
         subtitle="Update registered fleet partner details and internal audit notes"
         width="560px"
         footer={
-          <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px", width: "100%" }}>
+          <div className="admin-static-fc6cf3d98b">
             <Button variant="outline" size="md" type="button" onClick={() => setEditingFleet(null)}>
               Cancel
             </Button>
@@ -1718,9 +1470,9 @@ export default function FleetListPage() {
           </div>
         }
       >
-        <form id="edit-fleet-form" onSubmit={handleEditSubmit} style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+        <form id="edit-fleet-form" onSubmit={handleEditSubmit} className="admin-static-022625b12b">
           <div>
-            <label style={{ fontSize: "12px", fontWeight: 600, color: "var(--text-primary)", display: "block", marginBottom: "4px" }}>
+            <label className="admin-static-53eb3bc4ec">
               Fleet Name
             </label>
             <input
@@ -1728,21 +1480,13 @@ export default function FleetListPage() {
               required
               value={editForm.name}
               onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
-              style={{
-                width: "100%",
-                padding: "8px 12px",
-                borderRadius: "6px",
-                border: "1px solid var(--border-subtle)",
-                backgroundColor: "var(--bg-surface)",
-                color: "var(--text-primary)",
-                fontSize: "13.5px",
-              }}
+              className="admin-static-5e39382ef9"
             />
           </div>
 
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
+          <div className="admin-static-28fe69c991">
             <div>
-              <label style={{ fontSize: "12px", fontWeight: 600, color: "var(--text-primary)", display: "block", marginBottom: "4px" }}>
+              <label className="admin-static-53eb3bc4ec">
                 Owner Name
               </label>
               <input
@@ -1750,19 +1494,11 @@ export default function FleetListPage() {
                 required
                 value={editForm.ownerName}
                 onChange={(e) => setEditForm({ ...editForm, ownerName: e.target.value })}
-                style={{
-                  width: "100%",
-                  padding: "8px 12px",
-                  borderRadius: "6px",
-                  border: "1px solid var(--border-subtle)",
-                  backgroundColor: "var(--bg-surface)",
-                  color: "var(--text-primary)",
-                  fontSize: "13.5px",
-                }}
+                className="admin-static-5e39382ef9"
               />
             </div>
             <div>
-              <label style={{ fontSize: "12px", fontWeight: 600, color: "var(--text-primary)", display: "block", marginBottom: "4px" }}>
+              <label className="admin-static-53eb3bc4ec">
                 Phone Number
               </label>
               <input
@@ -1770,118 +1506,69 @@ export default function FleetListPage() {
                 required
                 value={editForm.phone}
                 onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })}
-                style={{
-                  width: "100%",
-                  padding: "8px 12px",
-                  borderRadius: "6px",
-                  border: "1px solid var(--border-subtle)",
-                  backgroundColor: "var(--bg-surface)",
-                  color: "var(--text-primary)",
-                  fontSize: "13.5px",
-                }}
+                className="admin-static-5e39382ef9"
               />
             </div>
           </div>
 
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
+          <div className="admin-static-28fe69c991">
             <div>
-              <label style={{ fontSize: "12px", fontWeight: 600, color: "var(--text-primary)", display: "block", marginBottom: "4px" }}>
+              <label className="admin-static-53eb3bc4ec">
                 Email Address
               </label>
               <input
                 type="email"
                 value={editForm.email}
                 onChange={(e) => setEditForm({ ...editForm, email: e.target.value })}
-                style={{
-                  width: "100%",
-                  padding: "8px 12px",
-                  borderRadius: "6px",
-                  border: "1px solid var(--border-subtle)",
-                  backgroundColor: "var(--bg-surface)",
-                  color: "var(--text-primary)",
-                  fontSize: "13.5px",
-                }}
+                className="admin-static-5e39382ef9"
               />
             </div>
             <div>
-              <label style={{ fontSize: "12px", fontWeight: 600, color: "var(--text-primary)", display: "block", marginBottom: "4px" }}>
+              <label className="admin-static-53eb3bc4ec">
                 City
               </label>
               <input
                 type="text"
                 value={editForm.city}
                 onChange={(e) => setEditForm({ ...editForm, city: e.target.value })}
-                style={{
-                  width: "100%",
-                  padding: "8px 12px",
-                  borderRadius: "6px",
-                  border: "1px solid var(--border-subtle)",
-                  backgroundColor: "var(--bg-surface)",
-                  color: "var(--text-primary)",
-                  fontSize: "13.5px",
-                }}
+                className="admin-static-5e39382ef9"
               />
             </div>
           </div>
 
           <div>
-            <label style={{ fontSize: "12px", fontWeight: 600, color: "var(--text-primary)", display: "block", marginBottom: "4px" }}>
+            <label className="admin-static-53eb3bc4ec">
               Address
             </label>
             <input
               type="text"
               value={editForm.address}
               onChange={(e) => setEditForm({ ...editForm, address: e.target.value })}
-              style={{
-                width: "100%",
-                padding: "8px 12px",
-                borderRadius: "6px",
-                border: "1px solid var(--border-subtle)",
-                backgroundColor: "var(--bg-surface)",
-                color: "var(--text-primary)",
-                fontSize: "13px",
-              }}
+              className="admin-static-1982e1af1f"
             />
           </div>
 
           <div>
-            <label style={{ fontSize: "12px", fontWeight: 600, color: "var(--text-primary)", display: "block", marginBottom: "4px" }}>
+            <label className="admin-static-53eb3bc4ec">
               GSTIN / Tax ID
             </label>
             <input
               type="text"
               value={editForm.gstin}
               onChange={(e) => setEditForm({ ...editForm, gstin: e.target.value.toUpperCase() })}
-              style={{
-                width: "100%",
-                padding: "8px 12px",
-                borderRadius: "6px",
-                border: "1px solid var(--border-subtle)",
-                backgroundColor: "var(--bg-surface)",
-                color: "var(--text-primary)",
-                fontSize: "13px",
-                fontFamily: "monospace",
-              }}
+              className="admin-static-3e918b617f"
             />
           </div>
 
           <div>
-            <label style={{ fontSize: "12px", fontWeight: 600, color: "var(--text-primary)", display: "block", marginBottom: "4px" }}>
+            <label className="admin-static-53eb3bc4ec">
               Audit Notes
             </label>
             <textarea
               rows={2}
               value={editForm.notes}
               onChange={(e) => setEditForm({ ...editForm, notes: e.target.value })}
-              style={{
-                width: "100%",
-                padding: "8px 12px",
-                borderRadius: "6px",
-                border: "1px solid var(--border-subtle)",
-                backgroundColor: "var(--bg-surface)",
-                color: "var(--text-primary)",
-                fontSize: "13px",
-              }}
+              className="admin-static-1982e1af1f"
             />
           </div>
 

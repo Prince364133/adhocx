@@ -19,8 +19,8 @@ export default function UndefinedRouteFallback() {
 
   return (
     <div
-      className="flex items-center justify-center"
-      style={{ minHeight: "300px" }}
+      className={"admin-static-f6c3b7ea48 flex items-center justify-center"}
+
     >
       <p className="text-secondary text-md">Redirecting to page...</p>
     </div>

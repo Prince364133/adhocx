@@ -35,8 +35,8 @@ export const KpiSparkline: React.FC<{
     <svg
       width={width}
       height={height}
-      className="flex-shrink-0"
-      style={{ overflow: "visible" }}
+      className={"admin-static-cd4bdba145 flex-shrink-0"}
+
     >
       <defs>
         <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
@@ -95,15 +95,15 @@ export const RevenueIncomeChart: React.FC<{
   if (data.length === 0) {
     return (
       <div
-        className="bg-surface rounded-xl border shadow-card"
-        style={{ padding: "1.2rem 1.2rem 1.05rem" }}
+        className={"admin-static-e41ef13ca6 bg-surface rounded-xl border shadow-card"}
+
       >
         <h3 className="m-0 text-title-sm font-bold text-primary">
           Historical Financial Activity
         </h3>
         <p
-          className="text-control text-secondary"
-          style={{ margin: "0.35rem 0 0" }}
+          className={"admin-static-99fb7b7292 text-control text-secondary"}
+
         >
           Date-bucketed financial history is unavailable. No trend is shown
           until actual payment, ledger, and settlement history is provided.
@@ -157,27 +157,23 @@ export const RevenueIncomeChart: React.FC<{
 
   return (
     <div
-      className="bg-surface rounded-xl border shadow-card flex flex-col gap-wide"
-      style={{ padding: "1.2rem 1.2rem 1.05rem" }}
+      className={"admin-static-e41ef13ca6 bg-surface rounded-xl border shadow-card flex flex-col gap-wide"}
+
     >
       {/* Chart Top Header & Controls */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2 mb-1">
             <span
-              className="rounded-full bg-brand inline-block"
-              style={{ width: "8px", height: "8px" }}
+              className={"admin-static-4f00ffce62 rounded-full bg-brand inline-block"}
+
             />
             <h3 className="text-title-sm font-bold text-primary m-0">
               Booking Volume & Driver Payouts
             </h3>
             <span
-              className="font-bold text-success bg-success-subtle rounded-full"
-              style={{
-                fontSize: "0.67rem",
-                padding: "0.12rem 0.45rem",
-                border: "1px solid var(--color-success-border)",
-              }}
+              className={"admin-static-0deb28e8d9 font-bold text-success bg-success-subtle rounded-full"}
+
             >
               Recorded period data
             </span>
@@ -189,8 +185,8 @@ export const RevenueIncomeChart: React.FC<{
 
         {/* Timeframe Toggle Buttons */}
         <div
-          className="flex items-center bg-base border rounded-lg"
-          style={{ padding: "0.16rem" }}
+          className={"admin-static-28d28aa482 flex items-center bg-base border rounded-lg"}
+
         >
           {(["7D", "30D", "90D", "1Y"] as const).map((tf) => (
             <button
@@ -200,16 +196,9 @@ export const RevenueIncomeChart: React.FC<{
                 setTimeframe(tf);
                 setHoverIndex(null);
               }}
-              className="rounded-md border-0 cursor-pointer"
-              style={{
-                padding: "0.26rem 0.68rem",
-                fontSize: "0.71rem",
-                fontWeight: timeframe === tf ? 800 : 600,
-                color: timeframe === tf ? "#ffffff" : "var(--text-secondary)",
-                background:
-                  timeframe === tf ? "var(--brand-primary)" : "transparent",
-                transition: "all 0.15s ease",
-              }}
+              className={"admin-static-d8a17f781a rounded-md border-0 cursor-pointer"}
+              style={{fontWeight: timeframe === tf ? 800 : 600, color: timeframe === tf ? "#ffffff" : "var(--text-secondary)", background:
+                  timeframe === tf ? "var(--brand-primary)" : "transparent"}}
             >
               {tf}
             </button>
@@ -219,16 +208,13 @@ export const RevenueIncomeChart: React.FC<{
 
       {/* Real Metric Highlights */}
       <div
-        className="grid gap-3 bg-base rounded-lg border border-subtle"
-        style={{
-          gridTemplateColumns: "repeat(auto-fit, minmax(155px, 1fr))",
-          padding: "0.75rem 0.85rem",
-        }}
+        className={"admin-static-a001974ef6 grid gap-3 bg-base rounded-lg border border-subtle"}
+
       >
         <div>
           <div
-            className="text-muted font-bold uppercase"
-            style={{ fontSize: "0.67rem" }}
+            className={"admin-static-cfbf6d85e1 text-muted font-bold uppercase"}
+
           >
             Period GMV
           </div>
@@ -238,8 +224,8 @@ export const RevenueIncomeChart: React.FC<{
         </div>
         <div>
           <div
-            className="text-muted font-bold uppercase"
-            style={{ fontSize: "0.67rem" }}
+            className={"admin-static-cfbf6d85e1 text-muted font-bold uppercase"}
+
           >
             Driver Payouts
           </div>
@@ -249,8 +235,8 @@ export const RevenueIncomeChart: React.FC<{
         </div>
         <div>
           <div
-            className="text-muted font-bold uppercase"
-            style={{ fontSize: "0.67rem" }}
+            className={"admin-static-cfbf6d85e1 text-muted font-bold uppercase"}
+
           >
             Status
           </div>
@@ -264,8 +250,8 @@ export const RevenueIncomeChart: React.FC<{
       <div className="relative w-full overflow-x-auto">
         <svg
           viewBox={`0 0 ${width} ${height}`}
-          className="w-full block"
-          style={{ height: "auto", overflow: "visible" }}
+          className={"admin-static-e66a5a8aff w-full block"}
+
         >
           <defs>
             <linearGradient id="gmvAreaGrad" x1="0" y1="0" x2="0" y2="1">
@@ -387,27 +373,22 @@ export const RevenueIncomeChart: React.FC<{
         {/* Live Hover Tooltip Card */}
         {activePoint && hoverIndex !== null && (
           <div
-            className="absolute bg-surface-elevated border rounded-lg shadow-card text-sm flex flex-col gap-tight pointer-events-none"
-            style={{
-              top: "10px",
-              right: "20px",
-              padding: "0.65rem 0.95rem",
-              zIndex: 10,
-            }}
+            className={"admin-static-8c8d8bff5d absolute bg-surface-elevated border rounded-lg shadow-card text-sm flex flex-col gap-tight pointer-events-none"}
+
           >
             <div className="font-extrabold text-primary border-b border-subtle pb-1">
               {activePoint.label} Activity
             </div>
             <div
-              className="flex justify-between gap-4 font-bold"
-              style={{ color: "var(--brand-chart-purple)" }}
+              className={"admin-static-79a8813afe flex justify-between gap-4 font-bold"}
+
             >
               <span>Booking volume:</span>
               <span>₹ {activePoint.gmv.toLocaleString("en-IN")}</span>
             </div>
             <div
-              className="flex justify-between gap-4 font-bold"
-              style={{ color: "#16A34A" }}
+              className={"admin-static-167f514f05 flex justify-between gap-4 font-bold"}
+
             >
               <span>Settled payouts:</span>
               <span>₹ {activePoint.payouts.toLocaleString("en-IN")}</span>
@@ -418,30 +399,20 @@ export const RevenueIncomeChart: React.FC<{
 
       {/* Legend */}
       <div
-        className="flex items-center justify-center flex-wrap pt-2 border-t border-subtle"
-        style={{ gap: "1.75rem" }}
+        className={"admin-static-ab7c8bf28f flex items-center justify-center flex-wrap pt-2 border-t border-subtle"}
+
       >
         <div className="flex items-center gap-snug text-compact text-secondary">
           <span
-            className="inline-block"
-            style={{
-              width: "12px",
-              height: "3px",
-              background: "var(--brand-chart-purple)",
-              borderRadius: "2px",
-            }}
+            className={"admin-static-73335d5cb5 inline-block"}
+
           />
           <span>Gross Booking Value (GMV)</span>
         </div>
         <div className="flex items-center gap-snug text-compact text-secondary">
           <span
-            className="inline-block"
-            style={{
-              width: "12px",
-              height: "3px",
-              background: "#16A34A",
-              borderRadius: "2px",
-            }}
+            className={"admin-static-d1920e5c63 inline-block"}
+
           />
           <span>Settled driver payouts</span>
         </div>
@@ -544,23 +515,19 @@ export const EcosystemGrowthChart: React.FC<{
 
   return (
     <div
-      className="bg-surface rounded-xl border shadow-card flex flex-col gap-wide"
-      style={{ padding: "1.2rem 1.2rem 1.05rem" }}
+      className={"admin-static-e41ef13ca6 bg-surface rounded-xl border shadow-card flex flex-col gap-wide"}
+
     >
       {/* Header & Series Toggles */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <div
-            className="flex items-center gap-snug"
-            style={{ marginBottom: "0.2rem" }}
+            className={"admin-static-0c393a5c85 flex items-center gap-snug"}
+
           >
             <span
-              className="rounded-full inline-block"
-              style={{
-                width: "7px",
-                height: "7px",
-                background: "var(--color-success)",
-              }}
+              className={"admin-static-e82d5df2cb rounded-full inline-block"}
+
             />
             <h3 className="text-title-sm font-bold text-primary m-0">
               Ecosystem Growth & Scaling Velocity
@@ -579,21 +546,14 @@ export const EcosystemGrowthChart: React.FC<{
             onClick={() =>
               setActiveSeries((s) => ({ ...s, drivers: !s.drivers }))
             }
-            className="flex items-center rounded-full font-bold cursor-pointer"
-            style={{
-              gap: "0.3rem",
-              padding: "0.26rem 0.62rem",
-              border: activeSeries.drivers
+            className={"admin-static-587ccb7c6b flex items-center rounded-full font-bold cursor-pointer"}
+            style={{border: activeSeries.drivers
                 ? "1px solid var(--color-success)"
-                : "1px solid var(--border)",
-              background: activeSeries.drivers
+                : "1px solid var(--border)", background: activeSeries.drivers
                 ? "var(--color-success-bg)"
-                : "transparent",
-              color: activeSeries.drivers
+                : "transparent", color: activeSeries.drivers
                 ? "var(--color-success)"
-                : "var(--text-muted)",
-              fontSize: "0.71rem",
-            }}
+                : "var(--text-muted)"}}
           >
             <span>Drivers ({totalDrivers})</span>
           </button>
@@ -602,42 +562,28 @@ export const EcosystemGrowthChart: React.FC<{
             onClick={() =>
               setActiveSeries((s) => ({ ...s, vendors: !s.vendors }))
             }
-            className="flex items-center rounded-full font-bold cursor-pointer"
-            style={{
-              gap: "0.3rem",
-              padding: "0.26rem 0.62rem",
-              border: activeSeries.vendors
+            className={"admin-static-587ccb7c6b flex items-center rounded-full font-bold cursor-pointer"}
+            style={{border: activeSeries.vendors
                 ? "1px solid var(--brand-secondary)"
-                : "1px solid var(--border)",
-              background: activeSeries.vendors
+                : "1px solid var(--border)", background: activeSeries.vendors
                 ? "var(--brand-orange-subtle)"
-                : "transparent",
-              color: activeSeries.vendors
+                : "transparent", color: activeSeries.vendors
                 ? "var(--brand-secondary)"
-                : "var(--text-muted)",
-              fontSize: "0.71rem",
-            }}
+                : "var(--text-muted)"}}
           >
             <span>Vendors ({totalVendors})</span>
           </button>
           <button
             type="button"
             onClick={() => setActiveSeries((s) => ({ ...s, users: !s.users }))}
-            className="flex items-center rounded-full font-bold cursor-pointer"
-            style={{
-              gap: "0.3rem",
-              padding: "0.26rem 0.62rem",
-              border: activeSeries.users
+            className={"admin-static-587ccb7c6b flex items-center rounded-full font-bold cursor-pointer"}
+            style={{border: activeSeries.users
                 ? "1px solid var(--border-focus)"
-                : "1px solid var(--border)",
-              background: activeSeries.users
+                : "1px solid var(--border)", background: activeSeries.users
                 ? "var(--brand-primary-subtle)"
-                : "transparent",
-              color: activeSeries.users
+                : "transparent", color: activeSeries.users
                 ? "var(--text-brand)"
-                : "var(--text-muted)",
-              fontSize: "0.71rem",
-            }}
+                : "var(--text-muted)"}}
           >
             <span>Users ({totalUsers})</span>
           </button>
@@ -648,8 +594,8 @@ export const EcosystemGrowthChart: React.FC<{
       <div className="relative w-full overflow-x-auto">
         <svg
           viewBox={`0 0 ${width} ${height}`}
-          className="w-full block"
-          style={{ height: "auto", overflow: "visible" }}
+          className={"admin-static-e66a5a8aff w-full block"}
+
         >
           {/* Grid lines */}
           {[0, 0.25, 0.5, 0.75, 1].map((pct, idx) => {
@@ -779,21 +725,16 @@ export const EcosystemGrowthChart: React.FC<{
         {/* Live Hover Tooltip */}
         {activePoint && hoverIndex !== null && (
           <div
-            className="absolute bg-surface-elevated border rounded-lg shadow-card text-sm flex flex-col gap-tight pointer-events-none"
-            style={{
-              top: "10px",
-              right: "20px",
-              padding: "0.65rem 0.95rem",
-              zIndex: 10,
-            }}
+            className={"admin-static-8c8d8bff5d absolute bg-surface-elevated border rounded-lg shadow-card text-sm flex flex-col gap-tight pointer-events-none"}
+
           >
             <div className="font-extrabold text-primary border-b border-subtle pb-1">
               {activePoint.period} Participant Census
             </div>
             {activeSeries.drivers && (
               <div
-                className="flex justify-between gap-4 font-bold"
-                style={{ color: "#16A34A" }}
+                className={"admin-static-167f514f05 flex justify-between gap-4 font-bold"}
+
               >
                 <span>Verified Drivers:</span>
                 <span>{activePoint.drivers}</span>
@@ -801,8 +742,8 @@ export const EcosystemGrowthChart: React.FC<{
             )}
             {activeSeries.vendors && (
               <div
-                className="flex justify-between gap-4 font-bold"
-                style={{ color: "#FF6200" }}
+                className={"admin-static-e98fdb3165 flex justify-between gap-4 font-bold"}
+
               >
                 <span>Corporate Vendors:</span>
                 <span>{activePoint.vendors}</span>
@@ -810,8 +751,8 @@ export const EcosystemGrowthChart: React.FC<{
             )}
             {activeSeries.users && (
               <div
-                className="flex justify-between gap-4 font-bold"
-                style={{ color: "var(--brand-chart-purple)" }}
+                className={"admin-static-79a8813afe flex justify-between gap-4 font-bold"}
+
               >
                 <span>Platform Accounts:</span>
                 <span>{activePoint.users}</span>
@@ -823,16 +764,16 @@ export const EcosystemGrowthChart: React.FC<{
 
       {/* Summary Cards with Real Data */}
       <div
-        className="grid gap-4 pt-2 border-t border-subtle"
-        style={{ gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))" }}
+        className={"admin-static-9b936f75e2 grid gap-4 pt-2 border-t border-subtle"}
+
       >
         <div
-          className="rounded-md bg-success-subtle"
-          style={{ padding: "0.6rem 0.8rem" }}
+          className={"admin-static-10b28160b3 rounded-md bg-success-subtle"}
+
         >
           <div
-            className="text-success font-bold uppercase"
-            style={{ fontSize: "0.67rem" }}
+            className={"admin-static-cfbf6d85e1 text-success font-bold uppercase"}
+
           >
             Verified Drivers
           </div>
@@ -841,32 +782,29 @@ export const EcosystemGrowthChart: React.FC<{
           </div>
         </div>
         <div
-          className="rounded-md"
-          style={{
-            padding: "0.6rem 0.8rem",
-            background: "var(--brand-orange-subtle)",
-          }}
+          className={"admin-static-68f320fb81 rounded-md"}
+
         >
           <div
-            className="font-bold uppercase"
-            style={{ fontSize: "0.67rem", color: "var(--brand-secondary)" }}
+            className={"admin-static-980bd9a272 font-bold uppercase"}
+
           >
             Corporate Vendors
           </div>
           <div
-            className="text-title-md font-extrabold mt-snug"
-            style={{ color: "var(--brand-secondary)" }}
+            className={"admin-static-6cde8a5017 text-title-md font-extrabold mt-snug"}
+
           >
             {totalVendors} Registered
           </div>
         </div>
         <div
-          className="rounded-md bg-brand-subtle"
-          style={{ padding: "0.6rem 0.8rem" }}
+          className={"admin-static-10b28160b3 rounded-md bg-brand-subtle"}
+
         >
           <div
-            className="text-brand font-bold uppercase"
-            style={{ fontSize: "0.67rem" }}
+            className={"admin-static-cfbf6d85e1 text-brand font-bold uppercase"}
+
           >
             Total User Accounts
           </div>
@@ -875,12 +813,12 @@ export const EcosystemGrowthChart: React.FC<{
           </div>
         </div>
         <div
-          className="rounded-md bg-base"
-          style={{ padding: "0.6rem 0.8rem" }}
+          className={"admin-static-10b28160b3 rounded-md bg-base"}
+
         >
           <div
-            className="text-muted font-bold uppercase"
-            style={{ fontSize: "0.67rem" }}
+            className={"admin-static-cfbf6d85e1 text-muted font-bold uppercase"}
+
           >
             Liquidity Ratio
           </div>
@@ -903,25 +841,21 @@ export const FleetCategoryDistributionChart: React.FC<{
 
   return (
     <div
-      className="bg-surface rounded-xl border shadow-card flex flex-col gap-wide"
-      style={{ padding: "1.2rem 1.2rem 1.05rem" }}
+      className={"admin-static-e41ef13ca6 bg-surface rounded-xl border shadow-card flex flex-col gap-wide"}
+
     >
       <div
-        className="flex items-center justify-between flex-wrap"
-        style={{ gap: "0.65rem" }}
+        className={"admin-static-9a63ec18c7 flex items-center justify-between flex-wrap"}
+
       >
         <div>
           <div
-            className="flex items-center gap-snug"
-            style={{ marginBottom: "0.2rem" }}
+            className={"admin-static-0c393a5c85 flex items-center gap-snug"}
+
           >
             <span
-              className="rounded-full inline-block"
-              style={{
-                width: "7px",
-                height: "7px",
-                background: "var(--brand-secondary)",
-              }}
+              className={"admin-static-9aa896466e rounded-full inline-block"}
+
             />
             <h3 className="text-title-sm font-bold text-primary m-0">
               Fleet Category Demand & Fulfillment Health
@@ -934,17 +868,12 @@ export const FleetCategoryDistributionChart: React.FC<{
         </div>
 
         <span
-          className="text-micro font-bold rounded-full"
-          style={{
-            color: hasRealData ? "var(--color-success)" : "var(--text-muted)",
-            background: hasRealData
+          className={"admin-static-36c6984baf text-micro font-bold rounded-full"}
+          style={{color: hasRealData ? "var(--color-success)" : "var(--text-muted)", background: hasRealData
               ? "var(--color-success-bg)"
-              : "var(--bg-canvas)",
-            padding: "0.16rem 0.55rem",
-            border:
+              : "var(--bg-canvas)", border:
               "1px solid " +
-              (hasRealData ? "var(--color-success-border)" : "var(--border)"),
-          }}
+              (hasRealData ? "var(--color-success-border)" : "var(--border)")}}
         >
           {hasRealData
             ? `${categories.length} Active Categories`
@@ -954,28 +883,25 @@ export const FleetCategoryDistributionChart: React.FC<{
 
       {!hasRealData ? (
         <div
-          className="text-center bg-base rounded-lg flex flex-col items-center justify-center gap-3"
-          style={{
-            padding: "3.5rem 1.5rem",
-            border: "1px dashed var(--border)",
-          }}
+          className={"admin-static-d10ebdc1fd text-center bg-base rounded-lg flex flex-col items-center justify-center gap-3"}
+
         >
           <div
-            className="rounded-full bg-surface-elevated flex items-center justify-center text-muted"
-            style={{ width: "48px", height: "48px" }}
+            className={"admin-static-787133cf13 rounded-full bg-surface-elevated flex items-center justify-center text-muted"}
+
           >
             <Car size={24} />
           </div>
           <div>
             <h4
-              className="font-bold text-primary mt-0 mr-0 mb-1 ml-0"
-              style={{ fontSize: "1.04rem" }}
+              className={"admin-static-f1b90f646d font-bold text-primary mt-0 mr-0 mb-1 ml-0"}
+
             >
               No Category Demands Recorded Yet
             </h4>
             <p
-              className="text-base text-secondary my-0 mx-auto"
-              style={{ maxWidth: "440px" }}
+              className={"admin-static-7f0d25f1a3 text-base text-secondary my-0 mx-auto"}
+
             >
               Fleet demand distribution will track every active vehicle category
               as corporate clients post ride requirements.
@@ -993,7 +919,7 @@ export const FleetCategoryDistributionChart: React.FC<{
                 key={idx}
                 className="p-4 rounded-lg bg-base border border-subtle flex items-center justify-between gap-4"
               >
-                <div style={{ minWidth: "120px" }}>
+                <div className="admin-static-47dd9eee79">
                   <div className="font-extrabold text-md text-primary">
                     {categoryName}
                   </div>
@@ -1002,26 +928,18 @@ export const FleetCategoryDistributionChart: React.FC<{
                   </div>
                 </div>
 
-                <div className="flex-1" style={{ maxWidth: "300px" }}>
+                <div className={"admin-static-0a461ed227 flex-1"} >
                   <div className="flex justify-between text-label text-secondary mb-1">
                     <span>Fulfillment Rate</span>
                     <span className="font-extrabold text-success">{rate}%</span>
                   </div>
                   <div
-                    className="overflow-hidden"
-                    style={{
-                      height: "6px",
-                      background: "var(--border)",
-                      borderRadius: "3px",
-                    }}
+                    className={"admin-static-976a44373a overflow-hidden"}
+
                   >
                     <div
-                      className="h-full"
-                      style={{
-                        width: `${rate}%`,
-                        background: "var(--color-success)",
-                        borderRadius: "3px",
-                      }}
+                      className={"admin-static-b2ab6b2149 h-full"}
+                      style={{width: `${rate}%`}}
                     />
                   </div>
                 </div>
@@ -1044,25 +962,21 @@ export const CorridorMatrixChart: React.FC<{
 
   return (
     <div
-      className="bg-surface rounded-xl border shadow-card flex flex-col gap-wide"
-      style={{ padding: "1.2rem 1.2rem 1.05rem" }}
+      className={"admin-static-e41ef13ca6 bg-surface rounded-xl border shadow-card flex flex-col gap-wide"}
+
     >
       <div
-        className="flex items-center justify-between flex-wrap"
-        style={{ gap: "0.65rem" }}
+        className={"admin-static-9a63ec18c7 flex items-center justify-between flex-wrap"}
+
       >
         <div>
           <div
-            className="flex items-center gap-snug"
-            style={{ marginBottom: "0.2rem" }}
+            className={"admin-static-0c393a5c85 flex items-center gap-snug"}
+
           >
             <span
-              className="rounded-full inline-block"
-              style={{
-                width: "7px",
-                height: "7px",
-                background: "var(--color-info)",
-              }}
+              className={"admin-static-073b2f7502 rounded-full inline-block"}
+
             />
             <h3 className="text-title-sm font-bold text-primary m-0">
               Corridor Travel Density & SLA Adherence
@@ -1075,17 +989,12 @@ export const CorridorMatrixChart: React.FC<{
         </div>
 
         <span
-          className="text-micro font-bold rounded-full"
-          style={{
-            color: hasRealData ? "var(--color-success)" : "var(--text-muted)",
-            background: hasRealData
+          className={"admin-static-36c6984baf text-micro font-bold rounded-full"}
+          style={{color: hasRealData ? "var(--color-success)" : "var(--text-muted)", background: hasRealData
               ? "var(--color-success-bg)"
-              : "var(--bg-canvas)",
-            padding: "0.16rem 0.55rem",
-            border:
+              : "var(--bg-canvas)", border:
               "1px solid " +
-              (hasRealData ? "var(--color-success-border)" : "var(--border)"),
-          }}
+              (hasRealData ? "var(--color-success-border)" : "var(--border)")}}
         >
           {hasRealData
             ? `${corridors.length} Live Corridors`
@@ -1095,28 +1004,25 @@ export const CorridorMatrixChart: React.FC<{
 
       {!hasRealData ? (
         <div
-          className="text-center bg-base rounded-lg flex flex-col items-center justify-center gap-3"
-          style={{
-            padding: "3.5rem 1.5rem",
-            border: "1px dashed var(--border)",
-          }}
+          className={"admin-static-d10ebdc1fd text-center bg-base rounded-lg flex flex-col items-center justify-center gap-3"}
+
         >
           <div
-            className="rounded-full bg-surface-elevated flex items-center justify-center text-muted"
-            style={{ width: "48px", height: "48px" }}
+            className={"admin-static-787133cf13 rounded-full bg-surface-elevated flex items-center justify-center text-muted"}
+
           >
             <MapPin size={24} />
           </div>
           <div>
             <h4
-              className="font-bold text-primary mt-0 mr-0 mb-1 ml-0"
-              style={{ fontSize: "1.04rem" }}
+              className={"admin-static-f1b90f646d font-bold text-primary mt-0 mr-0 mb-1 ml-0"}
+
             >
               No Corridor Traffic Recorded Yet
             </h4>
             <p
-              className="text-base text-secondary my-0 mx-auto"
-              style={{ maxWidth: "440px" }}
+              className={"admin-static-7f0d25f1a3 text-base text-secondary my-0 mx-auto"}
+
             >
               High-density corridor routes, volume density, and SLA fulfillment
               will track and render automatically as trips are dispatched
@@ -1145,8 +1051,8 @@ export const CorridorMatrixChart: React.FC<{
                   </td>
                   <td>
                     <span
-                      className="text-xs font-bold rounded-sm bg-brand-subtle text-brand"
-                      style={{ padding: "0.1rem 0.45rem" }}
+                      className={"admin-static-a648ccbd31 text-xs font-bold rounded-sm bg-brand-subtle text-brand"}
+
                     >
                       {c.vehicleClass || c.topVehicleType || "Unspecified"}
                     </span>

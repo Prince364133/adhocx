@@ -79,6 +79,8 @@ export const DocumentPreviewModal: React.FC<PreviewModalProps> = ({
     const releaseLock = acquireScrollLock();
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
         onClose();
       } else if (e.key === "ArrowLeft" && hasPrev && onNavigate) {
         e.preventDefault();
@@ -88,68 +90,42 @@ export const DocumentPreviewModal: React.FC<PreviewModalProps> = ({
         onNavigate(resolvedIndex + 1);
       }
     };
-    window.addEventListener("keydown", handleKeyDown);
+    window.addEventListener("keydown", handleKeyDown, true);
     return () => {
       releaseLock();
-      window.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener("keydown", handleKeyDown, true);
     };
   }, [isOpen, activeDoc, hasPrev, hasNext, resolvedIndex, onNavigate, onClose]);
 
   if (!isOpen || !activeDoc) return null;
 
-  const toolbarBtnStyle: React.CSSProperties = {
-    padding: "0.4rem 0.65rem",
-    borderRadius: "8px",
-    background: "rgba(15, 23, 42, 0.86)",
-    border: "1px solid rgba(255, 255, 255, 0.16)",
-    color: "#ffffff",
-    cursor: "pointer",
-    display: "flex",
-    alignItems: "center",
-    gap: "0.3rem",
-    fontSize: "0.78rem",
-    fontWeight: 600,
-    transition: "all 0.15s ease",
-  };
-
   return (
     <div
-      className="animate-modal-backdrop fixed flex flex-col items-center justify-center p-6"
+      className={"admin-static-17090a35a5 animate-modal-backdrop fixed flex flex-col items-center justify-center p-6"}
       role="dialog"
       aria-modal="true"
       aria-label={`Document preview: ${activeDoc.title || activeDoc.documentType}`}
-      style={{
-        inset: 0,
-        backgroundColor: "rgba(12, 12, 16, 0.9)",
-        backdropFilter: "blur(8px)",
-        zIndex: 120,
-      }}
+
       onClick={onClose}
     >
       {/* Header bar with persistent Driver Info + Navigation Counter + Controls */}
       <div
-        className="animate-modal-pop w-full flex justify-between items-center gap-4 flex-wrap"
-        style={{ maxWidth: "960px", marginBottom: "0.85rem", color: "#ffffff" }}
+        className={"admin-static-4c524591a1 animate-modal-pop w-full flex justify-between items-center gap-4 flex-wrap"}
+
         onClick={(e) => e.stopPropagation()}
       >
         <div className="min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
             <h3
-              className="text-title-sm font-bold m-0"
-              style={{ color: "#ffffff" }}
+              className={"admin-static-80638bb8a4 text-title-sm font-bold m-0"}
+
             >
               {activeDoc.title || activeDoc.documentType}
             </h3>
             {totalDocs > 1 && (
               <span
-                className="text-xs font-bold tabular-nums"
-                style={{
-                  padding: "0.15rem 0.55rem",
-                  borderRadius: "999px",
-                  background: "rgba(255, 255, 255, 0.14)",
-                  color: "#f5f5f5",
-                  border: "1px solid rgba(255, 255, 255, 0.2)",
-                }}
+                className={"admin-static-09bccc0f4b text-xs font-bold tabular-nums"}
+
               >
                 {resolvedIndex + 1} of {totalDocs}
               </span>
@@ -157,8 +133,8 @@ export const DocumentPreviewModal: React.FC<PreviewModalProps> = ({
           </div>
           {driverInfo ? (
             <p
-              className="text-sm m-0"
-              style={{ color: "#d4d4d8", marginTop: "0.2rem" }}
+              className={"admin-static-9fe53b8e8d text-sm m-0"}
+
             >
               <strong>{driverInfo.name}</strong>
               {driverInfo.phone ? ` · ${driverInfo.phone}` : ""}
@@ -169,8 +145,8 @@ export const DocumentPreviewModal: React.FC<PreviewModalProps> = ({
             </p>
           ) : (
             <p
-              className="text-sm"
-              style={{ color: "#cbd5e1", margin: "0.15rem 0 0" }}
+              className={"admin-static-4fa4dbdf07 text-sm"}
+
             >
               Cloudflare R2 Encrypted Document Storage
             </p>
@@ -185,11 +161,7 @@ export const DocumentPreviewModal: React.FC<PreviewModalProps> = ({
                 type="button"
                 onClick={() => hasPrev && onNavigate(resolvedIndex - 1)}
                 disabled={!hasPrev}
-                style={{
-                  ...toolbarBtnStyle,
-                  opacity: hasPrev ? 1 : 0.4,
-                  cursor: hasPrev ? "pointer" : "not-allowed",
-                }}
+                className="document-preview-toolbar-button"
                 title="Previous Document (Left Arrow)"
                 aria-label="Previous document"
               >
@@ -199,11 +171,7 @@ export const DocumentPreviewModal: React.FC<PreviewModalProps> = ({
                 type="button"
                 onClick={() => hasNext && onNavigate(resolvedIndex + 1)}
                 disabled={!hasNext}
-                style={{
-                  ...toolbarBtnStyle,
-                  opacity: hasNext ? 1 : 0.4,
-                  cursor: hasNext ? "pointer" : "not-allowed",
-                }}
+                className="document-preview-toolbar-button"
                 title="Next Document (Right Arrow)"
                 aria-label="Next document"
               >
@@ -215,21 +183,21 @@ export const DocumentPreviewModal: React.FC<PreviewModalProps> = ({
           <button
             type="button"
             onClick={() => setZoom((z) => Math.max(0.5, z - 0.25))}
-            style={toolbarBtnStyle}
+            className="document-preview-toolbar-button"
             title="Zoom Out"
           >
             <ZoomOut size={15} />
           </button>
           <span
-            className="text-sm text-center font-semibold tabular-nums"
-            style={{ minWidth: "42px", color: "#e2e8f0" }}
+            className={"admin-static-ef1bfda1fb text-sm text-center font-semibold tabular-nums"}
+
           >
             {Math.round(zoom * 100)}%
           </span>
           <button
             type="button"
             onClick={() => setZoom((z) => Math.min(3, z + 0.25))}
-            style={toolbarBtnStyle}
+            className="document-preview-toolbar-button"
             title="Zoom In"
           >
             <ZoomIn size={15} />
@@ -238,7 +206,7 @@ export const DocumentPreviewModal: React.FC<PreviewModalProps> = ({
           <button
             type="button"
             onClick={() => setRotation((r) => (r + 90) % 360)}
-            style={toolbarBtnStyle}
+            className="document-preview-toolbar-button"
             title="Rotate 90°"
           >
             <RotateCw size={14} /> Rotate
@@ -247,12 +215,7 @@ export const DocumentPreviewModal: React.FC<PreviewModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            style={{
-              ...toolbarBtnStyle,
-              background: "rgba(220, 38, 38, 0.22)",
-              border: "1px solid rgba(248, 113, 113, 0.45)",
-              color: "#fecaca",
-            }}
+            className="document-preview-toolbar-button is-danger"
           >
             <X size={14} /> Close
           </button>
@@ -261,8 +224,8 @@ export const DocumentPreviewModal: React.FC<PreviewModalProps> = ({
 
       {/* Document Viewport */}
       <div
-        className="w-full bg-base border flex items-center justify-center overflow-auto p-6 relative"
-        style={{ maxWidth: "960px", maxHeight: "75vh", borderRadius: "12px" }}
+        className={"admin-static-a082e330a3 w-full bg-base border flex items-center justify-center overflow-auto p-6 relative"}
+
         onClick={(e) => e.stopPropagation()}
       >
         {totalDocs > 1 && onNavigate && (
@@ -272,25 +235,7 @@ export const DocumentPreviewModal: React.FC<PreviewModalProps> = ({
             disabled={!hasPrev}
             aria-label="Previous document"
             title="Previous Document (Left Arrow)"
-            style={{
-              position: "absolute",
-              left: "14px",
-              top: "50%",
-              transform: "translateY(-50%)",
-              zIndex: 10,
-              width: "44px",
-              height: "44px",
-              borderRadius: "9999px",
-              background: "rgba(15, 23, 42, 0.85)",
-              border: "1px solid rgba(255, 255, 255, 0.25)",
-              color: "#ffffff",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              cursor: hasPrev ? "pointer" : "not-allowed",
-              opacity: hasPrev ? 1 : 0.3,
-              boxShadow: "0 4px 16px rgba(0, 0, 0, 0.45)",
-            }}
+            className="admin-static-f05c0755d6" style={{cursor: hasPrev ? "pointer" : "not-allowed", opacity: hasPrev ? 1 : 0.3}}
           >
             <ChevronLeft size={24} />
           </button>
@@ -302,35 +247,14 @@ export const DocumentPreviewModal: React.FC<PreviewModalProps> = ({
             disabled={!hasNext}
             aria-label="Next document"
             title="Next Document (Right Arrow)"
-            style={{
-              position: "absolute",
-              right: "14px",
-              top: "50%",
-              transform: "translateY(-50%)",
-              zIndex: 10,
-              width: "44px",
-              height: "44px",
-              borderRadius: "9999px",
-              background: "rgba(15, 23, 42, 0.85)",
-              border: "1px solid rgba(255, 255, 255, 0.25)",
-              color: "#ffffff",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              cursor: hasNext ? "pointer" : "not-allowed",
-              opacity: hasNext ? 1 : 0.3,
-              boxShadow: "0 4px 16px rgba(0, 0, 0, 0.45)",
-            }}
+            className="admin-static-b29d4e4a9b" style={{cursor: hasNext ? "pointer" : "not-allowed", opacity: hasNext ? 1 : 0.3}}
           >
             <ChevronRight size={24} />
           </button>
         )}
         <div
-          className="flex flex-col items-center"
-          style={{
-            transform: `scale(${zoom}) rotate(${rotation}deg)`,
-            transition: "transform 0.2s ease",
-          }}
+          className={"admin-static-bf0d26e7e0 flex flex-col items-center"}
+          style={{transform: `scale(${zoom}) rotate(${rotation}deg)`}}
         >
           {(() => {
             const resolvedUrl = resolveDocumentUrl(activeDoc.fileUrl);
@@ -342,14 +266,8 @@ export const DocumentPreviewModal: React.FC<PreviewModalProps> = ({
             if (isPdf) {
               return (
                 <div
-                  className="bg-surface-elevated flex flex-col items-center justify-center gap-3 overflow-hidden"
-                  style={{
-                    width: "680px",
-                    height: "520px",
-                    maxWidth: "90vw",
-                    maxHeight: "75vh",
-                    borderRadius: "8px",
-                  }}
+                  className={"admin-static-bbb3c261d0 bg-surface-elevated flex flex-col items-center justify-center gap-3 overflow-hidden"}
+
                 >
                   <iframe
                     src={resolvedUrl}
@@ -365,8 +283,8 @@ export const DocumentPreviewModal: React.FC<PreviewModalProps> = ({
                       href={resolvedUrl}
                       target="_blank"
                       rel="noreferrer"
-                      className="py-1.5 px-3 bg-brand font-semibold text-xs flex items-center gap-tight"
-                      style={{ borderRadius: "6px", color: "#fff" }}
+                      className={"admin-static-ee2e673a3b py-1.5 px-3 bg-brand font-semibold text-xs flex items-center gap-tight"}
+
                     >
                       <ExternalLink size={13} /> Open in New Tab
                     </a>
@@ -380,13 +298,7 @@ export const DocumentPreviewModal: React.FC<PreviewModalProps> = ({
                 <img
                   src={resolvedUrl}
                   alt={activeDoc.title || activeDoc.documentType}
-                  style={{
-                    maxWidth: "100%",
-                    maxHeight: "65vh",
-                    objectFit: "contain",
-                    borderRadius: "8px",
-                    boxShadow: "0 8px 32px rgba(0,0,0,0.5)",
-                  }}
+                  className="admin-static-8f08f609fc"
                   onError={(e) => {
                     handleDocumentImageError(
                       e,
@@ -399,8 +311,8 @@ export const DocumentPreviewModal: React.FC<PreviewModalProps> = ({
                     href={resolvedUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="text-sm inline-flex items-center gap-1"
-                    style={{ color: "#94a3b8", textDecoration: "underline" }}
+                    className={"admin-static-4aef1af007 text-sm inline-flex items-center gap-1"}
+
                   >
                     <ExternalLink size={12} /> Open original asset in new window
                   </a>

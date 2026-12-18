@@ -29,15 +29,7 @@ const GranularityTabs: React.FC<{
   onChange: (g: Granularity) => void;
 }> = ({ value, onChange }) => (
   <div
-    style={{
-      display: "inline-flex",
-      alignItems: "center",
-      gap: "3px",
-      padding: "3px",
-      borderRadius: "8px",
-      background: "var(--bg-surface-elevated, #f1f5f9)",
-      border: "1px solid var(--border, #e2e8f0)",
-    }}
+    className="admin-static-7f1170f5bd"
   >
     {(["day", "month", "year"] as const).map((g) => {
       const isActive = value === g;
@@ -46,19 +38,7 @@ const GranularityTabs: React.FC<{
           key={g}
           type="button"
           onClick={() => onChange(g)}
-          style={{
-            padding: "0.28rem 0.7rem",
-            borderRadius: "6px",
-            fontSize: "0.73rem",
-            fontWeight: 600,
-            textTransform: "capitalize",
-            border: "none",
-            cursor: "pointer",
-            transition: "all 0.15s ease",
-            background: isActive ? "var(--bg-surface, #ffffff)" : "transparent",
-            color: isActive ? "#1d4ed8" : "var(--text-muted, #64748b)",
-            boxShadow: isActive ? "0 1px 2px rgba(15, 23, 42, 0.08)" : "none",
-          }}
+          className="admin-static-aefd4f1660" style={{background: isActive ? "var(--bg-surface, #ffffff)" : "transparent", color: isActive ? "#1d4ed8" : "var(--text-muted, #64748b)", boxShadow: isActive ? "0 1px 2px rgba(15, 23, 42, 0.08)" : "none"}}
         >
           {g}
         </button>
@@ -165,35 +145,20 @@ export const DriverPerformanceCharts: React.FC<
     <div className="driver-two-col-grid">
       {/* LEFT CARD: Route Performance (Earnings & Distance) */}
       <div
-        className="bg-surface border rounded-xl shadow-sm"
-        style={{
-          padding: "1rem",
-          display: "flex",
-          flexDirection: "column",
-          justifyContent: "space-between",
-          minWidth: 0,
-        }}
+        className={"admin-static-9653cc991b bg-surface border rounded-xl shadow-sm"}
+
       >
         <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: "0.75rem",
-            flexWrap: "wrap",
-            paddingBottom: "0.65rem",
-            borderBottom: "1px solid var(--border)",
-            marginBottom: "0.75rem",
-          }}
+          className="admin-static-1807612d6f"
         >
           <div>
-            <div style={{ display: "flex", alignItems: "center", gap: "0.45rem" }}>
+            <div className="admin-static-55824741c0">
               <TrendingUp size={15} color="#2563eb" />
-              <h3 className="m-0 font-bold text-primary" style={{ fontSize: "0.95rem", lineHeight: 1.3 }}>
+              <h3 className={"admin-static-b5af62a674 m-0 font-bold text-primary"} >
                 Route Performance
               </h3>
             </div>
-            <div className="text-muted" style={{ fontSize: "0.75rem", marginTop: "0.15rem" }}>
+            <div className={"admin-static-0e8a14f62a text-muted"} >
               Earnings (bars) & Distance (line) breakdown
             </div>
           </div>
@@ -204,8 +169,8 @@ export const DriverPerformanceCharts: React.FC<
         </div>
 
         <div
-          className="relative flex-1 flex flex-col justify-center"
-          style={{ minHeight: "210px" }}
+          className={"admin-static-fc812080ee relative flex-1 flex flex-col justify-center"}
+
         >
           {perfLoading ? (
             <div className="py-12 text-center text-sm text-muted">
@@ -227,15 +192,15 @@ export const DriverPerformanceCharts: React.FC<
               <div className="flex items-center gap-4 text-xs text-muted mb-2 px-1">
                 <span className="inline-flex items-center gap-1.5">
                   <span
-                    className="inline-block w-2.5 h-2.5 rounded-xs"
-                    style={{ background: "#2563EB" }}
+                    className={"admin-static-12173ce54c inline-block w-2.5 h-2.5 rounded-xs"}
+
                   />
                   Earnings (₹)
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <span
-                    className="inline-block w-2.5 h-2.5 rounded-full"
-                    style={{ background: "#10B981" }}
+                    className={"admin-static-f2c2f9697e inline-block w-2.5 h-2.5 rounded-full"}
+
                   />
                   Distance (km)
                 </span>
@@ -288,7 +253,7 @@ export const DriverPerformanceCharts: React.FC<
                       key={b.dateKey}
                       onMouseEnter={() => setHoveredPerfIdx(i)}
                       onMouseLeave={() => setHoveredPerfIdx(null)}
-                      style={{ cursor: "pointer" }}
+                      className="admin-static-9463ff4798"
                     >
                       <rect
                         x={cx - slotW / 2}
@@ -393,35 +358,20 @@ export const DriverPerformanceCharts: React.FC<
 
       {/* RIGHT CARD: Trip Frequency */}
       <div
-        className="bg-surface border rounded-xl shadow-sm"
-        style={{
-          padding: "1rem",
-          display: "flex",
-          flexDirection: "column",
-          justifyContent: "space-between",
-          minWidth: 0,
-        }}
+        className={"admin-static-9653cc991b bg-surface border rounded-xl shadow-sm"}
+
       >
         <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: "0.75rem",
-            flexWrap: "wrap",
-            paddingBottom: "0.65rem",
-            borderBottom: "1px solid var(--border)",
-            marginBottom: "0.75rem",
-          }}
+          className="admin-static-1807612d6f"
         >
           <div>
-            <div style={{ display: "flex", alignItems: "center", gap: "0.45rem" }}>
+            <div className="admin-static-55824741c0">
               <Calendar size={15} color="#2563eb" />
-              <h3 className="m-0 font-bold text-primary" style={{ fontSize: "0.95rem", lineHeight: 1.3 }}>
+              <h3 className={"admin-static-b5af62a674 m-0 font-bold text-primary"} >
                 Trip Frequency
               </h3>
             </div>
-            <div className="text-muted" style={{ fontSize: "0.75rem", marginTop: "0.15rem" }}>
+            <div className={"admin-static-0e8a14f62a text-muted"} >
               Completed trips across selected period
             </div>
           </div>
@@ -432,8 +382,8 @@ export const DriverPerformanceCharts: React.FC<
         </div>
 
         <div
-          className="relative flex-1 flex flex-col justify-center"
-          style={{ minHeight: "210px" }}
+          className={"admin-static-fc812080ee relative flex-1 flex flex-col justify-center"}
+
         >
           {freqLoading ? (
             <div className="py-12 text-center text-sm text-muted">
@@ -454,15 +404,15 @@ export const DriverPerformanceCharts: React.FC<
               <div className="flex items-center gap-4 text-xs text-muted mb-2 px-1">
                 <span className="inline-flex items-center gap-1.5">
                   <span
-                    className="inline-block w-2.5 h-2.5 rounded-xs"
-                    style={{ background: "#2563EB" }}
+                    className={"admin-static-12173ce54c inline-block w-2.5 h-2.5 rounded-xs"}
+
                   />
                   Completed Trips
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <span
-                    className="inline-block w-2.5 h-2.5 rounded-xs"
-                    style={{ background: "#CBD5E1" }}
+                    className={"admin-static-c10ae537b0 inline-block w-2.5 h-2.5 rounded-xs"}
+
                   />
                   Total Assigned
                 </span>
@@ -514,7 +464,7 @@ export const DriverPerformanceCharts: React.FC<
                       key={b.dateKey}
                       onMouseEnter={() => setHoveredFreqIdx(i)}
                       onMouseLeave={() => setHoveredFreqIdx(null)}
-                      style={{ cursor: "pointer" }}
+                      className="admin-static-9463ff4798"
                     >
                       <rect
                         x={cx - slotW / 2}

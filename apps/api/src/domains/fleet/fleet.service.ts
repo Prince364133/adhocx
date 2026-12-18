@@ -8,6 +8,7 @@ import {
 import { DatabaseService } from '../../database/database.service';
 import { hashPassword } from '../../common/utils/password.util';
 import { buildFleetPhoneVariants, normalizeFleetPhone } from './fleet-phone.util';
+import { getFleetProfilePhotoUrl } from './fleet-profile-photo.util';
 import {
   CreateFleetDto,
   UpdateFleetDto,
@@ -124,7 +125,7 @@ export class FleetService {
       address: f.address,
       gstin: f.gstin,
       notes: f.notes,
-      profilePhotoUrl: f.profilePhotoUrl,
+      profilePhotoUrl: getFleetProfilePhotoUrl(f.kycDocuments),
       kycDocuments: f.kycDocuments,
       totalDrivers: f._count.drivers,
       createdAt: f.createdAt,
@@ -258,6 +259,7 @@ export class FleetService {
         address: fleet.address,
         gstin: fleet.gstin,
         notes: fleet.notes,
+        profilePhotoUrl: getFleetProfilePhotoUrl(fleet.kycDocuments),
         kycDocuments: fleet.kycDocuments,
         totalDrivers: fleet._count.drivers,
         createdAt: fleet.createdAt,
@@ -311,7 +313,7 @@ export class FleetService {
       address: dto.address ? dto.address.trim() : null,
       gstin: dto.gstin ? dto.gstin.trim().toUpperCase() : null,
       notes: dto.notes ? dto.notes.trim() : null,
-      profilePhotoUrl: dto.profilePhotoUrl.trim(),
+      kycDocuments: { profilePhotoUrl: dto.profilePhotoUrl.trim() },
       status: 'ACTIVE' as const,
     };
 

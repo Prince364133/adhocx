@@ -203,36 +203,22 @@ export const DriverRouteTracking: React.FC<DriverRouteTrackingProps> = ({
   }, []);
 
   return (
-    <div style={{ width: "100%", paddingBottom: "0.5rem", display: "flex", flexDirection: "column", gap: "1rem" }}>
+    <div className="admin-static-d00b5f1793">
       {/* TOP ROW: Interactive Route Map (Left) + Clickable Route Details (Right) */}
       <div className="driver-two-col-grid">
         {/* LEFT: Interactive Google Map */}
         <div
-          className="bg-surface border rounded-xl shadow-sm"
-          style={{
-            padding: "1rem",
-            display: "flex",
-            flexDirection: "column",
-            gap: "0.75rem",
-            minWidth: 0,
-          }}
+          className={"admin-static-429165228a bg-surface border rounded-xl shadow-sm"}
+
         >
           <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              flexWrap: "wrap",
-              gap: "0.5rem",
-              paddingBottom: "0.65rem",
-              borderBottom: "1px solid var(--border)",
-            }}
+            className="admin-static-8d7d8f9d91"
           >
             <div>
-              <h3 className="m-0 font-bold text-primary" style={{ fontSize: "0.95rem", lineHeight: 1.3 }}>
+              <h3 className={"admin-static-b5af62a674 m-0 font-bold text-primary"} >
                 Route Map
               </h3>
-              <div className="text-muted" style={{ fontSize: "0.75rem", marginTop: "0.15rem" }}>
+              <div className={"admin-static-0e8a14f62a text-muted"} >
                 Interactive geographical route, pickup/drop-off markers & path
               </div>
             </div>
@@ -259,52 +245,30 @@ export const DriverRouteTracking: React.FC<DriverRouteTrackingProps> = ({
 
         {/* RIGHT: Route Details Trip List */}
         <div
-          className="bg-surface border rounded-xl shadow-sm"
-          style={{
-            padding: "1rem",
-            display: "flex",
-            flexDirection: "column",
-            minWidth: 0,
-          }}
+          className={"admin-static-a96fab0114 bg-surface border rounded-xl shadow-sm"}
+
         >
           <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              gap: "0.5rem",
-              paddingBottom: "0.65rem",
-              borderBottom: "1px solid var(--border)",
-              marginBottom: "0.65rem",
-            }}
+            className="admin-static-276baa8698"
           >
             <div>
-              <h3 className="m-0 font-bold text-primary" style={{ fontSize: "0.95rem", lineHeight: 1.3 }}>
+              <h3 className={"admin-static-b5af62a674 m-0 font-bold text-primary"} >
                 Route Details
               </h3>
-              <div className="text-muted" style={{ fontSize: "0.75rem", marginTop: "0.15rem" }}>
+              <div className={"admin-static-0e8a14f62a text-muted"} >
                 Click any trip to view its route on the map & full details
               </div>
             </div>
             <span
-              style={{
-                padding: "0.22rem 0.65rem",
-                borderRadius: "9999px",
-                background: "var(--support-blue-soft, #eff6ff)",
-                border: "1px solid var(--support-accent-border, #dbeafe)",
-                color: "#1d4ed8",
-                fontSize: "0.72rem",
-                fontWeight: 700,
-                whiteSpace: "nowrap",
-              }}
+              className="admin-static-493ba1d623"
             >
               {trips.length} {trips.length === 1 ? "Trip" : "Trips"}
             </span>
           </div>
 
           <div
-            className="overflow-auto flex-1"
-            style={{ maxHeight: "320px", minHeight: "260px" }}
+            className={"admin-static-6fe8d3fa37 overflow-auto flex-1"}
+
           >
             {tripsLoading ? (
               <div className="py-12 text-center text-sm text-muted">

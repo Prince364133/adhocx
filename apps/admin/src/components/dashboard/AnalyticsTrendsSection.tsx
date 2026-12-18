@@ -200,10 +200,10 @@ export function BookingTrendsChart({
       <div className="dashboard-chart-scroll">
         <svg
           viewBox={`0 0 ${width} ${height}`}
-          className="dashboard-chart-svg"
+          className={"admin-static-dda966e8e3 dashboard-chart-svg"}
           onMouseMove={handleMouseMove}
           onMouseLeave={() => setHoverIndex(null)}
-          style={{ cursor: "crosshair" }}
+
         >
           <defs>
             <linearGradient id="bookingAreaGrad" x1="0" y1="0" x2="0" y2="1">
@@ -369,14 +369,14 @@ export function BookingTrendsChart({
             <div className="chart-tooltip-body">
               <div className="chart-tooltip-row">
                 <span className="chart-tooltip-label">
-                  <span className="chart-tooltip-dot" style={{ background: "var(--text-brand)" }} />
+                  <span className={"admin-static-401ee8129d chart-tooltip-dot"}  />
                   Total Bookings
                 </span>
                 <span className="chart-tooltip-value text-primary">{activePoint.count}</span>
               </div>
               <div className="chart-tooltip-row">
                 <span className="chart-tooltip-label">
-                  <span className="chart-tooltip-dot" style={{ background: "var(--color-success)" }} />
+                  <span className={"admin-static-c4f3e51ffd chart-tooltip-dot"}  />
                   Completed
                 </span>
                 <span className="chart-tooltip-value text-success font-bold">
@@ -387,8 +387,8 @@ export function BookingTrendsChart({
                 <div className="chart-tooltip-row">
                   <span className="chart-tooltip-label">
                     <span
-                      className="chart-tooltip-dot"
-                      style={{ background: "var(--color-danger, #ef4444)" }}
+                      className={"admin-static-c45b23fd18 chart-tooltip-dot"}
+
                     />
                     Cancelled
                   </span>
@@ -506,15 +506,15 @@ export function RevenueVsPayoutsChart({
           <div className="dashboard-chart-legend">
             <span className="dashboard-chart-legend-item">
               <span
-                className="dashboard-chart-legend-dot"
-                style={{ background: "var(--color-info)" }}
+                className={"admin-static-2633bdfc6e dashboard-chart-legend-dot"}
+
               />
               Customer Revenue
             </span>
             <span className="dashboard-chart-legend-item">
               <span
-                className="dashboard-chart-legend-dot"
-                style={{ background: "var(--brand-secondary)" }}
+                className={"admin-static-e3a466b343 dashboard-chart-legend-dot"}
+
               />
               Driver Payouts
             </span>
@@ -534,10 +534,10 @@ export function RevenueVsPayoutsChart({
       <div className="dashboard-chart-scroll">
         <svg
           viewBox={`0 0 ${width} ${height}`}
-          className="dashboard-chart-svg"
+          className={"admin-static-9463ff4798 dashboard-chart-svg"}
           onMouseMove={handleMouseMove}
           onMouseLeave={() => setHoverIndex(null)}
-          style={{ cursor: "pointer" }}
+
         >
           {ticks.map((tick, index) => {
             const y = padding.top + chartHeight - (tick / maxVal) * chartHeight;
@@ -685,7 +685,7 @@ export function RevenueVsPayoutsChart({
             <div className="chart-tooltip-body">
               <div className="chart-tooltip-row">
                 <span className="chart-tooltip-label">
-                  <span className="chart-tooltip-dot" style={{ background: "var(--color-info)" }} />
+                  <span className={"admin-static-2633bdfc6e chart-tooltip-dot"}  />
                   Customer Revenue
                 </span>
                 <span className="chart-tooltip-value text-info font-bold">
@@ -694,7 +694,7 @@ export function RevenueVsPayoutsChart({
               </div>
               <div className="chart-tooltip-row">
                 <span className="chart-tooltip-label">
-                  <span className="chart-tooltip-dot" style={{ background: "var(--brand-secondary)" }} />
+                  <span className={"admin-static-e3a466b343 chart-tooltip-dot"}  />
                   Driver Payouts
                 </span>
                 <span className="chart-tooltip-value text-brand-secondary font-bold">
@@ -704,7 +704,7 @@ export function RevenueVsPayoutsChart({
               <div className="chart-tooltip-divider" />
               <div className="chart-tooltip-row">
                 <span className="chart-tooltip-label">
-                  <span className="chart-tooltip-dot" style={{ background: "var(--color-success)" }} />
+                  <span className={"admin-static-c4f3e51ffd chart-tooltip-dot"}  />
                   Net Platform Profit
                 </span>
                 <span className="chart-tooltip-value text-success font-bold">
@@ -845,10 +845,10 @@ export function PlatformMarginTrendChart({
       <div className="dashboard-chart-scroll">
         <svg
           viewBox={`0 0 ${width} ${height}`}
-          className="dashboard-chart-svg"
+          className={"admin-static-dda966e8e3 dashboard-chart-svg"}
           onMouseMove={handleMouseMove}
           onMouseLeave={() => setHoverIndex(null)}
-          style={{ cursor: "crosshair" }}
+
         >
           <defs>
             <linearGradient id="marginGrad" x1="0" y1="0" x2="0" y2="1">
@@ -1025,7 +1025,7 @@ export function PlatformMarginTrendChart({
             <div className="chart-tooltip-body">
               <div className="chart-tooltip-row">
                 <span className="chart-tooltip-label">
-                  <span className="chart-tooltip-dot" style={{ background: "var(--color-success)" }} />
+                  <span className={"admin-static-c4f3e51ffd chart-tooltip-dot"}  />
                   Net Platform Profit
                 </span>
                 <span className="chart-tooltip-value text-success font-bold">
@@ -1034,7 +1034,7 @@ export function PlatformMarginTrendChart({
               </div>
               <div className="chart-tooltip-row">
                 <span className="chart-tooltip-label">
-                  <span className="chart-tooltip-dot" style={{ background: "var(--brand-secondary)" }} />
+                  <span className={"admin-static-e3a466b343 chart-tooltip-dot"}  />
                   Margin Ratio
                 </span>
                 <span className="chart-tooltip-value text-primary font-bold">
@@ -1140,7 +1140,7 @@ export function BookingStatusDonutChart({
     <div className="analytics-donut-layout">
       {/* Left: Modern Slim Donut Chart */}
       <div className="relative flex justify-center items-center flex-shrink-0">
-        <svg width="160" height="160" viewBox="0 0 160 160" style={{ transform: "rotate(-90deg)" }}>
+        <svg width="160" height="160" viewBox="0 0 160 160" className="admin-static-a6d87bd8e8">
           {/* Subtle Background Track */}
           <circle
             cx={center}
@@ -1179,8 +1179,8 @@ export function BookingStatusDonutChart({
 
         {/* Center Label: Bold Total Count + Muted 'Total Bookings' Subtitle */}
         <div
-          className="flex flex-col items-center justify-center text-center"
-          style={{ position: "absolute", inset: 0, pointerEvents: "none", userSelect: "none" }}
+          className={"admin-static-dfe89fc1bc flex flex-col items-center justify-center text-center"}
+
         >
           <span className="analytics-donut-center-value">
             {hoveredItem ? hoveredItem.count : total}
@@ -1205,15 +1205,7 @@ export function BookingStatusDonutChart({
               {/* Row Left: Colored Dot + Status Label */}
               <div className="flex items-center gap-2 min-w-0">
                 <span
-                  style={{
-                    width: "10px",
-                    height: "10px",
-                    borderRadius: "9999px",
-                    flexShrink: 0,
-                    backgroundColor: item.color,
-                    transform: isHovered ? "scale(1.25)" : "scale(1)",
-                    transition: "transform 0.15s ease",
-                  }}
+                  className="admin-static-0f65ca24d1" style={{backgroundColor: item.color, transform: isHovered ? "scale(1.25)" : "scale(1)"}}
                 />
                 <span className="text-xs font-semibold text-primary truncate">
                   {item.label}
@@ -1226,14 +1218,8 @@ export function BookingStatusDonutChart({
                   {item.count}
                 </span>
                 <span
-                  className="text-xs font-semibold tabular-nums"
-                  style={{
-                    padding: "0.12rem 0.5rem",
-                    borderRadius: "9999px",
-                    backgroundColor: item.badgeBg,
-                    color: item.badgeText,
-                    border: `1px solid ${item.badgeBorder}`,
-                  }}
+                  className={"admin-static-d837534e7d text-xs font-semibold tabular-nums"}
+                  style={{backgroundColor: item.badgeBg, color: item.badgeText, border: `1px solid ${item.badgeBorder}`}}
                 >
                   {item.percentageLabel}
                 </span>
@@ -1295,13 +1281,7 @@ export function ActiveRequirementsStatusChart({
       <div className="analytics-req-banner">
         <div className="flex items-center gap-2">
           <div
-            style={{
-              width: "10px",
-              height: "10px",
-              borderRadius: "9999px",
-              flexShrink: 0,
-              backgroundColor: totalActive > 0 ? "var(--color-warning)" : "var(--color-success)",
-            }}
+            className="admin-static-5f477fd7be" style={{backgroundColor: totalActive > 0 ? "var(--color-warning)" : "var(--color-success)"}}
           />
           <div>
             <div className="text-xs font-semibold text-primary">
@@ -1348,13 +1328,7 @@ export function ActiveRequirementsStatusChart({
               <div className="flex items-center justify-between text-xs font-medium">
                 <span className="flex items-center gap-2 text-primary font-semibold">
                   <span
-                    style={{
-                      width: "9px",
-                      height: "9px",
-                      borderRadius: "9999px",
-                      flexShrink: 0,
-                      background: color,
-                    }}
+                    className="admin-static-080a770322" style={{background: color}}
                   />
                   {item.label}
                   {isHovered && (
@@ -1372,14 +1346,7 @@ export function ActiveRequirementsStatusChart({
               </div>
               <div className="analytics-req-track">
                 <div
-                  style={{
-                    height: "6px",
-                    borderRadius: "9999px",
-                    transition: "all 0.3s ease",
-                    width: `${Math.max(5, item.percentage)}%`,
-                    background: color,
-                    filter: isHovered ? "brightness(1.15)" : "none",
-                  }}
+                  className="admin-static-82882d4570" style={{width: `${Math.max(5, item.percentage)}%`, background: color, filter: isHovered ? "brightness(1.15)" : "none"}}
                 />
               </div>
             </div>
@@ -1487,10 +1454,10 @@ export function UserGrowthTrendsChart({
       <div className="dashboard-chart-scroll">
         <svg
           viewBox={`0 0 ${width} ${height}`}
-          className="dashboard-chart-svg"
+          className={"admin-static-9463ff4798 dashboard-chart-svg"}
           onMouseMove={handleMouseMove}
           onMouseLeave={() => setHoveredMonthIndex(null)}
-          style={{ cursor: "pointer" }}
+
         >
           {ticks.map((tick, index) => {
             const y = padding.top + chartHeight - (tick / maxVal) * chartHeight;

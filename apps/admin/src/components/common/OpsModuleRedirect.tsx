@@ -31,12 +31,12 @@ export const OpsModuleRedirect: React.FC<OpsModuleRedirectProps> = ({
 
   return (
     <div
-      className="flex flex-col items-center justify-center gap-4 text-center p-8"
-      style={{ minHeight: "360px" }}
+      className={"admin-static-4e3aa61b70 flex flex-col items-center justify-center gap-4 text-center p-8"}
+
     >
       <div
-        className="card w-full flex flex-col items-center gap-relaxed"
-        style={{ maxWidth: "460px", padding: "1.75rem" }}
+        className={"admin-static-c0b0b9ebb9 card w-full flex flex-col items-center gap-relaxed"}
+
       >
         <Loader2
           size={24}
@@ -47,16 +47,16 @@ export const OpsModuleRedirect: React.FC<OpsModuleRedirectProps> = ({
           Redirecting to Ops Portal
         </h2>
         <p
-          className="m-0 text-body-md text-secondary"
-          style={{ lineHeight: 1.5 }}
+          className={"admin-static-1dac370ff8 m-0 text-body-md text-secondary"}
+
         >
           {moduleTitle} is now managed in the AdhocX Ops Portal. If you are not
           redirected automatically, use the button below.
         </p>
         <a
           href={targetUrl}
-          className="inline-flex items-center gap-snug py-2 px-4 rounded-md bg-brand text-body-md font-semibold no-underline mt-1"
-          style={{ color: "#ffffff" }}
+          className={"admin-static-80638bb8a4 inline-flex items-center gap-snug py-2 px-4 rounded-md bg-brand text-body-md font-semibold no-underline mt-1"}
+
         >
           <span>Open {moduleTitle}</span>
           <ExternalLink size={14} />

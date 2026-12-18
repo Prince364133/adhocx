@@ -334,15 +334,15 @@ export const BookingPerformanceAndGrowthSection: React.FC<
             <div className="dashboard-chart-legend">
               <span className="dashboard-chart-legend-item">
                 <span
-                  className="dashboard-chart-legend-dot"
-                  style={{ background: "var(--brand-primary)" }}
+                  className={"admin-static-239ccd637d dashboard-chart-legend-dot"}
+
                 />
                 Bookings ({perf.totalBookings})
               </span>
               <span className="dashboard-chart-legend-item">
                 <span
-                  className="dashboard-chart-legend-dot"
-                  style={{ background: "var(--brand-secondary)" }}
+                  className={"admin-static-e3a466b343 dashboard-chart-legend-dot"}
+
                 />
                 Requirements Raised
               </span>
@@ -493,7 +493,7 @@ export const BookingPerformanceAndGrowthSection: React.FC<
                       width={hitWidth}
                       height={plotH}
                       fill="transparent"
-                      style={{ cursor: "pointer" }}
+                      className="admin-static-9463ff4798"
                       onMouseEnter={() => setHoveredTrendIdx(idx)}
                       onClick={() => setHoveredTrendIdx(idx)}
                     />

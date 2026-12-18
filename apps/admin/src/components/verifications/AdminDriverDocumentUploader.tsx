@@ -313,55 +313,27 @@ export const AdminEntityDocumentUploader: React.FC<AdminDocumentUploaderProps> =
 
   return (
     <div
-      style={{
-        background: "var(--bg-surface, #ffffff)",
-        border: "1px solid var(--border, #e2e8f0)",
-        borderRadius: "12px",
-        padding: "1.15rem 1.25rem",
-        display: "flex",
-        flexDirection: "column",
-        gap: "0.9rem",
-        boxShadow: "var(--shadow-xs)",
-      }}
+      className="admin-static-af0a5f26b1"
     >
       <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: "0.75rem",
-          flexWrap: "wrap",
-          paddingBottom: "0.75rem",
-          borderBottom: "1px solid var(--border, #e2e8f0)",
-        }}
+        className="admin-static-6a70f6cc94"
       >
-        <div style={{ display: "flex", alignItems: "center", gap: "0.65rem" }}>
+        <div className="admin-static-1868a269f6">
           <span
-            style={{
-              width: "32px",
-              height: "32px",
-              borderRadius: "8px",
-              background: "#eff6ff",
-              border: "1px solid #dbeafe",
-              color: "#2563eb",
-              display: "inline-flex",
-              alignItems: "center",
-              justifyContent: "center",
-              flexShrink: 0,
-            }}
+            className="admin-static-f54f3630a4"
           >
             <Upload size={15} />
           </span>
           <div>
             <h4
-              className="m-0 font-bold text-primary"
-              style={{ fontSize: "0.9rem", lineHeight: 1.3 }}
+              className={"admin-static-20aff71f26 m-0 font-bold text-primary"}
+
             >
               Manual Admin {entityType === "VEHICLE" ? "Vehicle" : entityType === "CORPORATE" ? "Corporate" : entityType === "FLEET" ? "Fleet" : entityType === "VENDOR" ? "Vendor" : "KYC"} Document Upload
             </h4>
             <p
-              className="m-0 text-muted"
-              style={{ fontSize: "0.75rem", marginTop: "0.15rem" }}
+              className={"admin-static-0e8a14f62a m-0 text-muted"}
+
             >
               Upload or replace documents received via WhatsApp / Email (JPG, PNG, WEBP, or PDF, max 10 MB)
             </p>
@@ -392,25 +364,20 @@ export const AdminEntityDocumentUploader: React.FC<AdminDocumentUploaderProps> =
       )}
 
       <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-          gap: "0.85rem",
-          alignItems: "end",
-        }}
+        className="admin-static-bc0c02af95"
       >
         <div>
           <label
-            className="form-label"
+            className={"admin-static-0ce35debdc form-label"}
             htmlFor="admin-kyc-doc-type"
-            style={{ marginBottom: "0.35rem", display: "block", fontSize: "0.75rem", fontWeight: 600 }}
+
           >
             Document Type
           </label>
           <select
             id="admin-kyc-doc-type"
-            className="form-select"
-            style={{ height: "40px", borderRadius: "8px" }}
+            className={"admin-static-d57b97f2b2 form-select"}
+
             value={selectedType}
             onChange={(e) => setSelectedType(e.target.value)}
             disabled={uploading}
@@ -425,9 +392,9 @@ export const AdminEntityDocumentUploader: React.FC<AdminDocumentUploaderProps> =
 
         <div>
           <label
-            className="form-label"
+            className={"admin-static-0ce35debdc form-label"}
             htmlFor="admin-kyc-doc-file"
-            style={{ marginBottom: "0.35rem", display: "block", fontSize: "0.75rem", fontWeight: 600 }}
+
           >
             Drop Document or Browse (Max 10 MB)
           </label>
@@ -439,29 +406,10 @@ export const AdminEntityDocumentUploader: React.FC<AdminDocumentUploaderProps> =
             onDragLeave={() => setDragging(false)}
             onDrop={handleDrop}
             onClick={() => !uploading && fileInputRef.current?.click()}
-            style={{
-              height: "40px",
-              padding: "0 0.85rem",
-              borderRadius: "8px",
-              border: dragging ? "1.5px dashed #2563eb" : "1.5px dashed #cbd5e1",
-              background: dragging ? "#eff6ff" : "#f8fafc",
-              color: dragging ? "#1d4ed8" : "var(--text-secondary, #475569)",
-              fontSize: "0.75rem",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              gap: "0.5rem",
-              cursor: uploading ? "not-allowed" : "pointer",
-              transition: "all 0.15s ease",
-            }}
+            className="admin-static-cfd95de2aa" style={{border: dragging ? "1.5px dashed #2563eb" : "1.5px dashed #cbd5e1", background: dragging ? "#eff6ff" : "#f8fafc", color: dragging ? "#1d4ed8" : "var(--text-secondary, #475569)", cursor: uploading ? "not-allowed" : "pointer"}}
           >
             <span
-              style={{
-                whiteSpace: "nowrap",
-                overflow: "hidden",
-                textOverflow: "ellipsis",
-                fontWeight: selectedFile ? 600 : 400,
-              }}
+              className="admin-static-eb7edfae5c" style={{fontWeight: selectedFile ? 600 : 400}}
             >
               {selectedFile
                 ? selectedFile.name
@@ -469,7 +417,7 @@ export const AdminEntityDocumentUploader: React.FC<AdminDocumentUploaderProps> =
                   ? "Release file to attach..."
                   : "Drag & drop JPG/PNG/WEBP/PDF here or click to browse"}
             </span>
-            <Upload size={14} color="#2563eb" style={{ flexShrink: 0 }} />
+            <Upload size={14} color="#2563eb" className="admin-static-867764b6d2" />
             <input
               ref={fileInputRef}
               id="admin-kyc-doc-file"
@@ -477,7 +425,7 @@ export const AdminEntityDocumentUploader: React.FC<AdminDocumentUploaderProps> =
               accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf"
               onChange={handleFileChange}
               disabled={uploading}
-              style={{ display: "none" }}
+              className="admin-static-6aa34d7432"
             />
           </div>
         </div>
@@ -485,40 +433,24 @@ export const AdminEntityDocumentUploader: React.FC<AdminDocumentUploaderProps> =
 
       {selectedFile && (
         <div
-          style={{
-            background: "#f8fafc",
-            border: "1px solid var(--border, #e2e8f0)",
-            borderRadius: "10px",
-            padding: "0.65rem 0.85rem",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: "0.75rem",
-            flexWrap: "wrap",
-          }}
+          className="admin-static-703e9103e4"
         >
-          <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", minWidth: 0 }}>
+          <div className="admin-static-070296a5df">
             {localPreviewUrl ? (
               <img
                 src={localPreviewUrl}
                 alt={selectedFile.name}
-                style={{
-                  width: "44px",
-                  height: "44px",
-                  objectFit: "cover",
-                  borderRadius: "8px",
-                  border: "1px solid var(--border)",
-                }}
+                className="admin-static-2678b53953"
               />
             ) : (
               <div
-                className="bg-surface border rounded-md flex items-center justify-center flex-shrink-0"
-                style={{ width: "44px", height: "44px" }}
+                className={"admin-static-6c6799667a bg-surface border rounded-md flex items-center justify-center flex-shrink-0"}
+
               >
                 <FileText size={18} color="#2563eb" />
               </div>
             )}
-            <div style={{ minWidth: 0 }}>
+            <div className="admin-static-0c04f05384">
               <div className="text-sm font-semibold text-primary truncate">
                 {selectedFile.name}
               </div>
@@ -528,14 +460,14 @@ export const AdminEntityDocumentUploader: React.FC<AdminDocumentUploaderProps> =
             </div>
           </div>
 
-          <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+          <div className="admin-static-62d18a3e1f">
             {localPreviewUrl && (
               <a
                 href={localPreviewUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="text-xs font-semibold inline-flex items-center gap-1"
-                style={{ color: "#2563eb" }}
+                className={"admin-static-819ce74a06 text-xs font-semibold inline-flex items-center gap-1"}
+
               >
                 <ExternalLink size={12} /> Preview
               </a>
@@ -555,48 +487,25 @@ export const AdminEntityDocumentUploader: React.FC<AdminDocumentUploaderProps> =
       )}
 
       {uploading && (
-        <div style={{ display: "flex", flexDirection: "column", gap: "0.3rem" }}>
+        <div className="admin-static-b4b68c8cd3">
           <div
-            style={{
-              display: "flex",
-              justifyContent: "space-between",
-              fontSize: "0.75rem",
-              fontWeight: 500,
-              color: "var(--text-secondary)",
-            }}
+            className="admin-static-3fc0985980"
           >
             <span>Uploading document securely...</span>
             <span className="tabular-nums">{progress}%</span>
           </div>
           <div
-            style={{
-              width: "100%",
-              height: "6px",
-              borderRadius: "9999px",
-              overflow: "hidden",
-              background: "var(--bg-surface-elevated)",
-            }}
+            className="admin-static-08081dbf49"
           >
             <div
-              style={{
-                width: `${progress}%`,
-                height: "100%",
-                background: "#2563eb",
-                transition: "width 0.15s ease",
-              }}
+              className="admin-static-073117c0e1" style={{width: `${progress}%`}}
             />
           </div>
         </div>
       )}
 
       <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: "0.75rem",
-          flexWrap: "wrap",
-        }}
+        className="admin-static-578a468d24"
       >
         <input
           type="text"
@@ -604,8 +513,8 @@ export const AdminEntityDocumentUploader: React.FC<AdminDocumentUploaderProps> =
           onChange={(e) => setNotes(e.target.value)}
           disabled={uploading}
           placeholder="Optional audit note (e.g. Received via WhatsApp / physical inspection)"
-          className="form-input text-xs"
-          style={{ flex: "1 1 260px", height: "38px", borderRadius: "8px" }}
+          className={"admin-static-189c8006cf form-input text-xs"}
+
         />
         <Button
           type="button"

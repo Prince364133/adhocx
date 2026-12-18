@@ -2816,8 +2816,7 @@ model Fleet {
   address       String?
   gstin           String?         @db.VarChar(30)
   notes           String?
-  profilePhotoUrl String?         @map("profile_photo_url")
-  kycDocuments    Json?           @map("kyc_documents")
+  kycDocuments  Json?           @map("kyc_documents")
   createdAt     DateTime        @default(now()) @map("created_at")
   updatedAt     DateTime        @updatedAt @map("updated_at")
 

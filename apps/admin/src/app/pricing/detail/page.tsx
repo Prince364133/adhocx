@@ -14,7 +14,7 @@ function DetailPageContent() {
 
 export default function PricingDetailPage() {
   return (
-    <Suspense fallback={<div style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-secondary)' }}>Loading Pricing Studio Workspace...</div>}>
+    <Suspense fallback={<div className="admin-static-e24eb0dc60">Loading Pricing Studio Workspace...</div>}>
       <DetailPageContent />
     </Suspense>
   );

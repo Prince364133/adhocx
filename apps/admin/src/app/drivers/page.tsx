@@ -105,24 +105,16 @@ const DriverAvatar: React.FC<{
         src={resolved}
         alt={rawName || "Driver"}
         onError={() => setImgError(true)}
-        className="rounded-full object-cover flex-shrink-0 border"
-        style={{
-          width: `${size}px`,
-          height: `${size}px`,
-          borderColor: "rgba(var(--brand-primary-rgb), 0.25)",
-        }}
+        className={"admin-static-fddaf7530f rounded-full object-cover flex-shrink-0 border"}
+        style={{width: `${size}px`, height: `${size}px`}}
       />
     );
   }
 
   return (
     <div
-      className="rounded-full bg-brand-subtle flex items-center justify-center font-bold text-brand flex-shrink-0 text-xs"
-      style={{
-        width: `${size}px`,
-        height: `${size}px`,
-        border: "1px solid rgba(var(--brand-primary-rgb), 0.2)",
-      }}
+      className={"admin-static-0e32326932 rounded-full bg-brand-subtle flex items-center justify-center font-bold text-brand flex-shrink-0 text-xs"}
+      style={{width: `${size}px`, height: `${size}px`}}
     >
       {initials || <User size={Math.max(14, Math.round(size * 0.42))} />}
     </div>
@@ -934,7 +926,7 @@ export default function DriversPage() {
                 onChange={toggleSelectAllFiltered}
                 onClick={(e) => e.stopPropagation()}
                 aria-label="Select all visible drivers"
-                style={{ width: "15px", height: "15px", cursor: "pointer" }}
+                className="admin-static-16eaffe2f9"
               />
             ),
             render: (drv: DriverListItem) => (
@@ -944,7 +936,7 @@ export default function DriversPage() {
                   checked={selectedDriverIds.includes(drv.id)}
                   onChange={() => toggleSelectDriver(drv.id)}
                   aria-label={`Select driver ${drv.fullName}`}
-                  style={{ width: "15px", height: "15px", cursor: "pointer" }}
+                  className="admin-static-16eaffe2f9"
                 />
               </div>
             ),
@@ -967,13 +959,7 @@ export default function DriversPage() {
         const showPhoneSubline = Boolean(phoneStr) && !isPhoneAsName;
         return (
           <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "0.75rem",
-              minWidth: "200px",
-              maxWidth: "300px",
-            }}
+            className="admin-static-971e594f3f"
           >
             <DriverAvatar
               photoUrl={(drv as any).profilePhotoUrl}
@@ -981,51 +967,30 @@ export default function DriversPage() {
               phone={drv.phone}
               size={36}
             />
-            <div style={{ minWidth: 0, flex: 1 }}>
+            <div className="admin-static-8bf370a3ef">
               <div
-                className="font-semibold text-primary"
-                style={{
-                  fontSize: "0.84rem",
-                  lineHeight: 1.3,
-                  whiteSpace: "nowrap",
-                  overflow: "hidden",
-                  textOverflow: "ellipsis",
-                }}
+                className={"admin-static-9aa31840f2 font-semibold text-primary"}
+
                 title={displayName}
               >
                 {displayName}
               </div>
               {(showPhoneSubline || drv.email) && (
                 <div
-                  className="text-muted"
-                  style={{
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: "0.1rem",
-                    marginTop: "0.15rem",
-                    fontSize: "0.73rem",
-                    lineHeight: 1.3,
-                  }}
+                  className={"admin-static-e5c26f37f0 text-muted"}
+
                 >
                   {showPhoneSubline && (
                     <span
-                      className="tabular-nums"
-                      style={{
-                        whiteSpace: "nowrap",
-                        overflow: "hidden",
-                        textOverflow: "ellipsis",
-                      }}
+                      className={"admin-static-eb7edfae5c tabular-nums"}
+
                     >
                       {phoneStr}
                     </span>
                   )}
                   {drv.email && (
                     <span
-                      style={{
-                        whiteSpace: "nowrap",
-                        overflow: "hidden",
-                        textOverflow: "ellipsis",
-                      }}
+                      className="admin-static-eb7edfae5c"
                       title={drv.email}
                     >
                       {drv.email}
@@ -1047,8 +1012,8 @@ export default function DriversPage() {
         if (!hasVehicle) {
           return (
             <span
-              className="text-muted font-medium"
-              style={{ fontSize: "0.78rem", whiteSpace: "nowrap" }}
+              className={"admin-static-8f1b91249e text-muted font-medium"}
+
             >
               Not Assigned
             </span>
@@ -1059,35 +1024,17 @@ export default function DriversPage() {
           .join(" • ");
         return (
           <div
-            style={{
-              display: "flex",
-              flexDirection: "column",
-              alignItems: "flex-start",
-              gap: "0.15rem",
-              minWidth: "130px",
-              maxWidth: "220px",
-            }}
+            className="admin-static-c4978dea76"
           >
             <span
-              className="font-semibold text-primary"
-              style={{
-                fontFamily: "var(--font-mono)",
-                fontSize: "0.78rem",
-                letterSpacing: "0.02em",
-                whiteSpace: "nowrap",
-              }}
+              className={"admin-static-13afbeba96 font-semibold text-primary"}
+
             >
               {drv.vehiclePlate || "Not Assigned"}
             </span>
             <span
-              className="text-muted"
-              style={{
-                fontSize: "0.72rem",
-                whiteSpace: "nowrap",
-                overflow: "hidden",
-                textOverflow: "ellipsis",
-                maxWidth: "100%",
-              }}
+              className={"admin-static-2944ad7977 text-muted"}
+
               title={subText}
             >
               {subText}
@@ -1141,20 +1088,7 @@ export default function DriversPage() {
         const cfg = badgeConfig[status] || badgeConfig.PENDING;
         return (
           <span
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              justifyContent: "center",
-              padding: "0.2rem 0.65rem",
-              borderRadius: "9999px",
-              fontSize: "0.72rem",
-              fontWeight: 600,
-              lineHeight: 1.2,
-              whiteSpace: "nowrap",
-              background: cfg.bg,
-              color: cfg.color,
-              border: `1px solid ${cfg.border}`,
-            }}
+            className="admin-static-564e0f027b" style={{background: cfg.bg, color: cfg.color, border: `1px solid ${cfg.border}`}}
           >
             {cfg.label}
           </span>
@@ -1181,35 +1115,17 @@ export default function DriversPage() {
               : "var(--color-warning)";
         return (
           <div
-            style={{
-              display: "flex",
-              flexDirection: "column",
-              alignItems: "flex-start",
-              gap: "0.15rem",
-              minWidth: "120px",
-              maxWidth: "190px",
-            }}
+            className="admin-static-9f1ac4d444"
           >
             <span
-              style={{
-                fontSize: "0.78rem",
-                fontWeight: 600,
-                color: textColor,
-                whiteSpace: "nowrap",
-              }}
+              className="admin-static-62872b5047" style={{color: textColor}}
             >
               {approvalText}
             </span>
             {drv.latestApproval?.reviewedByName && (
               <span
-                className="text-muted"
-                style={{
-                  fontSize: "0.71rem",
-                  whiteSpace: "nowrap",
-                  overflow: "hidden",
-                  textOverflow: "ellipsis",
-                  maxWidth: "100%",
-                }}
+                className={"admin-static-0aa5b34c88 text-muted"}
+
                 title={`by ${drv.latestApproval.reviewedByName}`}
               >
                 by {drv.latestApproval.reviewedByName}
@@ -1236,50 +1152,23 @@ export default function DriversPage() {
 
         return (
           <div
-            style={{
-              display: "flex",
-              flexDirection: "column",
-              alignItems: "flex-start",
-              gap: "0.15rem",
-              minWidth: "95px",
-              maxWidth: "160px",
-            }}
+            className="admin-static-debc97750f"
           >
             <span
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: "0.375rem",
-                fontSize: "0.76rem",
-                fontWeight: 600,
-                whiteSpace: "nowrap",
-                color: isOnlineRow
+              className="admin-static-81b6e17a0d" style={{color: isOnlineRow
                   ? "var(--color-success)"
-                  : "var(--text-muted)",
-              }}
+                  : "var(--text-muted)"}}
             >
               <span
-                style={{
-                  width: "7px",
-                  height: "7px",
-                  borderRadius: "9999px",
-                  flexShrink: 0,
-                  background: isOnlineRow
+                className="admin-static-783051cb5f" style={{background: isOnlineRow
                     ? "var(--color-success)"
-                    : "var(--text-muted)",
-                }}
+                    : "var(--text-muted)"}}
               />
               {isOnlineRow ? "ONLINE" : "OFFLINE"}
             </span>
             <span
-              className="text-muted"
-              style={{
-                fontSize: "0.71rem",
-                whiteSpace: "nowrap",
-                overflow: "hidden",
-                textOverflow: "ellipsis",
-                maxWidth: "100%",
-              }}
+              className={"admin-static-0aa5b34c88 text-muted"}
+
               title={fleetText}
             >
               {fleetText}
@@ -1296,8 +1185,8 @@ export default function DriversPage() {
       align: "right",
       render: (drv) => (
         <span
-          className="font-semibold text-primary tabular-nums"
-          style={{ fontSize: "0.84rem", whiteSpace: "nowrap" }}
+          className={"admin-static-66e81e0122 font-semibold text-primary tabular-nums"}
+
         >
           ₹{Number(drv.walletBalance || 0).toLocaleString("en-IN")}
         </span>
@@ -1351,8 +1240,8 @@ export default function DriversPage() {
       <main className="admin-page">
         {/* Top Navigation Bar with Back Button and Quick Actions */}
         <div
-          className="module-bar mb-0 justify-between mt-snug"
-          style={{ padding: "0.68rem 1rem" }}
+          className={"admin-static-b757285a5b module-bar mb-0 justify-between mt-snug"}
+
         >
           <div className="flex items-center gap-3 flex-wrap">
             <Button
@@ -1443,8 +1332,8 @@ export default function DriversPage() {
                 <select
                   value={selectedFleetToAssign}
                   onChange={(e) => setSelectedFleetToAssign(e.target.value)}
-                  className="form-input text-xs"
-                  style={{ maxWidth: "170px" }}
+                  className={"admin-static-a475ef0c16 form-input text-xs"}
+
                 >
                   <option value="">Assign to Fleet...</option>
                   {fleetsList
@@ -1577,7 +1466,7 @@ export default function DriversPage() {
           onReasonChange={setReason}
           details={
             actionType === "VERIFY" || actionType === "REACTIVATE" ? (
-              <div className="flex flex-col" style={{ gap: "0.65rem" }}>
+              <div className={"admin-static-9a63ec18c7 flex flex-col"} >
                 {alert?.type === "error" && (
                   <FeedbackBanner type="error" message={alert.message} />
                 )}
@@ -1618,13 +1507,7 @@ export default function DriversPage() {
         <div className="driver-profile-header">
           {/* Driver identity */}
           <div
-            style={{
-              display: "flex",
-              alignItems: "flex-start",
-              gap: "1rem",
-              flex: "1 1 480px",
-              minWidth: 0,
-            }}
+            className="admin-static-052d196dc1"
           >
             <DriverAvatar
               photoUrl={(selectedDriver as any).profilePhotoUrl}
@@ -1633,23 +1516,14 @@ export default function DriversPage() {
               size={56}
             />
 
-            <div style={{ flex: 1, minWidth: 0 }}>
+            <div className="admin-static-7ec51498c9">
               {/* Row 1: Name + Status Badges */}
               <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  flexWrap: "wrap",
-                  gap: "0.5rem",
-                }}
+                className="admin-static-55156536d6"
               >
                 <h1
-                  className="font-bold text-primary m-0"
-                  style={{
-                    fontSize: "1.25rem",
-                    lineHeight: 1.25,
-                    letterSpacing: "-0.02em",
-                  }}
+                  className={"admin-static-a490815445 font-bold text-primary m-0"}
+
                 >
                   {selectedDriver.fullName}
                 </h1>
@@ -1658,48 +1532,21 @@ export default function DriversPage() {
                   size="sm"
                 />
                 <span
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: "0.375rem",
-                    padding: "0.18rem 0.6rem",
-                    borderRadius: "9999px",
-                    fontSize: "0.75rem",
-                    fontWeight: 700,
-                    background: isOnline
+                  className="admin-static-a91eb35b65" style={{background: isOnline
                       ? "var(--color-success-bg)"
-                      : "var(--bg-surface-elevated)",
-                    border: `1px solid ${isOnline ? "var(--color-success-border)" : "var(--border)"}`,
-                    color: isOnline
+                      : "var(--bg-surface-elevated)", border: `1px solid ${isOnline ? "var(--color-success-border)" : "var(--border)"}`, color: isOnline
                       ? "var(--color-success)"
-                      : "var(--text-muted)",
-                  }}
+                      : "var(--text-muted)"}}
                 >
                   <span
-                    style={{
-                      width: "7px",
-                      height: "7px",
-                      borderRadius: "9999px",
-                      background: isOnline
+                    className="admin-static-0569c05838" style={{background: isOnline
                         ? "var(--color-success)"
-                        : "var(--text-muted)",
-                    }}
+                        : "var(--text-muted)"}}
                   />
                   {isOnline ? "ONLINE" : "OFFLINE"}
                 </span>
                 <span
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: "0.3rem",
-                    padding: "0.18rem 0.6rem",
-                    borderRadius: "9999px",
-                    fontSize: "0.75rem",
-                    fontWeight: 600,
-                    background: "var(--support-blue-soft, #eff6ff)",
-                    border: "1px solid var(--support-accent-border, #dbeafe)",
-                    color: "#1d4ed8",
-                  }}
+                  className="admin-static-f220886f82"
                 >
                   {(selectedDriver as any).fleet ? (
                     <>
@@ -1718,17 +1565,7 @@ export default function DriversPage() {
                 </span>
                 {(selectedDriver as any).subscriptionStatus && (
                   <span
-                    style={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      padding: "0.18rem 0.6rem",
-                      borderRadius: "9999px",
-                      fontSize: "0.75rem",
-                      fontWeight: 600,
-                      background: "var(--bg-surface-elevated)",
-                      border: "1px solid var(--border)",
-                      color: "var(--text-secondary)",
-                    }}
+                    className="admin-static-a48f435274"
                   >
                     Sub:{" "}
                     {String((selectedDriver as any).subscriptionStatus).replace(
@@ -1741,23 +1578,11 @@ export default function DriversPage() {
 
               {/* Row 2: Contact & Vehicle Info */}
               <div
-                className="text-secondary"
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  flexWrap: "wrap",
-                  columnGap: "1.25rem",
-                  rowGap: "0.375rem",
-                  marginTop: "0.6rem",
-                  fontSize: "0.8125rem",
-                }}
+                className={"admin-static-7507ce4fa5 text-secondary"}
+
               >
                 <div
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: "0.375rem",
-                  }}
+                  className="admin-static-58a81df61b"
                 >
                   <Phone size={13} color="#2563eb" />
                   <span className="tabular-nums font-medium">
@@ -1765,11 +1590,7 @@ export default function DriversPage() {
                   </span>
                 </div>
                 <div
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: "0.375rem",
-                  }}
+                  className="admin-static-58a81df61b"
                 >
                   <Mail size={13} color="#2563eb" />
                   <span>{selectedDriver.email || "No email registered"}</span>
@@ -1777,13 +1598,8 @@ export default function DriversPage() {
                 <button
                   type="button"
                   onClick={() => setIsVehicleDrawerOpen(true)}
-                  className="hover:underline text-left bg-transparent border-0 p-0 cursor-pointer"
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: "0.375rem",
-                    fontSize: "0.8125rem",
-                  }}
+                  className={"admin-static-5aea3cb6b4 hover:underline text-left bg-transparent border-0 p-0 cursor-pointer"}
+
                   title="View Vehicle & Compliance Details"
                 >
                   <Car size={13} color="#2563eb" />
@@ -1802,25 +1618,11 @@ export default function DriversPage() {
 
               {/* Row 3: Joining & Approval Metadata */}
               <div
-                className="text-muted"
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  flexWrap: "wrap",
-                  columnGap: "1.25rem",
-                  rowGap: "0.375rem",
-                  marginTop: "0.7rem",
-                  paddingTop: "0.65rem",
-                  borderTop: "1px solid var(--border)",
-                  fontSize: "0.75rem",
-                }}
+                className={"admin-static-298bfdb710 text-muted"}
+
               >
                 <div
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: "0.375rem",
-                  }}
+                  className="admin-static-58a81df61b"
                 >
                   <Calendar size={12} color="#2563eb" />
                   <span>
@@ -1839,11 +1641,7 @@ export default function DriversPage() {
                   </span>
                 </div>
                 <div
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: "0.375rem",
-                  }}
+                  className="admin-static-58a81df61b"
                 >
                   <UserCheck size={12} color="var(--color-success)" />
                   <span>
@@ -1854,11 +1652,7 @@ export default function DriversPage() {
                   </span>
                 </div>
                 <div
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: "0.375rem",
-                  }}
+                  className="admin-static-58a81df61b"
                 >
                   <Clock size={12} color="#2563eb" />
                   <span>
@@ -1888,39 +1682,30 @@ export default function DriversPage() {
             <button
               type="button"
               onClick={() => setIsTrustDrawerOpen(true)}
-              className="text-left bg-transparent border-0 rounded-lg hover:bg-surface-elevated cursor-pointer transition-colors"
-              style={{ padding: "0.35rem 0.5rem" }}
+              className={"admin-static-13faf5ab73 text-left bg-transparent border-0 rounded-lg hover:bg-surface-elevated cursor-pointer transition-colors"}
+
               title="Click to inspect Trust Score & Offer Acceptance"
             >
               <div
-                className="text-muted uppercase font-bold"
-                style={{ fontSize: "0.6875rem", letterSpacing: "0.06em" }}
+                className={"admin-static-44eed1d9ff text-muted uppercase font-bold"}
+
               >
                 Trust Score
               </div>
               <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "0.375rem",
-                  marginTop: "0.25rem",
-                  fontSize: "1.25rem",
-                  fontWeight: 800,
-                  lineHeight: 1.2,
-                  color:
+                className="admin-static-0af35ef447" style={{color:
                     trustScoreVal >= 90
                       ? "var(--color-success)"
                       : trustScoreVal >= 75
                         ? "var(--color-warning)"
-                        : "var(--color-danger)",
-                }}
+                        : "var(--color-danger)"}}
               >
                 <ShieldCheck size={18} />
                 <span className="tabular-nums">{trustScoreVal.toFixed(1)}%</span>
               </div>
               <div
-                className="text-muted"
-                style={{ fontSize: "0.75rem", marginTop: "0.2rem" }}
+                className={"admin-static-8fed83c54e text-muted"}
+
               >
                 {(selectedDriver.acceptanceRate ?? 100).toFixed(0)}% acceptance
               </div>
@@ -1930,23 +1715,18 @@ export default function DriversPage() {
             <button
               type="button"
               onClick={() => setIsTrustDrawerOpen(true)}
-              className="text-left bg-transparent border-0 rounded-lg hover:bg-surface-elevated cursor-pointer transition-colors"
-              style={{ padding: "0.35rem 0.5rem" }}
+              className={"admin-static-13faf5ab73 text-left bg-transparent border-0 rounded-lg hover:bg-surface-elevated cursor-pointer transition-colors"}
+
               title="Click to inspect Passenger & Corporate Reviews"
             >
               <div
-                className="text-muted uppercase font-bold"
-                style={{ fontSize: "0.6875rem", letterSpacing: "0.06em" }}
+                className={"admin-static-44eed1d9ff text-muted uppercase font-bold"}
+
               >
                 Driver Rating
               </div>
               <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "0.2rem",
-                  marginTop: "0.25rem",
-                }}
+                className="admin-static-a49d396a78"
               >
                 {[1, 2, 3, 4, 5].map((starIdx) => (
                   <Star
@@ -1965,15 +1745,15 @@ export default function DriversPage() {
                   />
                 ))}
                 <span
-                  className="font-extrabold text-primary tabular-nums"
-                  style={{ fontSize: "1.125rem", marginLeft: "0.35rem", lineHeight: 1.2 }}
+                  className={"admin-static-a023a42516 font-extrabold text-primary tabular-nums"}
+
                 >
                   {ratingVal.toFixed(1)}
                 </span>
               </div>
               <div
-                className="text-muted"
-                style={{ fontSize: "0.75rem", marginTop: "0.2rem" }}
+                className={"admin-static-8fed83c54e text-muted"}
+
               >
                 {selectedDriver.ratingCount ?? 0} passenger reviews
               </div>
@@ -2086,8 +1866,8 @@ export default function DriversPage() {
             </div>
 
             <div
-              className="grid gap-3"
-              style={{ gridTemplateColumns: "1fr 1fr" }}
+              className={"admin-static-9430410d62 grid gap-3"}
+
             >
               <div>
                 <label className="form-label">Vehicle Plate Number</label>
@@ -2315,7 +2095,7 @@ export default function DriversPage() {
               accentColor={card.accentColor}
               active={card.active}
               onClick={card.onClick}
-              style={{ height: "100%" }}
+              className="admin-static-26ecbf76a0"
             />
           ))}
         </div>
@@ -2336,41 +2116,15 @@ export default function DriversPage() {
 
       {/* Search, Category & Filter Action Bar */}
       <div
-        style={{
-          background: "var(--bg-card, #ffffff)",
-          border: "1px solid var(--border, #e2e8f0)",
-          borderRadius: "12px",
-          padding: "0.75rem 1rem",
-          boxShadow: "var(--shadow-xs)",
-          display: "flex",
-          flexWrap: "wrap",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: "0.75rem",
-          marginBottom: "0.875rem",
-        }}
+        className="admin-static-3af18e6789"
       >
         <div
-          style={{
-            display: "flex",
-            flexWrap: "wrap",
-            alignItems: "center",
-            gap: "0.55rem",
-            flex: "1 1 560px",
-            minWidth: 0,
-          }}
+          className="admin-static-8d6f401cc1"
         >
-          <div className="relative" style={{ flex: "1 1 210px", maxWidth: "280px" }}>
+          <div className={"admin-static-dec033de21 relative"} >
             <Search
               size={14}
-              style={{
-                position: "absolute",
-                left: "0.75rem",
-                top: "50%",
-                transform: "translateY(-50%)",
-                color: "var(--text-muted)",
-                pointerEvents: "none",
-              }}
+              className="admin-static-5190f8d97e"
             />
             <input
               type="text"
@@ -2378,8 +2132,8 @@ export default function DriversPage() {
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search name, phone, email, plate..."
               aria-label="Search drivers"
-              className="form-input text-xs"
-              style={{ paddingLeft: "2.15rem", height: "36px", borderRadius: "8px" }}
+              className={"admin-static-d194d2c32a form-input text-xs"}
+
             />
           </div>
 
@@ -2387,8 +2141,8 @@ export default function DriversPage() {
             value={fleetFilter}
             aria-label="Filter by Driver Category"
             onChange={(e) => setFleetFilter(e.target.value)}
-            className="form-select text-xs"
-            style={{ width: "auto", minWidth: "155px", height: "36px", borderRadius: "8px" }}
+            className={"admin-static-001e0b2aa4 form-select text-xs"}
+
           >
             <option value="ALL">All Driver Categories</option>
             <option value="INDEPENDENT">Independent Drivers</option>
@@ -2407,8 +2161,8 @@ export default function DriversPage() {
               setOnlyPendingWithDocs(false);
               setActiveTab(e.target.value);
             }}
-            className="form-select text-xs"
-            style={{ width: "auto", minWidth: "150px", height: "36px", borderRadius: "8px" }}
+            className={"admin-static-6c0903f899 form-select text-xs"}
+
           >
             {statusTabsWithCounts.map((tab) => (
               <option key={tab.id} value={tab.id}>
@@ -2424,8 +2178,8 @@ export default function DriversPage() {
             value={availabilityFilter}
             aria-label="Filter by Availability"
             onChange={(e) => setAvailabilityFilter(e.target.value)}
-            className="form-select text-xs"
-            style={{ width: "auto", minWidth: "135px", height: "36px", borderRadius: "8px" }}
+            className={"admin-static-9f9e147958 form-select text-xs"}
+
           >
             <option value="ALL">All Availability</option>
             <option value="ONLINE">Online</option>
@@ -2436,8 +2190,8 @@ export default function DriversPage() {
             value={settlementFilter}
             aria-label="Filter by Settlement & Payout status"
             onChange={(e) => setSettlementFilter(e.target.value)}
-            className="form-select text-xs"
-            style={{ width: "auto", minWidth: "165px", height: "36px", borderRadius: "8px" }}
+            className={"admin-static-f52da0c061 form-select text-xs"}
+
           >
             <option value="ALL">All Settlement & Payout</option>
             <option value="PENDING">Settlement: Pending</option>
@@ -2473,16 +2227,11 @@ export default function DriversPage() {
           )}
         </div>
         <div
-          style={{
-            display: "flex",
-            flexWrap: "wrap",
-            alignItems: "center",
-            gap: "0.6rem",
-          }}
+          className="admin-static-9a5ab750b9"
         >
           <span
-            className="text-secondary whitespace-nowrap"
-            style={{ fontSize: "0.75rem", fontWeight: 500, marginRight: "0.25rem" }}
+            className={"admin-static-66203c7b3b text-secondary whitespace-nowrap"}
+
           >
             Showing <strong>{filteredDrivers.length.toLocaleString("en-IN")}</strong> of{" "}
             <strong>{drivers.length.toLocaleString("en-IN")}</strong>
@@ -2514,7 +2263,7 @@ export default function DriversPage() {
               Select
             </Button>
           ) : (
-            <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+            <div className="admin-static-62d18a3e1f">
               <Button
                 type="button"
                 variant="danger"
