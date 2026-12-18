@@ -107,6 +107,8 @@ class FcmService {
 
           if (type == 'PICKUP_NEARBY_100M' ||
               type == 'DROP_NEARBY_100M' ||
+              type == 'STOP_REACHED_100M' ||
+              type == 'POST_OTP_CANCEL_LOCKED' ||
               type == 'TRIP_DRIVER_ARRIVED' ||
               type == 'TRIP_ROUTE_UPDATED' ||
               type == 'TRIP_ASSIGNED' ||

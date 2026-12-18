@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/utils/app_toast.dart';
 import '../../routes/app_routes.dart';
 import '../../services/user_service.dart';
+import '../../user/requirements/models/cab_cart_item.dart';
 import '../../user/requirements/widgets/select_route_sub_bottom_sheet.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_radius.dart';
@@ -46,6 +47,7 @@ class _TripAddressEditorSheetState extends State<TripAddressEditorSheet> {
   late String _dropAddress;
   late double _dropLat;
   late double _dropLng;
+  List<StopLocation> _stops = const [];
   int? _selectedRouteDistanceMeters;
   String? _selectedRouteSummary;
 
@@ -79,6 +81,18 @@ class _TripAddressEditorSheetState extends State<TripAddressEditorSheet> {
     _dropAddress = ((rawDrop is Map ? rawDrop['address'] : null) ?? t['dropAddress'] ?? req?['dropAddress'] ?? '').toString();
     _dropLat = (((rawDrop is Map ? rawDrop['latitude'] : null) ?? t['dropLat'] ?? req?['dropLat']) as num?)?.toDouble() ?? 0.0;
     _dropLng = (((rawDrop is Map ? rawDrop['longitude'] : null) ?? t['dropLng'] ?? req?['dropLng']) as num?)?.toDouble() ?? 0.0;
+
+    final rawCustomStops = (t['customRouteStops'] is List ? t['customRouteStops'] as List : const []);
+    final rawWaypoints = rawCustomStops.length > 1
+        ? rawCustomStops.sublist(0, rawCustomStops.length - 1)
+        : (t['waypoints'] is List
+            ? t['waypoints'] as List
+            : (req?['waypoints'] is List ? req!['waypoints'] as List : const []));
+    _stops = rawWaypoints
+        .whereType<Map>()
+        .map((m) => StopLocation.fromJson(Map<String, dynamic>.from(m)))
+        .where((s) => s.address.trim().isNotEmpty || (s.latitude != 0.0 && s.longitude != 0.0))
+        .toList();
   }
 
   Future<void> _pickAddress({required bool isPickup}) async {
@@ -97,6 +111,7 @@ class _TripAddressEditorSheetState extends State<TripAddressEditorSheet> {
           initialDropAddress: _dropAddress,
           initialDropLat: _dropLat,
           initialDropLng: _dropLng,
+          initialStops: _stops,
           initialSelectedRouteDistanceMeters: _selectedRouteDistanceMeters,
           initialRouteSummary: _selectedRouteSummary,
         ),

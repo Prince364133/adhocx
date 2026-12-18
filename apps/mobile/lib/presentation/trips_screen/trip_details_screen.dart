@@ -236,13 +236,18 @@ class _TripDetailsScreenState extends State<TripDetailsScreen> {
     final dLat = (trip['dropLocation']?['latitude'] as num?)?.toDouble() ?? (req['dropLat'] as num?)?.toDouble() ?? 0.0;
     final dLng = (trip['dropLocation']?['longitude'] as num?)?.toDouble() ?? (req['dropLng'] as num?)?.toDouble() ?? 0.0;
 
-    final targetLat = dropoff != null
-        ? (dropoff['latitude'] as num?)?.toDouble() ?? 0.0
+    final pendingStop = (dropoff == null && isDropTarget)
+        ? TripGeofenceHelper.nextPendingStop(trip, liveLat: _driverLat, liveLng: _driverLng)
+        : null;
+    final effectiveDrop = dropoff ?? pendingStop;
+
+    final targetLat = effectiveDrop != null
+        ? (effectiveDrop['latitude'] as num?)?.toDouble() ?? 0.0
         : isDropTarget ? dLat : pLat;
-    final targetLng = dropoff != null
-        ? (dropoff['longitude'] as num?)?.toDouble() ?? 0.0
+    final targetLng = effectiveDrop != null
+        ? (effectiveDrop['longitude'] as num?)?.toDouble() ?? 0.0
         : isDropTarget ? dLng : pLng;
-    final targetAddress = dropoff?['address'] ?? (isDropTarget
+    final targetAddress = effectiveDrop?['address'] ?? (isDropTarget
         ? (trip['dropLocation']?['address'] ?? req['dropAddress'] ?? 'Drop Location')
         : (trip['pickupLocation']?['address'] ?? req['pickupAddress'] ?? 'Pickup Location'));
 

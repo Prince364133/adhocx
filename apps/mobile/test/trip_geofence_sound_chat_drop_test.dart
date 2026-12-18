@@ -188,6 +188,40 @@ void main() {
       };
       expect(TripGeofenceHelper.canVendorCancelTrip(postOtpOutside), isFalse);
     });
+
+    test('nextPendingStop advances from Stop 1 to Stop 2 to Final Drop as 100m arrivals arrive', () {
+      final multiStopTrip = {
+        ...baseTrip,
+        'status': 'IN_PROGRESS',
+        'customRouteStops': [
+          {'latitude': 17.432, 'longitude': 78.395, 'address': 'Stop 1 - Cyber Towers'},
+          {'latitude': 17.425, 'longitude': 78.412, 'address': 'Stop 2 - Jubilee Hills'},
+          {'latitude': dropLat, 'longitude': dropLng, 'address': 'Final Drop - Banjara Hills'},
+        ],
+      };
+
+      expect(TripGeofenceHelper.nextPendingStop(multiStopTrip)?['address'], 'Stop 1 - Cyber Towers');
+
+      final afterStop1 = {
+        ...multiStopTrip,
+        'customRouteStops': [
+          {'latitude': 17.432, 'longitude': 78.395, 'address': 'Stop 1 - Cyber Towers', 'reachedAt': '2026-12-18T10:15:00Z'},
+          {'latitude': 17.425, 'longitude': 78.412, 'address': 'Stop 2 - Jubilee Hills'},
+          {'latitude': dropLat, 'longitude': dropLng, 'address': 'Final Drop - Banjara Hills'},
+        ],
+      };
+      expect(TripGeofenceHelper.nextPendingStop(afterStop1)?['address'], 'Stop 2 - Jubilee Hills');
+
+      final afterAll = {
+        ...multiStopTrip,
+        'customRouteStops': [
+          {'latitude': 17.432, 'longitude': 78.395, 'address': 'Stop 1 - Cyber Towers', 'reachedAt': '2026-12-18T10:15:00Z'},
+          {'latitude': 17.425, 'longitude': 78.412, 'address': 'Stop 2 - Jubilee Hills', 'reachedAt': '2026-12-18T10:25:00Z'},
+          {'latitude': dropLat, 'longitude': dropLng, 'address': 'Final Drop - Banjara Hills', 'reachedAt': '2026-12-18T10:35:00Z'},
+        ],
+      };
+      expect(TripGeofenceHelper.nextPendingStop(afterAll), isNull);
+    });
   });
 
   group('Drop Location Visibility Before OTP & 100m Button Gating UI', () {

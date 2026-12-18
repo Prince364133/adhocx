@@ -980,8 +980,12 @@ class GlobalDispatchOverlayService {
       case 'TRIP_GEOFENCE_UPDATE':
       case 'PICKUP_NEARBY_100M':
       case 'DROP_NEARBY_100M':
+      case 'STOP_REACHED_100M':
       case 'POST_OTP_CANCEL_LOCKED':
       case 'TRIP_ROUTE_UPDATED':
+        if (event == 'STOP_REACHED_100M') {
+          DriverService.instance.notifyTripChanged(tripId: payload['tripId']?.toString());
+        }
         emitTripRealtimeEvent(event, payload);
         if (event == 'TRIP_ROUTE_UPDATED') {
           final updatedTripId = payload['tripId']?.toString();
@@ -1032,6 +1036,7 @@ class GlobalDispatchOverlayService {
           'WALLET_UPDATE',
           'PICKUP_NEARBY_100M',
           'DROP_NEARBY_100M',
+          'STOP_REACHED_100M',
           'TRIP_ROUTE_UPDATED',
           'TRIP_DRIVER_ARRIVED',
           'TRIP_CANCELLED',

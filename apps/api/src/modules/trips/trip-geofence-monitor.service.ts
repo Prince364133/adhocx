@@ -425,6 +425,11 @@ export class TripGeofenceMonitorService implements OnModuleInit, OnModuleDestroy
           })
           .catch(() => undefined);
 
+        const updatedStopStatuses = computeTripGeofenceStatus(trip, { latitude, longitude }).stopStatuses?.map((s) => ({
+          ...s,
+          withinRadius: Boolean(s.reachedAt) || (hasAcceptableAccuracy && s.withinRadius),
+        }));
+
         const driverName = trip.driver?.fullName || 'Your driver';
         for (const reached of newlyReached) {
           stopReachedTriggered.push(reached);
@@ -462,6 +467,7 @@ export class TripGeofenceMonitorService implements OnModuleInit, OnModuleDestroy
               radiusMeters: radiusM,
               reachedAt: now.toISOString(),
               customRouteStops: nextStops,
+              ...(updatedStopStatuses?.length ? { stopStatuses: updatedStopStatuses } : {}),
             };
 
             const nextStop = nextStops[reached.stopIndex + 1];

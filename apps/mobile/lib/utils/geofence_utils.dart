@@ -161,4 +161,24 @@ class TripGeofenceHelper {
     }
     return result;
   }
+
+  /// Returns the next unreached stop (intermediate first, then final drop) with valid
+  /// coordinates for turn-by-turn navigation, or null when all stops are reached / none exist.
+  static Map<String, dynamic>? nextPendingStop(
+    Map<String, dynamic> trip, {
+    double? liveLat,
+    double? liveLng,
+  }) {
+    final stops = stopStatuses(trip, liveLat: liveLat, liveLng: liveLng);
+    for (final stop in stops) {
+      final reachedAt = stop['reachedAt']?.toString().trim() ?? '';
+      if (reachedAt.isNotEmpty) continue;
+      final lat = _toDouble(stop['latitude']);
+      final lng = _toDouble(stop['longitude']);
+      if (lat != null && lng != null && !(lat == 0.0 && lng == 0.0)) {
+        return stop;
+      }
+    }
+    return null;
+  }
 }

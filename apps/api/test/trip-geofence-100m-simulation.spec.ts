@@ -668,6 +668,9 @@ describe('100m Geofence, Tracking Job & Address Re-Pricing Simulation', () => {
           stopIndex: 0,
           stopNumber: 1,
           address: STOP1.address,
+          stopStatuses: expect.arrayContaining([
+            expect.objectContaining({ index: 0, withinRadius: true }),
+          ]),
         }),
       );
       expect(notifications.sendPushToUser).toHaveBeenCalledWith(
@@ -681,6 +684,17 @@ describe('100m Geofence, Tracking Job & Address Re-Pricing Simulation', () => {
           body: expect.stringContaining(STOP2.address),
         }),
       );
+
+      // Driver at Stop 1 (>100m from final drop) is STILL blocked from completing the trip early
+      await expect(
+        tripsService.completeTrip(dbState.trip.id, 'usr-drv-sim-1', {
+          currentLocation: {
+            latitude: offsetNorthMeters(STOP1.latitude, 20),
+            longitude: STOP1.longitude,
+          },
+          accuracyM: 8,
+        }),
+      ).rejects.toThrow(BadRequestException);
 
       // Repeat ping inside Stop 1 radius: deduped (does NOT fire STOP_REACHED_100M again)
       notifications.emitEvent.mockClear();
@@ -737,6 +751,16 @@ describe('100m Geofence, Tracking Job & Address Re-Pricing Simulation', () => {
           ]),
         }),
       );
+
+      // Now within 100m of Final Drop -> completeTrip succeeds cleanly
+      const completed = await tripsService.completeTrip(dbState.trip.id, 'usr-drv-sim-1', {
+        currentLocation: {
+          latitude: offsetNorthMeters(DROP.lat, 35),
+          longitude: DROP.lng,
+        },
+        accuracyM: 6,
+      });
+      expect(completed.status).toBe(TripStatus.COMPLETED);
     });
 
     it('serializes concurrent GPS pings per tripId so Stop 1 alerts never double-fire', async () => {
