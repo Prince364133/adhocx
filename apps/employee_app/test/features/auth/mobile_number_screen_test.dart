@@ -214,13 +214,12 @@ void main() {
       );
     });
 
-    testWidgets('verifies OTP and navigates to employee home', (tester) async {
+    testWidgets('verifies OTP on completion and navigates to employee home',
+        (tester) async {
       await pumpScreen(tester);
       await enterPhone(tester, '9876543210');
       await requestOtp(tester);
       await tester.enterText(otpField(), '123456');
-      await tester.pump(const Duration(milliseconds: 300));
-      await tester.tap(find.widgetWithText(ElevatedButton, 'Sign in'));
       await tester.pumpAndSettle();
 
       expect(repository.verifiedCodes, ['123456']);
@@ -237,8 +236,6 @@ void main() {
       await enterPhone(tester, '9876543210');
       await requestOtp(tester);
       await tester.enterText(otpField(), '000000');
-      await tester.pump(const Duration(milliseconds: 300));
-      await tester.tap(find.widgetWithText(ElevatedButton, 'Sign in'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
@@ -314,7 +311,7 @@ void main() {
     });
 
     testWidgets(
-        'tapping Sign in for an unregistered number with random OTP shows user not found',
+        'submitting random OTP for an unregistered number shows user not found',
         (tester) async {
       await pumpScreen(
         tester,
@@ -324,9 +321,6 @@ void main() {
       );
       await enterPhone(tester, '8096646736');
       await tester.enterText(otpField(), '234123');
-      await tester.pump(const Duration(milliseconds: 300));
-
-      await tester.tap(find.widgetWithText(ElevatedButton, 'Sign in'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
