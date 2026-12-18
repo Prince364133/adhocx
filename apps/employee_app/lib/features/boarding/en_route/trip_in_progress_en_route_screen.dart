@@ -19,7 +19,8 @@ class TripInProgressEnRouteScreen extends StatelessWidget {
       refreshInterval: const Duration(seconds: 15),
       builder: (context, snapshot) {
         final p = EmployeePalette.of(context);
-        final next = (snapshot['nextTrip'] as Map<String, dynamic>?) ?? const {};
+        final next =
+            (snapshot['nextTrip'] as Map<String, dynamic>?) ?? const {};
         final tracking =
             (snapshot['tracking'] as Map<String, dynamic>?) ?? const {};
         final officeDest = next['officeDestination'] as Map?;
@@ -61,11 +62,14 @@ class TripInProgressEnRouteScreen extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(height: AppSpacing.xxl),
-                        EmployeeMapCanvas(
-                          height: 200,
-                          markers: liveTripMapMarkers(snapshot),
-                          etaLabel: 'ETA $eta',
-                          interactive: false,
+                        GestureDetector(
+                          onTap: () => context.push(AppRoutes.tripLiveMapFull),
+                          child: EmployeeMapCanvas(
+                            height: 200,
+                            markers: liveTripMapMarkers(snapshot),
+                            etaLabel: 'ETA $eta',
+                            interactive: false,
+                          ),
                         ),
                         const SizedBox(height: AppSpacing.xxl),
                         AppCard(

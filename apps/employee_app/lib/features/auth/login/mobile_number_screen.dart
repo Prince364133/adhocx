@@ -76,6 +76,20 @@ class _MobileNumberScreenState extends State<MobileNumberScreen> {
       _otpRequested = sent;
       if (sent) _otp = '';
     });
+    if (sent) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('OTP sent successfully')),
+      );
+    }
+  }
+
+  Future<void> _completeOtp(String value) async {
+    setState(() {
+      _otp = value;
+      _otpError = null;
+    });
+    await Future<void>.delayed(Duration.zero);
+    if (mounted) await _signIn();
   }
 
   Future<void> _signIn() async {
@@ -135,9 +149,8 @@ class _MobileNumberScreenState extends State<MobileNumberScreen> {
     final isUserNotFoundError = errorMessage != null &&
         (errorMessage.toLowerCase().contains('not found') ||
             errorMessage.toLowerCase().contains('no account found'));
-    final displayOtpError = isUserNotFoundError
-        ? 'User not found'
-        : (_otpError ?? errorMessage);
+    final displayOtpError =
+        isUserNotFoundError ? 'User not found' : (_otpError ?? errorMessage);
     final hasPhoneFieldError = _phoneError != null || isUserNotFoundError;
     final screenHeight = MediaQuery.sizeOf(context).height;
     final compactLayout = screenHeight <= 700;
@@ -393,10 +406,7 @@ class _MobileNumberScreenState extends State<MobileNumberScreen> {
                               }
                               context.read<EmployeeAuthProvider>().clearError();
                             },
-                            onCompleted: (value) => setState(() {
-                              _otp = value;
-                              _otpError = null;
-                            }),
+                            onCompleted: _completeOtp,
                           ),
                           if (displayOtpError != null) ...[
                             const SizedBox(height: AppSpacing.sm),

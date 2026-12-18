@@ -612,19 +612,25 @@ class _AddressUpdateRequestScreenState
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      _sectionTitle(
-                        Icons.location_on_outlined,
-                        'New address details',
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _sectionTitle(
+                              Icons.location_on_outlined,
+                              'New address details',
+                            ),
+                          ),
+                          TextButton.icon(
+                            onPressed: _openFullMap,
+                            icon: const Icon(
+                              Icons.pin_drop_outlined,
+                              size: 18,
+                            ),
+                            label: const Text('Pin on map'),
+                          ),
+                        ],
                       ),
                       const SizedBox(height: AppSpacing.md),
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: OutlinedButton.icon(
-                          onPressed: _openFullMap,
-                          icon: const Icon(Icons.pin_drop_rounded),
-                          label: const Text('Pin on map'),
-                        ),
-                      ),
                       const SizedBox(height: AppSpacing.md),
                       if (_mapError != null) ...[
                         const SizedBox(height: AppSpacing.sm),
