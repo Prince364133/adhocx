@@ -146,8 +146,7 @@ class _CancelTripRequestScreenState extends State<CancelTripRequestScreen> {
     final dir = (nextTrip?['direction'] ?? '').toString().toUpperCase();
     final isDrop = dir == 'LOGOUT' || dir == 'DROP';
     final displayTime = EmployeeDataProvider.formatDisplayTime(
-      nextTrip?['plannedEta']?.toString() ??
-          nextTrip?['shiftTime']?.toString(),
+      nextTrip?['plannedEta']?.toString() ?? nextTrip?['shiftTime']?.toString(),
     );
     final displayDate = nextTrip?['shiftDate'] != null
         ? EmployeeDataProvider.formatDisplayDate(
@@ -191,8 +190,8 @@ class _CancelTripRequestScreenState extends State<CancelTripRequestScreen> {
               ),
               const SizedBox(height: AppSpacing.xxl),
               AppCard(
-                backgroundColor: AppColors.warningContainer,
-                borderColor: AppColors.warning.withAlpha(90),
+                backgroundColor: p.surfaceElevated,
+                borderColor: p.border,
                 child: ScheduleLegRow(
                   isDrop: isDrop,
                   time: displayTime.isNotEmpty ? displayTime : 'Upcoming',

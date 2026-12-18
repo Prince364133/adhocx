@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:adhocx_employee/routes/app_routes.dart';
 import 'package:adhocx_employee/features/driver/profiles/contact_driver_actions.dart';
 import 'package:adhocx_employee/shared/components/components.dart';
@@ -642,17 +643,29 @@ class _RoutePreviewMap extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = EmployeePalette.of(context);
+    Future<void> openGoogleMaps() async {
+      final destination = officeLabel.trim();
+      if (destination.isEmpty) return;
+      final uri = Uri.parse(
+        'https://www.google.com/maps/dir/?api=1&destination=${Uri.encodeComponent(destination)}',
+      );
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    }
+
     return SizedBox(
       height: 170,
       child: Stack(
         fit: StackFit.expand,
         children: [
-          EmployeeMapCanvas(
-            height: 170,
-            markers: markers,
-            interactive: false,
-            etaLabel: etaLabel,
-            borderRadius: 0,
+          GestureDetector(
+            onTap: onExpand,
+            child: EmployeeMapCanvas(
+              height: 170,
+              markers: markers,
+              interactive: false,
+              etaLabel: etaLabel,
+              borderRadius: 0,
+            ),
           ),
           Positioned(
             left: AppSpacing.md,
@@ -694,6 +707,20 @@ class _RoutePreviewMap extends StatelessWidget {
                 icon: Icon(Icons.open_in_full_rounded, color: p.textPrimary),
                 visualDensity: VisualDensity.compact,
               ),
+            ),
+          ),
+          Positioned(
+            right: AppSpacing.md,
+            top: 56,
+            child: TextButton.icon(
+              onPressed: openGoogleMaps,
+              style: TextButton.styleFrom(
+                backgroundColor: p.surface,
+                foregroundColor: p.accent,
+                visualDensity: VisualDensity.compact,
+              ),
+              icon: const Icon(Icons.navigation_rounded, size: 18),
+              label: const Text('Navigate'),
             ),
           ),
           Positioned(

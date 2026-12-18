@@ -74,8 +74,7 @@ class _AddressLocationPickerScreenState
     });
     final query = _searchController.text.trim();
     if (query.length < 3) return;
-    _searchTimer =
-        Timer(const Duration(milliseconds: 350), _loadSuggestions);
+    _searchTimer = Timer(const Duration(milliseconds: 350), _loadSuggestions);
   }
 
   Future<void> _loadSuggestions() async {
@@ -139,15 +138,12 @@ class _AddressLocationPickerScreenState
     final result = await widget.repository.addressPlaceDetails(
       placeId: suggestion['placeId']?.toString() ?? '',
     );
-    final latitude =
-        double.tryParse(result['latitude']?.toString() ?? '');
-    final longitude =
-        double.tryParse(result['longitude']?.toString() ?? '');
+    final latitude = double.tryParse(result['latitude']?.toString() ?? '');
+    final longitude = double.tryParse(result['longitude']?.toString() ?? '');
     if (latitude == null || longitude == null) return;
     if (!mounted) return;
     setState(() {
-      _searchAddress =
-          result['formattedAddress']?.toString() ??
+      _searchAddress = result['formattedAddress']?.toString() ??
           suggestion['description']?.toString();
     });
     await _moveTo(LatLng(latitude, longitude));
@@ -191,9 +187,10 @@ class _AddressLocationPickerScreenState
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _circleButton(
-                  Icons.arrow_back_rounded,
-                  () => Navigator.of(context).maybePop(),
+                IconButton(
+                  tooltip: 'Back',
+                  onPressed: () => Navigator.of(context).maybePop(),
+                  icon: const Icon(Icons.arrow_back_rounded),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
@@ -213,8 +210,7 @@ class _AddressLocationPickerScreenState
                           ),
                           decoration: InputDecoration(
                             hintText: 'Search location',
-                            prefixIcon:
-                                const Icon(Icons.search_rounded),
+                            prefixIcon: const Icon(Icons.search_rounded),
                             suffixIcon: query.isNotEmpty
                                 ? IconButton(
                                     onPressed: _searchController.clear,
@@ -248,8 +244,7 @@ class _AddressLocationPickerScreenState
                           child: _searching
                               ? const Padding(
                                   padding: EdgeInsets.all(AppSpacing.md),
-                                  child:
-                                      LinearProgressIndicator(),
+                                  child: LinearProgressIndicator(),
                                 )
                               : _suggestions.isEmpty
                                   ? Padding(

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:adhocx_employee/routes/app_routes.dart';
 import 'package:adhocx_employee/shared/components/components.dart';
 import 'package:adhocx_employee/shared/components/map/employee_map_canvas.dart';
 import 'package:adhocx_employee/shared/components/trip/trip_widgets.dart';
@@ -42,11 +44,14 @@ class TripProgressOnTripScreen extends StatelessWidget {
               ),
               child: Column(
                 children: [
-                  EmployeeMapCanvas(
-                    height: 240,
-                    markers: liveTripMapMarkers(snapshot),
-                    etaLabel: 'ETA $eta',
-                    interactive: false,
+                  GestureDetector(
+                    onTap: () => context.push(AppRoutes.tripLiveMapFull),
+                    child: EmployeeMapCanvas(
+                      height: 240,
+                      markers: liveTripMapMarkers(snapshot),
+                      etaLabel: 'ETA $eta',
+                      interactive: false,
+                    ),
                   ),
                   const SizedBox(height: AppSpacing.xl),
                   AppCard(
