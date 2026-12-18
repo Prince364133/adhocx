@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:fluttertoast/fluttertoast.dart';
@@ -10,6 +11,44 @@ import '../networking/api_client.dart';
 /// Automatically formats and extracts user-friendly error messages from ApiExceptions.
 class AppToast {
   AppToast._();
+
+  static OverlayEntry? _activeModalBanner;
+
+  static bool _tryShowAbovePopupRoute(
+    BuildContext context, {
+    required String message,
+    required Color backgroundColor,
+    required IconData icon,
+    required Duration duration,
+  }) {
+    final route = ModalRoute.of(context);
+    if (route is! PopupRoute) return false;
+    final overlay = Overlay.maybeOf(context, rootOverlay: true);
+    if (overlay == null) return false;
+
+    _activeModalBanner?.remove();
+    _activeModalBanner = null;
+
+    late final OverlayEntry entry;
+    entry = OverlayEntry(
+      builder: (_) => _ModalToastOverlayBanner(
+        message: message,
+        backgroundColor: backgroundColor,
+        icon: icon,
+        duration: duration,
+        onDismiss: () {
+          if (_activeModalBanner == entry && entry.mounted) {
+            entry.remove();
+            _activeModalBanner = null;
+          }
+        },
+      ),
+    );
+
+    _activeModalBanner = entry;
+    overlay.insert(entry);
+    return true;
+  }
 
   /// Extracts a clean, human-readable message from exceptions or raw objects.
   static String cleanErrorMessage(dynamic error) {
@@ -190,8 +229,18 @@ class AppToast {
   static void showError(dynamic error, {BuildContext? context}) {
     final message = cleanErrorMessage(error);
 
-    // If context is mounted, also display in-app Material SnackBar for superior UX
+    // If context is inside a modal bottom sheet / dialog, draw above it in rootOverlay;
+    // otherwise use the route's ScaffoldMessenger SnackBar.
     if (context != null && context.mounted) {
+      if (_tryShowAbovePopupRoute(
+        context,
+        message: message,
+        backgroundColor: AppColors.error,
+        icon: Icons.error_outline_rounded,
+        duration: const Duration(seconds: 4),
+      )) {
+        return;
+      }
       try {
         final messenger = ScaffoldMessenger.maybeOf(context);
         if (messenger != null) {
@@ -242,6 +291,15 @@ class AppToast {
   /// Displays a vibrant GREEN notification for success operations.
   static void showSuccess(String message, {BuildContext? context}) {
     if (context != null && context.mounted) {
+      if (_tryShowAbovePopupRoute(
+        context,
+        message: message,
+        backgroundColor: AppColors.accentGreenDark,
+        icon: Icons.check_circle_outline_rounded,
+        duration: const Duration(seconds: 3),
+      )) {
+        return;
+      }
       try {
         final messenger = ScaffoldMessenger.maybeOf(context);
         if (messenger != null) {
@@ -291,6 +349,15 @@ class AppToast {
   /// Displays an AMBER notification for warnings.
   static void showWarning(String message, {BuildContext? context}) {
     if (context != null && context.mounted) {
+      if (_tryShowAbovePopupRoute(
+        context,
+        message: message,
+        backgroundColor: AppColors.warning,
+        icon: Icons.warning_amber_rounded,
+        duration: const Duration(seconds: 3),
+      )) {
+        return;
+      }
       try {
         final messenger = ScaffoldMessenger.maybeOf(context);
         if (messenger != null) {
@@ -349,6 +416,97 @@ class AppToast {
       webBgColor: 'linear-gradient(to right, #4f46e5, #4338ca)',
       webPosition: 'right',
       timeInSecForIosWeb: 3,
+    );
+  }
+}
+
+class _ModalToastOverlayBanner extends StatefulWidget {
+  final String message;
+  final Color backgroundColor;
+  final IconData icon;
+  final Duration duration;
+  final VoidCallback onDismiss;
+
+  const _ModalToastOverlayBanner({
+    required this.message,
+    required this.backgroundColor,
+    required this.icon,
+    required this.duration,
+    required this.onDismiss,
+  });
+
+  @override
+  State<_ModalToastOverlayBanner> createState() => _ModalToastOverlayBannerState();
+}
+
+class _ModalToastOverlayBannerState extends State<_ModalToastOverlayBanner> {
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer(widget.duration, widget.onDismiss);
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final topPad = MediaQuery.viewPaddingOf(context).top;
+    return Positioned(
+      top: topPad + 12,
+      left: 16,
+      right: 16,
+      child: SafeArea(
+        top: false,
+        child: Material(
+          color: Colors.transparent,
+          elevation: 10,
+          borderRadius: BorderRadius.circular(12),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(
+              color: widget.backgroundColor,
+              borderRadius: BorderRadius.circular(12),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.24),
+                  blurRadius: 12,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: Row(
+              children: [
+                Icon(widget.icon, color: Colors.white, size: 20),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    widget.message,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                InkWell(
+                  onTap: widget.onDismiss,
+                  child: const Padding(
+                    padding: EdgeInsets.all(2),
+                    child: Icon(Icons.close_rounded, color: Colors.white, size: 18),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

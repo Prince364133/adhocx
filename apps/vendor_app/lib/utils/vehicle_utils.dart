@@ -15,8 +15,12 @@ class VehicleUtils {
     return raw.trim();
   }
 
-  /// Uses the supplied capacity when available; category codes do not imply seating.
+  /// Uses the supplied capacity when available; Sedans support 4 passengers by default.
   static int getMaxSeats(String? vehicleType, [int? fallbackSeats]) {
+    final normalized = normalizeVehicleCategory(vehicleType);
+    if (normalized == 'SEDAN') {
+      return (fallbackSeats != null && fallbackSeats > 4) ? fallbackSeats : 4;
+    }
     return fallbackSeats ?? 0;
   }
 

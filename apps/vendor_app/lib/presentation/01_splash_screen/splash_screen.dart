@@ -91,31 +91,58 @@ class SplashScreen extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
                           const SizedBox(height: AppSpacing.xl),
-                          RichText(
-                            textAlign: TextAlign.center,
-                            text: TextSpan(
-                              children: [
-                                TextSpan(
-                                  text: 'Adhoc',
-                                  style: AppTypography.display(
-                                    color: isDark ? AppColors.primaryLight : AppColors.primary,
-                                    fontWeight: FontWeight.w900,
-                                    fontSize: 44,
-                                  ),
-                                ),
-                                const TextSpan(
-                                  text: 'X',
-                                  style: TextStyle(
-                                    color: AppColors.brandOrange,
-                                    fontWeight: FontWeight.w900,
-                                    fontSize: 46,
-                                    fontFamily: 'Inter',
-                                  ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 18,
+                              vertical: 10,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(18),
+                              border: Border.all(
+                                color: isDark
+                                    ? AppColors.borderDark
+                                    : AppColors.borderLight,
+                              ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: AppColors.primary.withValues(alpha: 0.14),
+                                  blurRadius: 14,
+                                  offset: const Offset(0, 4),
                                 ),
                               ],
                             ),
+                            child: Image.asset(
+                              'assets/images/adhocx_logo.png',
+                              height: 64,
+                              fit: BoxFit.contain,
+                              errorBuilder: (_, __, ___) => RichText(
+                                textAlign: TextAlign.center,
+                                text: TextSpan(
+                                  children: [
+                                    TextSpan(
+                                      text: 'Adhoc',
+                                      style: AppTypography.display(
+                                        color: AppColors.primary,
+                                        fontWeight: FontWeight.w900,
+                                        fontSize: 44,
+                                      ),
+                                    ),
+                                    const TextSpan(
+                                      text: 'X',
+                                      style: TextStyle(
+                                        color: AppColors.brandOrange,
+                                        fontWeight: FontWeight.w900,
+                                        fontSize: 46,
+                                        fontFamily: 'Inter',
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
                           ),
-                          const SizedBox(height: 6),
+                          const SizedBox(height: 10),
                           Text(
                             'Your ride. Your way.',
                             style: AppTypography.bodyLarge(

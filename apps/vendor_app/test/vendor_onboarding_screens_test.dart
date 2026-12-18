@@ -119,6 +119,7 @@ void main() {
       );
       expect(find.text('Active Requirements'), findsOneWidget);
       expect(find.text('+ Post New Requirement'), findsOneWidget);
+      expect(find.widgetWithText(FloatingActionButton, 'Post Requirement'), findsOneWidget);
       expect(find.text('Recent Requirements'), findsOneWidget);
     });
 

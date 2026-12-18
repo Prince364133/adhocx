@@ -221,7 +221,7 @@ class _UserHomeScreenState extends State<UserHomeScreen> with WidgetsBindingObse
           color: AppColors.primary,
           child: SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.all(AppSpacing.md),
+            padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.md, AppSpacing.md, 96),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -690,6 +690,13 @@ class _UserHomeScreenState extends State<UserHomeScreen> with WidgetsBindingObse
             ),
           ),
         ),
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        backgroundColor: AppColors.primary,
+        foregroundColor: Colors.white,
+        onPressed: () => context.push(AppRoutes.userCreateRequirementScreen),
+        icon: const Icon(Icons.add),
+        label: const Text('Post Requirement', style: TextStyle(fontWeight: FontWeight.bold)),
       ),
     );
   }

@@ -1,13 +1,16 @@
+import 'package:adhocx_vendor/core/utils/app_toast.dart';
 import 'package:adhocx_vendor/core/utils/location_address_utils.dart';
 import 'package:adhocx_vendor/services/user_service.dart';
 import 'package:adhocx_vendor/user/requirements/models/cab_cart_item.dart';
 import 'package:adhocx_vendor/user/requirements/models/fleet_template_model.dart';
 import 'package:adhocx_vendor/user/requirements/requirement_draft_provider.dart';
 import 'package:adhocx_vendor/user/requirements/user_requirements_list_screen.dart';
+import 'package:adhocx_vendor/user/requirements/widgets/add_cab_modal_bottom_sheet.dart';
 import 'package:adhocx_vendor/user/requirements/widgets/batch_requirement_details_modal.dart';
 import 'package:adhocx_vendor/user/requirements/widgets/saved_templates_modal.dart';
 import 'package:adhocx_vendor/user/requirements/widgets/select_route_sub_bottom_sheet.dart';
 import 'package:adhocx_vendor/utils/geofence_utils.dart';
+import 'package:adhocx_vendor/utils/vehicle_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -547,6 +550,102 @@ void main() {
       expect((statuses[1]['distanceMeters'] as int), lessThanOrEqualTo(100));
       expect(statuses[2]['withinRadius'], isFalse);
       expect(statuses[2]['isFinalDrop'], isTrue);
+    });
+
+    test('Sedans always support at least 4 passengers', () {
+      expect(
+        AddCabModalBottomSheet.resolveCategoryMaxSeats({
+          'vehicleType': 'SEDAN',
+          'seatingCapacity': '3',
+          'maxSeats': 3,
+        }),
+        4,
+      );
+      expect(
+        AddCabModalBottomSheet.resolveCategoryMaxSeats({
+          'vehicleType': 'SUV',
+          'seatingCapacity': '6',
+          'maxSeats': 6,
+        }),
+        6,
+      );
+      expect(VehicleUtils.getMaxSeats('SEDAN', 3), 4);
+      expect(VehicleUtils.getMaxSeats('SEDAN'), 4);
+    });
+
+    testWidgets('UserRequirementsListScreen no longer shows a FloatingActionButton', (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: UserRequirementsListScreen(),
+        ),
+      );
+      await tester.pump();
+      expect(find.byType(FloatingActionButton), findsNothing);
+    });
+
+    testWidgets('AddCabModalBottomSheet shows calculating state and renders modal errors above bottom sheet', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => ElevatedButton(
+                onPressed: () {
+                  showModalBottomSheet<void>(
+                    context: context,
+                    isScrollControlled: true,
+                    builder: (_) => AddCabModalBottomSheet(
+                      cabNumber: 1,
+                      existingItem: CabCartItem(
+                        id: 'cab-calc-1',
+                        vehicleType: 'SEDAN',
+                        vehicleLabel: 'Sedan',
+                        passengers: 4,
+                        pickupAddress: 'Mindspace Gate 1, Hyderabad',
+                        pickupLat: 17.4435,
+                        pickupLng: 78.3772,
+                        dropAddress: 'RGIA Airport, Hyderabad',
+                        dropLat: 17.2403,
+                        dropLng: 78.4294,
+                        pickupDate: '2026-12-18',
+                        pickupTime: 'Now (ASAP)',
+                        reportingDateTime: DateTime(2026, 12, 18, 17, 0),
+                        estimatedFare: 800,
+                      ),
+                    ),
+                  );
+                },
+                child: const Text('Open Sheet'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Open Sheet'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+
+      // Scroll to Ride Now and trigger live fare calculation immediately
+      await tester.ensureVisible(find.text('Ride Now'));
+      await tester.tap(find.text('Ride Now'));
+      await tester.pump();
+
+      expect(find.text('Calculating cab fare…'), findsOneWidget);
+      expect(find.text('Calculating Fare…'), findsOneWidget);
+
+      // Verify AppToast.showError on a modal sheet renders in rootOverlay above the bottom sheet (not SnackBar behind it)
+      final sheetContext = tester.element(find.byType(AddCabModalBottomSheet));
+      AppToast.showError(
+        'We are not currently operating in this service area. Our services are currently available for routes up to 60 km.',
+        context: sheetContext,
+      );
+      await tester.pump();
+
+      expect(find.byType(SnackBar), findsNothing);
+      expect(
+        find.text('We are not currently operating in this service area. Our services are currently available for routes up to 60 km.'),
+        findsOneWidget,
+      );
     });
   });
 }

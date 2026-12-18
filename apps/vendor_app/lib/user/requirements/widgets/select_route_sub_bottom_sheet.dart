@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import '../../../core/utils/app_toast.dart';
 import '../../../routes/app_routes.dart';
 import '../../../services/location_service.dart';
 import '../../../shared/theme/app_colors.dart';
@@ -237,8 +238,9 @@ class _SelectRouteSubBottomSheetState extends State<SelectRouteSubBottomSheet> {
 
   Future<void> _addOrEditStop({int? editIndex, bool startOnMap = false}) async {
     if (editIndex == null && _stops.length >= _maxIntermediateStops) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Maximum $_maxIntermediateStops intermediate stops allowed per cab.')),
+      AppToast.showWarning(
+        'Maximum $_maxIntermediateStops intermediate stops allowed per cab.',
+        context: context,
       );
       return;
     }
@@ -321,8 +323,9 @@ class _SelectRouteSubBottomSheetState extends State<SelectRouteSubBottomSheet> {
 
   void _confirm() {
     if (!_hasPickup || !_hasDrop) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please choose both the pickup and the drop location.')),
+      AppToast.showError(
+        'Please choose both the pickup and the drop location.',
+        context: context,
       );
       return;
     }

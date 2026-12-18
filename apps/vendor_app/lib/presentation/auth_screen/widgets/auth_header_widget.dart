@@ -32,28 +32,50 @@ class AuthHeaderWidget extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.xl),
 
-        // Brand Logo (Text-based)
-        RichText(
-          text: TextSpan(
-            children: [
-              TextSpan(
-                text: 'Adhoc',
-                style: AppTypography.display(
-                  color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
-                  fontWeight: FontWeight.w800,
-                  fontSize: 38,
-                ),
-              ),
-              TextSpan(
-                text: 'X',
-                style: const TextStyle(
-                  color: AppColors.brandOrange,
-                  fontWeight: FontWeight.w900,
-                  fontSize: 40,
-                  fontFamily: 'Inter',
-                ),
+        // Brand Logo
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: isDark ? AppColors.borderDark : Colors.grey.shade200,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.primary.withValues(alpha: 0.1),
+                blurRadius: 12,
+                offset: const Offset(0, 3),
               ),
             ],
+          ),
+          child: Image.asset(
+            'assets/images/adhocx_logo.png',
+            height: 58,
+            fit: BoxFit.contain,
+            errorBuilder: (_, __, ___) => RichText(
+              text: TextSpan(
+                children: [
+                  TextSpan(
+                    text: 'Adhoc',
+                    style: AppTypography.display(
+                      color: AppColors.primary,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 38,
+                    ),
+                  ),
+                  const TextSpan(
+                    text: 'X',
+                    style: TextStyle(
+                      color: AppColors.brandOrange,
+                      fontWeight: FontWeight.w900,
+                      fontSize: 40,
+                      fontFamily: 'Inter',
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
         ),
         const SizedBox(height: AppSpacing.md),

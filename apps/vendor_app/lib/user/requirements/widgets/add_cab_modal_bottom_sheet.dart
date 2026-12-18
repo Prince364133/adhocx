@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../core/networking/api_client.dart' show ApiException;
+import '../../../core/utils/app_toast.dart';
 import '../../../services/user_service.dart';
 import '../../../shared/theme/app_colors.dart';
 import '../../../shared/theme/app_radius.dart';
@@ -19,6 +20,28 @@ class AddCabModalBottomSheet extends StatefulWidget {
     this.existingItem,
     required this.cabNumber,
   });
+
+  /// Resolves passenger capacity for a vehicle category tier (Sedans support 4 passengers).
+  static int resolveCategoryMaxSeats(Map<String, dynamic> tier) {
+    final vType = (tier['vehicleType'] as String?)?.trim().toUpperCase() ?? '';
+    final supplied = (tier['maxSeats'] as num?)?.toInt() ??
+        (tier['seats'] as num?)?.toInt();
+    int resolved = 0;
+    if (supplied != null && supplied > 0) {
+      resolved = supplied;
+    } else {
+      final seating = tier['seatingCapacity']?.toString() ?? '';
+      final split = RegExp(r'(\d+)\s*\+\s*(\d+)').firstMatch(seating);
+      if (split != null) {
+        resolved = int.parse(split.group(1)!) + int.parse(split.group(2)!);
+      } else {
+        final numeric = RegExp(r'\d+').firstMatch(seating);
+        resolved = numeric == null ? 0 : int.parse(numeric.group(0)!);
+      }
+    }
+    if (vType == 'SEDAN' && resolved < 4) return 4;
+    return resolved;
+  }
 
   @override
   State<AddCabModalBottomSheet> createState() => _AddCabModalBottomSheetState();
@@ -157,12 +180,18 @@ class _AddCabModalBottomSheetState extends State<AddCabModalBottomSheet> {
             final vType = (t['vehicleType'] as String).toUpperCase();
             final label = t['categoryLabel']?.toString() ?? vType;
             final seating = t['seatingCapacity']?.toString() ?? '';
-            final maxSeats = _categoryCapacity(t);
+            final maxSeats = AddCabModalBottomSheet.resolveCategoryMaxSeats(t);
+            final effectiveSubtitle = (vType == 'SEDAN' &&
+                    RegExp(r'^\s*3(\s*(seats?|passengers?|pax))?\s*$',
+                            caseSensitive: false)
+                        .hasMatch(seating))
+                ? '4 Seats'
+                : seating;
 
             return {
               'id': vType,
               'label': label,
-              'subtitle': seating,
+              'subtitle': effectiveSubtitle,
               'maxSeats': maxSeats,
             };
           }).where((option) => (option['maxSeats'] as int) > 0).toList();
@@ -187,19 +216,6 @@ class _AddCabModalBottomSheetState extends State<AddCabModalBottomSheet> {
     if (mounted) {
       setState(() => _isLoadingCabs = false);
     }
-  }
-
-  int _categoryCapacity(Map<String, dynamic> tier) {
-    final supplied = (tier['maxSeats'] as num?)?.toInt() ??
-        (tier['seats'] as num?)?.toInt();
-    if (supplied != null && supplied > 0) return supplied;
-    final seating = tier['seatingCapacity']?.toString() ?? '';
-    final split = RegExp(r'(\d+)\s*\+\s*(\d+)').firstMatch(seating);
-    if (split != null) {
-      return int.parse(split.group(1)!) + int.parse(split.group(2)!);
-    }
-    final numeric = RegExp(r'\d+').firstMatch(seating);
-    return numeric == null ? 0 : int.parse(numeric.group(0)!);
   }
 
   @override
@@ -276,12 +292,15 @@ class _AddCabModalBottomSheetState extends State<AddCabModalBottomSheet> {
         _quoting = false;
         _quoteError = e.message;
       });
+      AppToast.showError(e.message, context: context);
     } catch (_) {
       if (!mounted || seq != _quoteRequestSeq) return;
+      const errMsg = 'Could not get a price. Check your connection and try again.';
       setState(() {
         _quoting = false;
-        _quoteError = 'Could not get a price. Check your connection and try again.';
+        _quoteError = errMsg;
       });
+      AppToast.showError(errMsg, context: context);
     }
   }
 
@@ -366,6 +385,9 @@ class _AddCabModalBottomSheetState extends State<AddCabModalBottomSheet> {
           '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
       _pickupTime = 'Now (ASAP)';
     });
+    if (_hasRoute) {
+      _refreshLiveFare();
+    }
   }
 
   Future<void> _selectScheduleLater() async {
@@ -395,25 +417,28 @@ class _AddCabModalBottomSheetState extends State<AddCabModalBottomSheet> {
         _pickupTime = (result['pickupTime'] as String?) ?? _pickupTime;
         _reportingDateTime = (result['reportingDateTime'] as DateTime?) ?? _reportingDateTime;
       });
+      if (_hasRoute) {
+        _refreshLiveFare();
+      }
     }
   }
 
   void _saveCab() {
     if (!_hasRoute || _pickupAddress.isEmpty || _dropAddress.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please select both Pickup and Destination locations via "Select Location".'),
-          backgroundColor: AppColors.error,
-        ),
+      AppToast.showError(
+        'Please select both Pickup and Destination locations via "Select Location".',
+        context: context,
       );
       return;
     }
+    if (_quoting) {
+      AppToast.showWarning('Calculating cab fare, please wait a moment…', context: context);
+      return;
+    }
     if (_quote == null || _quote!['quoteId'] == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(_quoteError ?? 'Wait for the price to load before adding the cab.'),
-          backgroundColor: AppColors.error,
-        ),
+      AppToast.showError(
+        _quoteError ?? 'Wait for the price to load before adding the cab.',
+        context: context,
       );
       return;
     }
@@ -1287,7 +1312,126 @@ class _AddCabModalBottomSheetState extends State<AddCabModalBottomSheet> {
                   const SizedBox(height: AppSpacing.lg),
 
                   // ── 7. Fare Summary Preview Card ────────────────────────────
-                  if (!hasRouteSelected || _quote == null)
+                  if (_quoting)
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: AppColors.primary.withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(AppRadius.md),
+                        border: Border.all(color: AppColors.primary.withValues(alpha: 0.35)),
+                      ),
+                      child: Row(
+                        children: [
+                          const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.2,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Calculating cab fare…',
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.bold,
+                                    color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  'Fetching live road distance & tariff rate',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: AppColors.primary.withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(AppRadius.sm),
+                            ),
+                            child: const Text(
+                              'Calculating',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                                color: AppColors.primary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
+                  else if (_quoteError != null)
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: AppColors.error.withValues(alpha: 0.09),
+                        borderRadius: BorderRadius.circular(AppRadius.md),
+                        border: Border.all(color: AppColors.error.withValues(alpha: 0.45)),
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Padding(
+                            padding: EdgeInsets.only(top: 1),
+                            child: Icon(Icons.error_outline_rounded, color: AppColors.error, size: 19),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'Unable to Calculate Fare',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold,
+                                    color: AppColors.error,
+                                  ),
+                                ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  _quoteError!,
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (hasRouteSelected) ...[
+                            const SizedBox(width: 6),
+                            TextButton(
+                              onPressed: _refreshLiveFare,
+                              style: TextButton.styleFrom(
+                                foregroundColor: AppColors.error,
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                minimumSize: Size.zero,
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              ),
+                              child: const Text(
+                                'Retry',
+                                style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    )
+                  else if (!hasRouteSelected || _quote == null)
                     Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
@@ -1330,14 +1474,12 @@ class _AddCabModalBottomSheetState extends State<AddCabModalBottomSheet> {
                                       ),
                                       const SizedBox(height: 2),
                                       Text(
-                                        !hasRouteSelected
-                                            ? 'Select pickup & drop location above to view fare'
-                                            : (_quoting ? 'Getting the price for this route…' : (_quoteError ?? 'No price yet')),
+                                        'Select pickup & drop location above to view fare',
                                         style: TextStyle(
                                           fontSize: 10,
                                           color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight,
                                         ),
-                                        maxLines: 1,
+                                        maxLines: 2,
                                         overflow: TextOverflow.ellipsis,
                                       ),
                                     ],
@@ -1437,9 +1579,20 @@ class _AddCabModalBottomSheetState extends State<AddCabModalBottomSheet> {
               width: double.infinity,
               child: ElevatedButton.icon(
                 onPressed: _quoting ? null : _saveCab,
-                icon: Icon(isEditing ? Icons.save_outlined : Icons.add_shopping_cart_rounded, size: 18),
+                icon: _quoting
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : Icon(isEditing ? Icons.save_outlined : Icons.add_shopping_cart_rounded, size: 18),
                 label: Text(
-                  isEditing ? 'Save Changes' : 'Add Cab to Booking',
+                  _quoting
+                      ? 'Calculating Fare…'
+                      : (isEditing ? 'Save Changes' : 'Add Cab to Booking'),
                   style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
                 ),
                 style: ElevatedButton.styleFrom(

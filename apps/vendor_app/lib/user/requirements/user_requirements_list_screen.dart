@@ -556,13 +556,13 @@ class _UserRequirementsListScreenState extends State<UserRequirementsListScreen>
                                 ),
                               ),
                               const SizedBox(height: AppSpacing.xs),
-                              Text(
-                                'Click "+ Post Requirement" or run a saved template to dispatch cabs.',
-                                textAlign: TextAlign.center,
-                                style: AppTypography.caption(
-                                  color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight,
+                                Text(
+                                  'Tap "+ Post Requirement" on Home or run a saved template to dispatch cabs.',
+                                  textAlign: TextAlign.center,
+                                  style: AppTypography.caption(
+                                    color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight,
+                                  ),
                                 ),
-                              ),
                             ],
                           ),
                         ),
@@ -584,13 +584,6 @@ class _UserRequirementsListScreenState extends State<UserRequirementsListScreen>
             ),
           ],
         ),
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: AppColors.primary,
-        foregroundColor: Colors.white,
-        onPressed: () => context.push(AppRoutes.userCreateRequirementScreen),
-        icon: const Icon(Icons.add),
-        label: const Text('Post Requirement', style: TextStyle(fontWeight: FontWeight.bold)),
       ),
     );
   }
