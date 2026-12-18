@@ -91,6 +91,9 @@ Served by `FleetController` and `FleetAdminOperationsController` (`JwtAuthGuard`
 | `PATCH` | `/api/v1/admin/fleets/payouts/:payoutId` | Transition payout (`REQUESTED -> UNDER_REVIEW -> APPROVED -> SETTLED` or `REJECTED` with reason) + notify fleet | `ProcessFleetPayoutDto` |
 | `GET` | `/api/v1/admin/fleets/:fleetId/shortfalls` | List minimum-trip guarantee shortfall records for a fleet | — |
 | `POST` | `/api/v1/admin/fleets/:fleetId/shortfalls` | Record shortfall claim (`shortfallTrips` computed cleanly) + notify fleet | `CreateFleetShortfallDto` |
+| `GET` | `/api/v1/admin/fleets/bank-accounts` | List submitted Fleet Portal bank accounts for Admin Verification Center | — |
+| `GET` | `/api/v1/admin/fleets/:fleetId/bank-account` | Get submitted bank account & verification status for a fleet | `FleetBankAccountDto` |
+| `POST` | `/api/v1/admin/fleets/:fleetId/bank-account/verify` | Approve, Digio-verify, or reject a fleet bank account for payouts | `AdminVerifyFleetBankDto` |
 | `GET` | `/api/v1/admin/fleets/support/tickets` | List Fleet Portal support tickets & queue metrics | `AdminFleetSupportQueryDto` |
 | `GET` | `/api/v1/admin/fleets/support/tickets/:ticketId` | Get ticket conversation & signed attachment URLs | — |
 | `POST` | `/api/v1/admin/fleets/support/tickets/:ticketId/reply` | Post Admin support reply + notify fleet (blocked when `CLOSED`) | `AdminReplyFleetSupportDto` |

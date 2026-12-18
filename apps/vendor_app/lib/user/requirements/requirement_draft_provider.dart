@@ -379,11 +379,28 @@ class RequirementDraftProvider extends ChangeNotifier {
   // ── Multi-Cab Cart / Booking Manifest ─────────────────────────────────────
   final List<CabCartItem> _cabs = [];
   String _cartName = 'Corporate Fleet Manifest';
+  String? _editingTemplateId;
+  DateTime? _editingTemplateCreatedAt;
+  DateTime? _editingTemplateLastRunAt;
+  String? _editingTemplateNotes;
 
   List<CabCartItem> get cabs => List.unmodifiable(_cabs);
   int get totalCabsCount => _cabs.length;
   bool get hasCabs => _cabs.isNotEmpty;
   String get cartName => _cartName;
+  String? get editingTemplateId => _editingTemplateId;
+  DateTime? get editingTemplateCreatedAt => _editingTemplateCreatedAt;
+  DateTime? get editingTemplateLastRunAt => _editingTemplateLastRunAt;
+  String? get editingTemplateNotes => _editingTemplateNotes;
+  bool get isEditingTemplate => _editingTemplateId != null;
+
+  void clearEditingTemplate() {
+    _editingTemplateId = null;
+    _editingTemplateCreatedAt = null;
+    _editingTemplateLastRunAt = null;
+    _editingTemplateNotes = null;
+    notifyListeners();
+  }
 
   void setCartName(String name) {
     _cartName = name.trim().isNotEmpty ? name.trim() : 'Corporate Fleet Manifest';
@@ -422,6 +439,26 @@ class RequirementDraftProvider extends ChangeNotifier {
   void clearCart() {
     _cabs.clear();
     _cartName = 'Corporate Fleet Manifest';
+    _editingTemplateId = null;
+    _editingTemplateCreatedAt = null;
+    _editingTemplateLastRunAt = null;
+    _editingTemplateNotes = null;
+    notifyListeners();
+  }
+
+  /// Loads a saved template into the manifest builder specifically for editing.
+  void loadTemplateForEditing(FleetTemplate template) {
+    _cabs.clear();
+    _cartName = template.name;
+    _editingTemplateId = template.id;
+    _editingTemplateCreatedAt = template.createdAt;
+    _editingTemplateLastRunAt = template.lastRunAt;
+    _editingTemplateNotes = template.notes;
+
+    for (int i = 0; i < template.cabs.length; i++) {
+      final item = template.cabs[i];
+      _cabs.add(item.copyWith(id: 'cab_${DateTime.now().millisecondsSinceEpoch}_$i', isExpanded: false));
+    }
     notifyListeners();
   }
 
@@ -430,6 +467,10 @@ class RequirementDraftProvider extends ChangeNotifier {
   void loadCartFromTemplate(FleetTemplate template, {bool adjustToToday = true}) {
     _cabs.clear();
     _cartName = template.name;
+    _editingTemplateId = null;
+    _editingTemplateCreatedAt = null;
+    _editingTemplateLastRunAt = null;
+    _editingTemplateNotes = null;
 
     final targetDate = DateTime.now();
     for (int i = 0; i < template.cabs.length; i++) {

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import '../../core/utils/location_address_utils.dart';
 import '../../routes/app_routes.dart';
 import '../../services/user_service.dart';
 import '../../shared/theme/app_colors.dart';
@@ -141,10 +142,8 @@ class _UserTripHistoryScreenState extends State<UserTripHistoryScreen> {
   Widget _buildTripCard(BuildContext context, Map<String, dynamic> t, bool isDark) {
     final status = (t['status'] ?? 'COMPLETED').toString();
     final tripCode = t['tripCode'] ?? t['id'] ?? 'TRP-LIVE';
-    final pickup = t['pickupLocation'] as Map<String, dynamic>?;
-    final drop = t['dropLocation'] as Map<String, dynamic>?;
-    final pickupAddr = pickup?['address'] ?? 'Pickup Location';
-    final dropAddr = drop?['address'] ?? 'Drop Location';
+    final pickupAddr = LocationAddressUtils.extractAddress(t, isPickup: true, fallback: 'Pickup unavailable');
+    final dropAddr = LocationAddressUtils.extractAddress(t, isPickup: false, fallback: 'Drop unavailable');
 
     Color badgeColor = AppColors.success;
     if (status == 'IN_PROGRESS' || status == 'ARRIVED' || status == 'ACCEPTED') badgeColor = AppColors.primary;
@@ -177,7 +176,15 @@ class _UserTripHistoryScreenState extends State<UserTripHistoryScreen> {
                 children: [
                   Text(tripCode.toString(), style: AppTypography.caption(color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 2),
-                  Text('$pickupAddr → $dropAddr', maxLines: 1, overflow: TextOverflow.ellipsis, style: AppTypography.caption(color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight, fontSize: 11)),
+                  Text(
+                    'Pickup: $pickupAddr • Drop: $dropAddr',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.caption(
+                      color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight,
+                      fontSize: 11,
+                    ),
+                  ),
                 ],
               ),
             ),

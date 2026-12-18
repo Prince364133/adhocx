@@ -143,7 +143,9 @@ export const VerificationReviewModal: React.FC<VerificationReviewModalProps> = (
   const [failedThumbKeys, setFailedThumbKeys] = useState<Record<string, boolean>>({});
 
   const targetId = target?.id;
+  const targetEntityId = target?.entityId;
   const targetEntityType = target?.entityType;
+  const targetBankOwnerType = target?.bankOwnerType;
 
   useEffect(() => {
     setPreviewZoom(1);
@@ -157,6 +159,21 @@ export const VerificationReviewModal: React.FC<VerificationReviewModalProps> = (
     setOverrideReason(initialOverrideReason);
     setPreviewIdx(null);
     setFailedThumbKeys({});
+
+    if (targetEntityType === "BANK") {
+      if (targetBankOwnerType === "DRIVER" && targetEntityId) {
+        setLoadingDetail(true);
+        adminApi
+          .getDriverDetails(targetEntityId)
+          .then((detail) => setDriverDetail(detail))
+          .catch(() => setDriverDetail(null))
+          .finally(() => setLoadingDetail(false));
+      } else {
+        setDriverDetail(null);
+        setLoadingDetail(false);
+      }
+      return;
+    }
 
     if (targetEntityType === "DRIVER") {
       setLoadingDetail(true);
@@ -176,7 +193,14 @@ export const VerificationReviewModal: React.FC<VerificationReviewModalProps> = (
       setDriverDetail(null);
       setLoadingDetail(false);
     }
-  }, [isOpen, targetId, targetEntityType, initialOverrideReason]);
+  }, [
+    isOpen,
+    targetId,
+    targetEntityId,
+    targetEntityType,
+    targetBankOwnerType,
+    initialOverrideReason,
+  ]);
 
   const effectiveDocs = useMemo<DriverKycDocument[]>(() => {
     if (!target) return [];
@@ -420,6 +444,65 @@ export const VerificationReviewModal: React.FC<VerificationReviewModalProps> = (
           key: doc.documentType || `VEHICLE_DOC_${idx}`,
           label: doc.title || doc.documentType || `Document ${idx + 1}`,
           category: "VEHICLE_DOC",
+          kind: "DOCUMENT",
+          document: doc,
+          docIndex: idx,
+        });
+      });
+    } else if (target.entityType === "BANK") {
+      entries.push({
+        key: "BENEFICIARY",
+        label: "Beneficiary",
+        category: "BANK_DETAILS",
+        kind: "FIELD",
+        value: target.organizationName || target.name || "Not provided",
+      });
+      entries.push({
+        key: "ACCOUNT_HOLDER_NAME",
+        label: "Account Holder Name",
+        category: "BANK_DETAILS",
+        kind: "FIELD",
+        value: target.bankAccountName || target.name || "Not provided",
+      });
+      entries.push({
+        key: "BANK_ACCOUNT_NUMBER",
+        label: "Account Number",
+        category: "BANK_DETAILS",
+        kind: "FIELD",
+        value: target.bankAccountNumber || "Not provided",
+      });
+      entries.push({
+        key: "IFSC_CODE",
+        label: "IFSC Code",
+        category: "BANK_DETAILS",
+        kind: "FIELD",
+        value: target.bankIfsc || "Not provided",
+      });
+      if (target.bankName) {
+        entries.push({
+          key: "BANK_NAME",
+          label: "Bank Name",
+          category: "BANK_DETAILS",
+          kind: "FIELD",
+          value: target.branchName
+            ? `${target.bankName} · ${target.branchName}`
+            : target.bankName,
+        });
+      }
+      if (target.upiId) {
+        entries.push({
+          key: "UPI_ID",
+          label: "UPI ID",
+          category: "BANK_DETAILS",
+          kind: "FIELD",
+          value: target.upiId,
+        });
+      }
+      effectiveDocs.forEach((doc, idx) => {
+        entries.push({
+          key: doc.documentType || `BANK_DOC_${idx}`,
+          label: doc.title || doc.documentType || `Bank Proof ${idx + 1}`,
+          category: "BANK_DETAILS",
           kind: "DOCUMENT",
           document: doc,
           docIndex: idx,

@@ -49,7 +49,7 @@ certified by this frontend inventory.
 | `/users` | Currently renders the same vendor view as `/vendors`; no user list is shown | `apps/admin/src/app/users/page.tsx` |
 | `/vendors/:vendorId/fulfillment` | Inspect a vendor's fulfillment and order activity | `apps/admin/src/app/vendors/[vendorId]/fulfillment/page.tsx` |
 | `/vendors` | Vendor onboarding, search and lifecycle management | `apps/admin/src/app/vendors/page.tsx` |
-| `/verifications` | Filter and review driver/vendor verification applications | `apps/admin/src/app/verifications/page.tsx` |
+| `/verifications` | Dedicated Verification Center (`Driver`, `Vehicle` from Fleet Panel, and `Bank` accounts) | `apps/admin/src/app/verifications/page.tsx` |
 
 The [route-by-route reference](./route-by-route-reference.md) distinguishes
 routes that render an Admin feature from compatibility routes that redirect

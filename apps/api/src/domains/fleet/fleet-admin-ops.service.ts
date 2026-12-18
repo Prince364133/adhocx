@@ -690,6 +690,117 @@ export class FleetAdminOperationsService {
 
   // ── Fleet Bank Account Verification (Admin) ──────────────────────────────────
 
+  async listFleetBankAccounts(query?: { status?: string; search?: string }) {
+    const recs = await this.db.digioVerification.findMany({
+      where: { verificationType: 'FLEET_BANK_ACCOUNT' },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    const latestByFleet = new Map<string, any>();
+    for (const rec of recs) {
+      const fid = rec.tenantId ? String(rec.tenantId).trim() : '';
+      if (!fid || latestByFleet.has(fid)) continue;
+      latestByFleet.set(fid, rec);
+    }
+
+    const fleetIds = Array.from(latestByFleet.keys());
+    const fleets = fleetIds.length
+      ? await this.db.fleet.findMany({
+          where: { id: { in: fleetIds } },
+          select: {
+            id: true,
+            name: true,
+            code: true,
+            ownerName: true,
+            phone: true,
+            email: true,
+            city: true,
+            status: true,
+          },
+        })
+      : [];
+    const fleetMap = new Map(fleets.map((f) => [f.id, f]));
+
+    const mapped = fleetIds
+      .map((fid) => {
+        const rec = latestByFleet.get(fid);
+        const fleet = fleetMap.get(fid);
+        if (!rec || !fleet) return null;
+        const summary =
+          rec.summary && typeof rec.summary === 'object'
+            ? (rec.summary as Record<string, any>)
+            : {};
+        const rawAccount = summary.accountNumber ? String(summary.accountNumber) : '';
+        const maskedAccountNumber =
+          summary.maskedAccountNumber ||
+          (rawAccount.length >= 4 ? `••••${rawAccount.slice(-4)}` : rawAccount || rec.identifier || '');
+        const status: 'VERIFIED' | 'REJECTED' | 'PENDING' =
+          rec.status === 'VERIFIED' || rec.verified
+            ? 'VERIFIED'
+            : rec.status === 'REJECTED'
+              ? 'REJECTED'
+              : 'PENDING';
+        return {
+          id: fleet.id,
+          fleetId: fleet.id,
+          fleetName: fleet.name,
+          fleetCode: fleet.code,
+          ownerName: fleet.ownerName,
+          phone: fleet.phone || '',
+          email: fleet.email || '',
+          city: fleet.city || '',
+          fleetStatus: fleet.status,
+          status,
+          accountNumber: rawAccount,
+          maskedAccountNumber,
+          ifsc: summary.ifsc ? String(summary.ifsc).toUpperCase() : '',
+          accountHolderName: summary.accountHolderName || rec.verifiedName || fleet.ownerName || '',
+          bankName: summary.bankName || rec.complianceNotes || '',
+          branchName: summary.branchName || '',
+          upiId: summary.upiId || '',
+          rejectionReason: rec.errorMessage || summary.rejectionReason || undefined,
+          submittedAt: rec.createdAt instanceof Date ? rec.createdAt.toISOString() : String(rec.createdAt),
+          verifiedAt:
+            rec.verifiedAt instanceof Date
+              ? rec.verifiedAt.toISOString()
+              : rec.verifiedAt
+                ? String(rec.verifiedAt)
+                : undefined,
+        };
+      })
+      .filter((row): row is NonNullable<typeof row> => Boolean(row));
+
+    const counts = {
+      ALL: mapped.length,
+      PENDING: mapped.filter((m) => m.status === 'PENDING').length,
+      VERIFIED: mapped.filter((m) => m.status === 'VERIFIED').length,
+      REJECTED: mapped.filter((m) => m.status === 'REJECTED').length,
+    };
+
+    const statusFilter = query?.status?.trim().toUpperCase();
+    const search = query?.search?.trim().toLowerCase();
+    const items = mapped.filter((m) => {
+      if (statusFilter && statusFilter !== 'ALL' && m.status !== statusFilter) {
+        return false;
+      }
+      if (search) {
+        return (
+          m.fleetName.toLowerCase().includes(search) ||
+          m.fleetCode.toLowerCase().includes(search) ||
+          m.ownerName.toLowerCase().includes(search) ||
+          m.phone.toLowerCase().includes(search) ||
+          m.accountHolderName.toLowerCase().includes(search) ||
+          m.ifsc.toLowerCase().includes(search) ||
+          m.bankName.toLowerCase().includes(search) ||
+          m.maskedAccountNumber.toLowerCase().includes(search)
+        );
+      }
+      return true;
+    });
+
+    return { items, counts };
+  }
+
   async getFleetBankAccount(fleetId: string): Promise<FleetBankAccountDto> {
     await this.ensureFleetExists(fleetId);
     return this.fleetFinance.getBankAccount(fleetId);

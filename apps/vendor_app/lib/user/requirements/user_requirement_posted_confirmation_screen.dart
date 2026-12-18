@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
+import '../../core/utils/location_address_utils.dart';
 import '../../routes/app_routes.dart';
 import '../../shared/animations/app_animations.dart';
 import '../../shared/theme/app_colors.dart';
@@ -85,10 +86,16 @@ class _UserRequirementPostedConfirmationScreenState
     final vehicle = req?['vehicleType'] as String? ?? 'Vehicle category unavailable';
     final mode = 'Direct Dispatch';
 
-    final pickup = req?['pickupLocation']?['address'] as String? ?? req?['pickupAddress'] as String? ?? 'Pickup Location';
-    final drop = req?['dropLocation']?['address'] as String? ?? req?['dropAddress'] as String? ?? 'Destination';
-    final pickupShort = pickup.split(',').first.trim();
-    final dropShort = drop.split(',').first.trim();
+    final pickup = LocationAddressUtils.extractAddress(
+      req,
+      isPickup: true,
+      fallback: 'Pickup unavailable',
+    );
+    final drop = LocationAddressUtils.extractAddress(
+      req,
+      isPickup: false,
+      fallback: 'Drop unavailable',
+    );
 
     final reportingTimeStr = req?['reportingTime'] as String?;
     final DateTime? reportingTime = reportingTimeStr != null ? DateTime.tryParse(reportingTimeStr)?.toLocal() : null;
@@ -208,29 +215,45 @@ class _UserRequirementPostedConfirmationScreenState
                               ),
                             ),
                             const SizedBox(height: 8),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Icon(Icons.location_on_outlined, size: 16, color: AppColors.primary),
-                                const SizedBox(width: 4),
-                                Flexible(
-                                  child: Text(
-                                    pickupShort,
-                                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
+                                Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Padding(
+                                      padding: EdgeInsets.only(top: 2),
+                                      child: Icon(Icons.location_on_outlined, size: 15, color: AppColors.primary),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Expanded(
+                                      child: Text(
+                                        'Pickup: $pickup',
+                                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                                const SizedBox(width: 6),
-                                const Icon(Icons.arrow_forward, size: 14, color: AppColors.slate400),
-                                const SizedBox(width: 6),
-                                const Icon(Icons.pin_drop_outlined, size: 16, color: AppColors.accentPurple),
-                                const SizedBox(width: 4),
-                                Flexible(
-                                  child: Text(
-                                    dropShort,
-                                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
+                                const SizedBox(height: 6),
+                                Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Padding(
+                                      padding: EdgeInsets.only(top: 2),
+                                      child: Icon(Icons.pin_drop_outlined, size: 15, color: AppColors.accentPurple),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Expanded(
+                                      child: Text(
+                                        'Drop: $drop',
+                                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ],
                             ),

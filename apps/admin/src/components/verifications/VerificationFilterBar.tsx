@@ -2,7 +2,11 @@
 
 import React from "react";
 import { Search, RotateCw, X } from "lucide-react";
-import { EntityFilter, StatusFilter } from "../../hooks/useVerificationCenter";
+import {
+  BankOwnerFilter,
+  EntityFilter,
+  StatusFilter,
+} from "../../hooks/useVerificationCenter";
 
 interface FilterBarProps {
   searchQuery: string;
@@ -11,6 +15,8 @@ interface FilterBarProps {
   onEntityFilterChange: (filter: EntityFilter) => void;
   statusFilter: StatusFilter;
   onStatusFilterChange: (status: StatusFilter) => void;
+  bankOwnerFilter?: BankOwnerFilter;
+  onBankOwnerFilterChange?: (owner: BankOwnerFilter) => void;
   onRefresh: () => void;
   isLoading: boolean;
   totalCount: number;
@@ -25,12 +31,49 @@ export const VerificationFilterBar: React.FC<FilterBarProps> = ({
   onEntityFilterChange,
   statusFilter,
   onStatusFilterChange,
+  bankOwnerFilter = "ALL",
+  onBankOwnerFilterChange,
   onRefresh,
   isLoading,
   totalCount,
   bankPendingCount = 0,
   scopedContext,
 }) => {
+  const ctx = (scopedContext || "").toLowerCase();
+  const placeholder =
+    ctx === "vehicle"
+      ? "Search by Registration Plate, Model, Fleet Name, or Submitter..."
+      : ctx === "bank"
+        ? "Search by Account Holder, Driver/Fleet Name, Phone, Account No, IFSC, or Bank..."
+        : "Search by Driver Name, Mobile, License, Plate, PAN, or Bank IFSC...";
+
+  const statusPills: ReadonlyArray<{ id: StatusFilter; label: string }> =
+    ctx === "bank"
+      ? [
+          { id: "ALL", label: "All" },
+          { id: "UNDER_REVIEW", label: "Pending Review" },
+          { id: "VERIFIED", label: "Verified" },
+          { id: "REJECTED", label: "Declined" },
+        ]
+      : [
+          { id: "ALL", label: "All" },
+          { id: "VERIFIED", label: "Approved" },
+          { id: "UNDER_REVIEW", label: "Under Review" },
+          ...(entityFilter === "ALL" || entityFilter === "DRIVER"
+            ? [
+                {
+                  id: "BANK_PENDING" as const,
+                  label:
+                    bankPendingCount > 0
+                      ? `Bank Review (${bankPendingCount})`
+                      : "Bank Review",
+                },
+              ]
+            : []),
+          { id: "PENDING", label: "Incomplete" },
+          { id: "REJECTED", label: "Declined" },
+        ];
+
   return (
     <div
       className="card mb-4 flex flex-col gap-3"
@@ -52,7 +95,7 @@ export const VerificationFilterBar: React.FC<FilterBarProps> = ({
           />
           <input
             type="text"
-            placeholder="Search by Name, Mobile, License, Plate, Bank Account, IFSC, or GST..."
+            placeholder={placeholder}
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
             className="form-input pl-8"
@@ -87,15 +130,44 @@ export const VerificationFilterBar: React.FC<FilterBarProps> = ({
         </button>
       </div>
 
-      {/* Bottom row: Entity Filter Tabs & Status Pills */}
+      {/* Bottom row: Context Tabs & Status Pills */}
       <div className="flex justify-between items-center flex-wrap gap-3 border-t border-subtle pt-3">
-        {!scopedContext ? (
+        {ctx === "bank" ? (
+          <div className="tabs">
+            {(
+              [
+                { id: "ALL", label: "All Bank Submissions" },
+                { id: "DRIVER", label: "Drivers" },
+                { id: "FLEET", label: "Fleets" },
+              ] as const
+            ).map((tab) => {
+              const isSelected = bankOwnerFilter === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => onBankOwnerFilterChange?.(tab.id)}
+                  className={`tab-item${isSelected ? " active" : ""}`}
+                  style={{
+                    background: isSelected
+                      ? "var(--brand-primary)"
+                      : "transparent",
+                    color: isSelected ? "#ffffff" : "var(--text-secondary)",
+                  }}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+        ) : !scopedContext ? (
           <div className="tabs">
             {(
               [
                 { id: "ALL", label: "All Applicants" },
                 { id: "DRIVER", label: "Drivers (KYC)" },
                 { id: "VEHICLE", label: "Vehicle Verification" },
+                { id: "BANK", label: "Bank Verification" },
                 { id: "FLEET", label: "Fleets" },
                 { id: "VENDOR", label: "Vendors (Enterprise)" },
                 { id: "CORPORATE", label: "Corporate" },
@@ -122,32 +194,15 @@ export const VerificationFilterBar: React.FC<FilterBarProps> = ({
           </div>
         ) : (
           <div className="text-body-sm font-semibold text-brand">
-            Scoped to: {scopedContext.charAt(0).toUpperCase() + scopedContext.slice(1)}
+            {ctx === "vehicle"
+              ? "Fleet Panel Vehicle Review Queue"
+              : "Driver KYC Verification Queue"}
           </div>
         )}
 
         <div className="flex gap-compact items-center flex-wrap">
           <span className="text-label text-muted font-semibold">Status:</span>
-          {(
-            [
-              { id: "ALL", label: "All" },
-              { id: "VERIFIED", label: "Approved" },
-              { id: "UNDER_REVIEW", label: "Under Review" },
-              ...(entityFilter === "ALL" || entityFilter === "DRIVER"
-                ? [
-                    {
-                      id: "BANK_PENDING" as const,
-                      label:
-                        bankPendingCount > 0
-                          ? `Bank Review (${bankPendingCount})`
-                          : "Bank Review",
-                    },
-                  ]
-                : []),
-              { id: "PENDING", label: "Incomplete" },
-              { id: "REJECTED", label: "Declined" },
-            ] as const
-          ).map((pill) => {
+          {statusPills.map((pill) => {
             const isSelected = statusFilter === pill.id;
             return (
               <button

@@ -86,6 +86,19 @@ export function useVerificationActions(
             notes || 'Verified and approved by Super Admin',
             verifiedChecklist,
           );
+        } else if (item.entityType === 'BANK') {
+          const targetId = item.entityId || item.id;
+          if (item.bankOwnerType === 'FLEET') {
+            await adminApi.verifyFleetBankAccount(item.fleetId || targetId, {
+              action: 'APPROVE',
+              notes: notes || 'Verified via Verification Center',
+            });
+          } else {
+            await adminApi.reviewDriverBank(targetId, {
+              status: 'VERIFIED',
+              notes: notes || 'Verified via Verification Center',
+            });
+          }
         } else if (item.entityType === 'FLEET') {
           await adminApi.updateFleetStatus(item.id, 'ACTIVE', notes || 'Approved via Verification Center');
         } else if (item.entityType === 'CORPORATE') {
@@ -136,6 +149,19 @@ export function useVerificationActions(
           await adminApi.rejectDriver(item.id, cleanReason, rejectedItems);
         } else if (item.entityType === 'VEHICLE') {
           await adminApi.rejectVehicle(item.id, cleanReason, rejectedItems);
+        } else if (item.entityType === 'BANK') {
+          const targetId = item.entityId || item.id;
+          if (item.bankOwnerType === 'FLEET') {
+            await adminApi.verifyFleetBankAccount(item.fleetId || targetId, {
+              action: 'REJECT',
+              rejectionReason: cleanReason,
+            });
+          } else {
+            await adminApi.reviewDriverBank(targetId, {
+              status: 'REJECTED',
+              reason: cleanReason,
+            });
+          }
         } else if (item.entityType === 'FLEET') {
           await adminApi.updateFleetStatus(item.id, 'INACTIVE', cleanReason);
         } else if (item.entityType === 'CORPORATE') {

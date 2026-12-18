@@ -187,6 +187,22 @@ describe('Admin Fleet Operations & End-to-End Integration Edge Cases', () => {
 
     db = {
       fleet: {
+        findMany: jest.fn().mockImplementation(async ({ where }: any) => {
+          const metro = {
+            id: IDS.fleet1,
+            name: 'Metro Fleet',
+            code: 'FLT-METRO1',
+            ownerName: 'Initial Owner',
+            phone: '+919999900001',
+            email: 'owner@metro.test',
+            city: 'Bengaluru',
+            status: 'ACTIVE',
+          };
+          if (where?.id?.in && !where.id.in.includes(IDS.fleet1)) {
+            return [];
+          }
+          return [metro];
+        }),
         findUnique: jest.fn().mockImplementation(async ({ where }: any) => {
           if (where.id === IDS.fleet1) {
             return {
@@ -307,6 +323,30 @@ describe('Admin Fleet Operations & End-to-End Integration Edge Cases', () => {
           return n;
         }),
       },
+      digioVerification: {
+        findMany: jest.fn().mockResolvedValue([
+          {
+            id: 'dv-fleet-bank-1',
+            tenantId: IDS.fleet1,
+            verificationType: 'FLEET_BANK_ACCOUNT',
+            status: 'PENDING',
+            verified: false,
+            identifier: '••••4321',
+            verifiedName: 'Metro Fleet Account',
+            complianceNotes: 'HDFC Bank',
+            summary: {
+              accountNumber: '123456784321',
+              maskedAccountNumber: '••••4321',
+              ifsc: 'HDFC0000123',
+              accountHolderName: 'Metro Fleet Account',
+              bankName: 'HDFC Bank',
+              branchName: 'Indiranagar',
+              upiId: 'metro@hdfcbank',
+            },
+            createdAt: now,
+          },
+        ]),
+      },
       auditLog: {
         create: jest.fn().mockImplementation(async ({ data }: any) => {
           auditsStore.push(data);
@@ -398,6 +438,17 @@ describe('Admin Fleet Operations & End-to-End Integration Edge Cases', () => {
 
     expect(ticketsRes.body.data.items).toHaveLength(2);
     expect(ticketsRes.body.data.items[0].attachments[0].downloadUrl).toContain('https://cdn.adhocx.test/');
+
+    const bankAccountsRes = await request(app.getHttpServer())
+      .get('/api/v1/admin/fleets/bank-accounts')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+
+    expect(bankAccountsRes.body.data.items).toHaveLength(1);
+    expect(bankAccountsRes.body.data.items[0].fleetId).toBe(IDS.fleet1);
+    expect(bankAccountsRes.body.data.items[0].ifsc).toBe('HDFC0000123');
+    expect(bankAccountsRes.body.data.items[0].status).toBe('PENDING');
+    expect(bankAccountsRes.body.data.counts.PENDING).toBe(1);
   });
 
   it('atomically creates Fleet + Portal Owner when portalPassword is provided and rejects conflicts', async () => {

@@ -13,15 +13,23 @@ import { useVerificationCenter } from "../../hooks/useVerificationCenter";
 import { useVerificationActions } from "../../hooks/useVerificationActions";
 
 const CONTEXT_TITLES: Record<string, string> = {
-  driver: "Drivers · Verification Center",
+  driver: "Verification Center · Driver",
+  vehicle: "Verification Center · Vehicle",
+  bank: "Verification Center · Bank",
   fleet: "Fleet · Verification Center",
   vendor: "Vendors · Verification Center",
   corporate: "Corporate · Verification Center",
 };
 
+const CONTEXT_SUBTITLES: Record<string, string> = {
+  driver: "Review, authenticate, and manage driver KYC, licenses, and onboarding submissions",
+  vehicle: "Review, authenticate, and approve fleet vehicles submitted from the Fleet Panel",
+  bank: "Verify Driver and Fleet payout bank accounts via Digio penny-drop or manual review",
+};
+
 function VerificationCenterContent() {
   const searchParams = useSearchParams();
-  const contextParam = searchParams.get("context");
+  const contextParam = (searchParams.get("context") || "driver").toLowerCase();
 
   const {
     items,
@@ -34,6 +42,8 @@ function VerificationCenterContent() {
     setEntityFilter,
     statusFilter,
     setStatusFilter,
+    bankOwnerFilter,
+    setBankOwnerFilter,
     selectedItem,
     setSelectedItem,
     refreshQueue,
@@ -59,8 +69,11 @@ function VerificationCenterContent() {
   return (
     <main className="admin-page">
       <PageHeader
-        title={(contextParam && CONTEXT_TITLES[contextParam]) || "Verification Center"}
-        subtitle="Review, authenticate, and manage KYC submissions and enterprise applications"
+        title={CONTEXT_TITLES[contextParam] || "Verification Center"}
+        subtitle={
+          CONTEXT_SUBTITLES[contextParam] ||
+          "Review, authenticate, and manage KYC submissions and enterprise applications"
+        }
         liveStatus="KYC Pipeline Active"
       />
 
@@ -86,7 +99,7 @@ function VerificationCenterContent() {
         )}
 
         {/* 1. Metric Counter Cards */}
-        <VerificationStatsHeader stats={stats} />
+        <VerificationStatsHeader stats={stats} scopedContext={contextParam} />
 
         {/* 2. Multi-Filter & Search Bar */}
         <VerificationFilterBar
@@ -96,6 +109,8 @@ function VerificationCenterContent() {
           onEntityFilterChange={setEntityFilter}
           statusFilter={statusFilter}
           onStatusFilterChange={setStatusFilter}
+          bankOwnerFilter={bankOwnerFilter}
+          onBankOwnerFilterChange={setBankOwnerFilter}
           onRefresh={refreshQueue}
           isLoading={isLoading}
           totalCount={items.length}
@@ -105,7 +120,7 @@ function VerificationCenterContent() {
 
         {/* Bank Details Verification Queue Callout for Drivers */}
         {stats.bankPending > 0 &&
-          (entityFilter === "ALL" || entityFilter === "DRIVER") &&
+          entityFilter === "DRIVER" &&
           statusFilter !== "BANK_PENDING" && (
             <div
               className="bg-surface border flex items-center justify-between gap-3 flex-wrap"
@@ -129,9 +144,6 @@ function VerificationCenterContent() {
                 variant="outline"
                 size="sm"
                 onClick={() => {
-                  if (entityFilter === "ALL" && !contextParam) {
-                    setEntityFilter("DRIVER");
-                  }
                   setStatusFilter("BANK_PENDING");
                 }}
               >
@@ -167,11 +179,14 @@ function VerificationCenterContent() {
                 className="font-bold text-primary m-0"
                 style={{ fontSize: "1.06rem" }}
               >
-                No Applications in This Filter
+                No Submissions in This Filter
               </h3>
               <p className="text-base text-muted mt-1">
-                All submitted driver and vendor KYC applications have been
-                reviewed or match no search query.
+                {contextParam === "vehicle"
+                  ? "All vehicles submitted from the Fleet Panel have been reviewed or match no filter."
+                  : contextParam === "bank"
+                    ? "All submitted driver and fleet bank accounts have been reviewed or match no filter."
+                    : "All submitted driver KYC applications have been reviewed or match no search query."}
               </p>
             </div>
             <Button
@@ -179,7 +194,7 @@ function VerificationCenterContent() {
               size="sm"
               onClick={() => {
                 setSearchQuery("");
-                setEntityFilter("ALL");
+                setBankOwnerFilter("ALL");
                 setStatusFilter("ALL");
               }}
             >

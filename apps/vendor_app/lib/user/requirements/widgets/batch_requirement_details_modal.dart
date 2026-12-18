@@ -11,6 +11,7 @@ import '../models/cab_cart_item.dart';
 import '../models/fleet_template_model.dart';
 import '../services/fleet_template_service.dart';
 import '../../../core/utils/app_toast.dart';
+import '../../../core/utils/location_address_utils.dart';
 
 class BatchRequirementDetailsModal extends StatefulWidget {
   final String groupName;
@@ -88,8 +89,8 @@ class _BatchRequirementDetailsModalState extends State<BatchRequirementDetailsMo
         final it = widget.items[i];
         final vehicleType = it['vehicleType']?.toString() ?? '';
         if (vehicleType.isEmpty) continue;
-        final pickupAddress = it['pickupAddress']?.toString() ?? 'Office Hub';
-        final dropAddress = it['dropAddress']?.toString() ?? 'Destination';
+        final pickupAddress = LocationAddressUtils.extractAddress(it, isPickup: true);
+        final dropAddress = LocationAddressUtils.extractAddress(it, isPickup: false);
         final reportingTimeStr = it['reportingTime']?.toString();
         DateTime reporting = DateTime.now();
         if (reportingTimeStr != null) {
@@ -386,8 +387,8 @@ class _BatchRequirementDetailsModalState extends State<BatchRequirementDetailsMo
   Widget _buildCabItemCard(Map<String, dynamic> item, int index, bool isDark) {
     final String id = item['id'] ?? '';
     final String vehicle = item['vehicleType'] ?? 'Vehicle category unavailable';
-    final String pickup = item['pickupAddress'] ?? 'Pickup location';
-    final String drop = item['dropAddress'] ?? 'Drop location';
+    final String pickup = LocationAddressUtils.extractAddress(item, isPickup: true);
+    final String drop = LocationAddressUtils.extractAddress(item, isPickup: false);
     final String status = item['status'] ?? 'POSTED';
     final double amount = (item['ratePerVehicle'] as num?)?.toDouble() ??
         (item['totalAmount'] as num?)?.toDouble() ??
@@ -468,14 +469,28 @@ class _BatchRequirementDetailsModalState extends State<BatchRequirementDetailsMo
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Icon(Icons.trip_origin, size: 12, color: AppColors.primary),
+              const Padding(
+                padding: EdgeInsets.only(top: 2),
+                child: Icon(Icons.trip_origin, size: 12, color: AppColors.primary),
+              ),
               const SizedBox(width: 6),
               Expanded(
-                child: Text(
-                  pickup,
-                  maxLines: 1,
+                child: RichText(
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 12),
+                  text: TextSpan(
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                    ),
+                    children: [
+                      const TextSpan(
+                        text: 'Pickup: ',
+                        style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary),
+                      ),
+                      TextSpan(text: pickup),
+                    ],
+                  ),
                 ),
               ),
             ],
@@ -484,16 +499,27 @@ class _BatchRequirementDetailsModalState extends State<BatchRequirementDetailsMo
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Icon(Icons.location_on, size: 12, color: AppColors.accentPurple),
+              const Padding(
+                padding: EdgeInsets.only(top: 2),
+                child: Icon(Icons.location_on, size: 12, color: AppColors.accentPurple),
+              ),
               const SizedBox(width: 6),
               Expanded(
-                child: Text(
-                  drop,
-                  maxLines: 1,
+                child: RichText(
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight,
+                  text: TextSpan(
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight,
+                    ),
+                    children: [
+                      const TextSpan(
+                        text: 'Drop: ',
+                        style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.accentPurple),
+                      ),
+                      TextSpan(text: drop),
+                    ],
                   ),
                 ),
               ),

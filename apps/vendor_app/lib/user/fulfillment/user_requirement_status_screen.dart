@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import '../../core/utils/location_address_utils.dart';
 import '../../routes/app_routes.dart';
 import '../../shared/theme/app_colors.dart';
 import '../../shared/theme/app_radius.dart';
@@ -46,8 +47,10 @@ class _UserRequirementStatusScreenState extends State<UserRequirementStatusScree
     final req = widget.requirement ?? {};
     final rawId = req['id'] as String? ?? widget.requirementId ?? '';
     final displayId = rawId.length > 8 ? 'REQ-${rawId.substring(0, 8).toUpperCase()}' : (rawId.isNotEmpty ? rawId : 'REQ-PENDING');
-    final title = (req['pickupAddress'] != null && req['dropoffAddress'] != null)
-        ? '${req['pickupAddress']} → ${req['dropoffAddress']}'
+    final pickupAddr = LocationAddressUtils.extractAddress(req, isPickup: true, fallback: '');
+    final dropAddr = LocationAddressUtils.extractAddress(req, isPickup: false, fallback: '');
+    final title = (pickupAddr.isNotEmpty || dropAddr.isNotEmpty)
+        ? 'Pickup: ${pickupAddr.isNotEmpty ? pickupAddr : '—'} → Drop: ${dropAddr.isNotEmpty ? dropAddr : '—'}'
         : (req['title'] ?? 'Requirement Request');
     final quantity = req['quantity'] ?? req['requiredQuantity'] ?? 1;
     final fulfilledCount = req['fulfilledQuantity'] ?? (req['assignments'] as List?)?.length ?? 0;

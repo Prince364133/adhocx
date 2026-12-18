@@ -769,7 +769,7 @@ class _UserReviewRequirementScreenState extends State<UserReviewRequirementScree
                               _buildReviewRow(
                                 context,
                                 Icons.pin_drop_rounded,
-                                'Destination (Stop 2)',
+                                'Drop (Stop 2)',
                                 resolvedDrop,
                                 isDark,
                                 valueColor: AppColors.error,

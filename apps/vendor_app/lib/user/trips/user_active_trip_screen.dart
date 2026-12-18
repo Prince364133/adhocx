@@ -2479,7 +2479,7 @@ class _UserActiveTripScreenState extends State<UserActiveTripScreen>
                                     },
                                     icon: const Icon(Icons.edit_location_alt_outlined, size: 16),
                                     label: Text(
-                                      isStarted ? 'Update Destination Address' : 'Update Pickup / Destination',
+                                      isStarted ? 'Update Drop Address' : 'Update Pickup / Drop',
                                       style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
                                     ),
                                   ),

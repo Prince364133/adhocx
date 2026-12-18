@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../routes/app_routes.dart';
 import '../../services/auth_service.dart';
 import '../../core/networking/api_client.dart';
+import '../../core/utils/location_address_utils.dart';
 import '../../services/global_dispatch_overlay_service.dart';
 import '../../services/language_service.dart';
 import '../../services/notification_service.dart';
@@ -635,7 +636,17 @@ class _UserHomeScreenState extends State<UserHomeScreen> with WidgetsBindingObse
                         )
                       else
                         ...instantReqs.take(4).map((req) {
-                          final String title = req['pickupAddress'] ?? 'Bulk Ride Transfer';
+                          final String pickup = LocationAddressUtils.extractAddress(
+                            req,
+                            isPickup: true,
+                            fallback: 'Pickup unavailable',
+                          );
+                          final String drop = LocationAddressUtils.extractAddress(
+                            req,
+                            isPickup: false,
+                            fallback: 'Drop unavailable',
+                          );
+                          final String title = 'Pickup: $pickup • Drop: $drop';
                           final int qty = (req['quantity'] ?? 1) as int;
                           final int assigned = (req['assignedQuantity'] ?? 0) as int;
                           final String status = req['status'] ?? 'POSTED';
@@ -832,8 +843,16 @@ class _UserHomeScreenState extends State<UserHomeScreen> with WidgetsBindingObse
     required Map<String, dynamic> req,
     required bool isDark,
   }) {
-    final String pickup = (req['pickupAddress'] ?? req['pickupLocation']?['address'] ?? 'Pickup Location').toString();
-    final String drop = (req['dropAddress'] ?? req['dropLocation']?['address'] ?? 'Drop Location').toString();
+    final String pickup = LocationAddressUtils.extractAddress(
+      req,
+      isPickup: true,
+      fallback: 'Pickup unavailable',
+    );
+    final String drop = LocationAddressUtils.extractAddress(
+      req,
+      isPickup: false,
+      fallback: 'Drop unavailable',
+    );
     final int qty = (req['quantity'] ?? req['requiredQuantity'] ?? 1) as int;
     final String vehicle = (req['vehicleType'] ?? 'Vehicle category unavailable').toString();
     final String reportingTimeStr = (req['reportingTime'] ?? req['scheduledPickupTime'] ?? '').toString();
@@ -944,8 +963,8 @@ class _UserHomeScreenState extends State<UserHomeScreen> with WidgetsBindingObse
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            pickup,
-                            maxLines: 1,
+                            'Pickup: $pickup',
+                            maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontSize: 12,
@@ -955,8 +974,8 @@ class _UserHomeScreenState extends State<UserHomeScreen> with WidgetsBindingObse
                           ),
                           const SizedBox(height: 8),
                           Text(
-                            drop,
-                            maxLines: 1,
+                            'Drop: $drop',
+                            maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontSize: 12,

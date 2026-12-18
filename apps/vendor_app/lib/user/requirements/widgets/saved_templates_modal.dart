@@ -20,12 +20,14 @@ class SavedTemplatesModal extends StatefulWidget {
       onDeployTemplate;
   final void Function(BuildContext ctx, Map<String, dynamic> extra)?
       onNavigateToDetails;
+  final void Function(FleetTemplate template)? onEditTemplate;
 
   const SavedTemplatesModal({
     super.key,
     this.initialTemplates,
     this.onDeployTemplate,
     this.onNavigateToDetails,
+    this.onEditTemplate,
   });
 
   @override
@@ -302,6 +304,29 @@ class _SavedTemplatesModalState extends State<SavedTemplatesModal> {
       await FleetTemplateService.instance.saveTemplate(template.copyWith(name: newName));
       _loadTemplates();
       Fluttertoast.showToast(msg: 'Template renamed');
+    }
+  }
+
+  void _editTemplate(FleetTemplate template) {
+    RequirementDraftProvider? draft;
+    try {
+      draft = context.read<RequirementDraftProvider>();
+    } catch (_) {}
+    draft?.loadTemplateForEditing(template);
+
+    final editFn = widget.onEditTemplate;
+    final router = GoRouter.maybeOf(context);
+    final currentPath = router?.routerDelegate.currentConfiguration.uri.path;
+    final navigator = Navigator.of(context);
+    navigator.pop(true);
+
+    if (editFn != null) {
+      editFn(template);
+      return;
+    }
+
+    if (currentPath != AppRoutes.userCreateRequirementScreen) {
+      router?.push(AppRoutes.userCreateRequirementScreen);
     }
   }
 
@@ -621,10 +646,21 @@ class _SavedTemplatesModalState extends State<SavedTemplatesModal> {
               PopupMenuButton<String>(
                 icon: const Icon(Icons.more_vert, size: 20),
                 onSelected: (val) {
+                  if (val == 'edit') _editTemplate(template);
                   if (val == 'rename') _renameTemplate(template);
                   if (val == 'delete') _deleteTemplate(template);
                 },
                 itemBuilder: (context) => [
+                  const PopupMenuItem(
+                    value: 'edit',
+                    child: Row(
+                      children: [
+                        Icon(Icons.edit_note_rounded, size: 18),
+                        SizedBox(width: 8),
+                        Text('Edit'),
+                      ],
+                    ),
+                  ),
                   const PopupMenuItem(
                     value: 'rename',
                     child: Row(
@@ -693,13 +729,71 @@ class _SavedTemplatesModalState extends State<SavedTemplatesModal> {
               color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
             ),
           ),
-          const SizedBox(height: 3),
-          Text(
-            'Route: ${template.routeSummary}',
-            style: TextStyle(
-              fontSize: 12,
-              color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight,
-            ),
+          const SizedBox(height: 6),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Padding(
+                padding: EdgeInsets.only(top: 2),
+                child: Icon(Icons.radio_button_checked, size: 13, color: AppColors.primary),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: RichText(
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  text: TextSpan(
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight,
+                    ),
+                    children: [
+                      TextSpan(
+                        text: 'Pickup: ',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                        ),
+                      ),
+                      TextSpan(text: template.pickupSummary),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Padding(
+                padding: EdgeInsets.only(top: 2),
+                child: Icon(Icons.location_on_outlined, size: 13, color: AppColors.success),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: RichText(
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  text: TextSpan(
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight,
+                    ),
+                    children: [
+                      TextSpan(
+                        text: 'Drop: ',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                        ),
+                      ),
+                      TextSpan(text: template.dropSummary),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
 
           if (template.lastRunAt != null) ...[

@@ -7,6 +7,8 @@ import {
   LucideIcon,
   LayoutDashboard,
   ShieldCheck,
+  BadgeCheck,
+  Landmark,
   Car,
   CreditCard,
   WalletCards,
@@ -67,18 +69,39 @@ const NAV_ITEMS: NavGroupItem[] = [
     href: "/finance",
   },
   {
+    id: "verifications",
+    label: "Verification Center",
+    icon: ShieldCheck,
+    children: [
+      {
+        href: "/verifications?context=driver",
+        label: "Driver",
+        icon: BadgeCheck,
+        matchPath: "/verifications",
+        matchContext: "driver",
+      },
+      {
+        href: "/verifications?context=vehicle",
+        label: "Vehicle",
+        icon: Car,
+        matchPath: "/verifications",
+        matchContext: "vehicle",
+      },
+      {
+        href: "/verifications?context=bank",
+        label: "Bank",
+        icon: Landmark,
+        matchPath: "/verifications",
+        matchContext: "bank",
+      },
+    ],
+  },
+  {
     id: "drivers",
     label: "Drivers",
     icon: Car,
     children: [
       { href: "/drivers", label: "Driver List", icon: List, matchPath: "/drivers" },
-      {
-        href: "/verifications?context=driver",
-        label: "Verification Center",
-        icon: ShieldCheck,
-        matchPath: "/verifications",
-        matchContext: "driver",
-      },
       {
         href: "/support?context=driver",
         label: "Support & Disputes",
@@ -220,6 +243,9 @@ function isChildActive(
 
   if (!pathMatch) return false;
   if (child.matchContext) {
+    if (child.matchPath === "/verifications" && !currentContext) {
+      return child.matchContext === "driver";
+    }
     return currentContext === child.matchContext;
   }
   return true;

@@ -1,3 +1,4 @@
+import '../../../core/utils/location_address_utils.dart';
 import 'cab_cart_item.dart';
 
 class FleetTemplate {
@@ -33,12 +34,19 @@ class FleetTemplate {
     return counts.entries.map((e) => '${e.value}x ${e.key}').join(', ');
   }
 
-  /// Summary of routes in the template
+  /// Real unique Pickup address(es) across all cabs in the template.
+  String get pickupSummary =>
+      LocationAddressUtils.summarizeTemplateAddresses(cabs, isPickup: true);
+
+  /// Real unique Drop address(es) across all cabs in the template.
+  String get dropSummary =>
+      LocationAddressUtils.summarizeTemplateAddresses(cabs, isPickup: false);
+
+  /// Summary of routes in the template using real pickup and drop addresses.
   String get routeSummary {
     if (cabs.isEmpty) return 'No routes';
     if (cabs.length == 1) return cabs.first.routeSummary;
-    final firstPickup = cabs.first.pickupShort;
-    return '$firstPickup → ${cabs.length} destinations';
+    return '$pickupSummary → $dropSummary';
   }
 
   Map<String, dynamic> toJson() => {

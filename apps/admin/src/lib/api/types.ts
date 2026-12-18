@@ -266,6 +266,29 @@ export interface InviteCorporateCompanyUserInput {
   password?: string;
 }
 
+export interface AdminFleetBankAccountSubmission {
+  id: string;
+  fleetId: string;
+  fleetName: string;
+  fleetCode: string;
+  ownerName: string;
+  phone: string;
+  email?: string;
+  city?: string;
+  fleetStatus: string;
+  status: "PENDING" | "VERIFIED" | "REJECTED";
+  accountNumber: string;
+  maskedAccountNumber: string;
+  ifsc: string;
+  accountHolderName: string;
+  bankName: string;
+  branchName?: string;
+  upiId?: string;
+  rejectionReason?: string;
+  submittedAt: string;
+  verifiedAt?: string;
+}
+
 export interface VerificationRejectionItem {
   key: string;
   label: string;
@@ -659,7 +682,11 @@ export interface VendorFulfillmentResponse {
 
 export interface VerificationItem {
   id: string;
-  entityType: "DRIVER" | "FLEET" | "VENDOR" | "CORPORATE" | "VEHICLE";
+  /** Underlying domain record ID (Driver ID or Fleet ID) when `id` is prefixed (e.g. bank submissions). */
+  entityId?: string;
+  entityType: "DRIVER" | "FLEET" | "VENDOR" | "CORPORATE" | "VEHICLE" | "BANK";
+  bankOwnerType?: "DRIVER" | "FLEET";
+  branchName?: string;
   name: string;
   organizationName?: string;
   phone: string;

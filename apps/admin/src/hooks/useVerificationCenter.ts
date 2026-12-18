@@ -2,25 +2,35 @@
 
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { adminApi, resolveDocumentUrl } from '../lib/api/client';
-import { VerificationItem, VerificationRejectionItem, DriverListItem, VendorListItem } from '../lib/api/types';
+import {
+  AdminFleetBankAccountSubmission,
+  DriverListItem,
+  VendorListItem,
+  VerificationItem,
+  VerificationRejectionItem,
+} from '../lib/api/types';
 
-export type EntityFilter = 'ALL' | 'DRIVER' | 'VEHICLE' | 'FLEET' | 'VENDOR' | 'CORPORATE';
+export type EntityFilter = 'ALL' | 'DRIVER' | 'VEHICLE' | 'BANK' | 'FLEET' | 'VENDOR' | 'CORPORATE';
 export type StatusFilter = 'ALL' | 'UNDER_REVIEW' | 'BANK_PENDING' | 'PENDING' | 'VERIFIED' | 'REJECTED';
+export type BankOwnerFilter = 'ALL' | 'DRIVER' | 'FLEET';
 
 function mapContextToEntityFilter(context?: string | null): EntityFilter {
-  switch (context) {
-    case 'driver':
-      return 'DRIVER';
+  switch (context?.toLowerCase()) {
     case 'vehicle':
       return 'VEHICLE';
+    case 'bank':
+      return 'BANK';
     case 'fleet':
       return 'FLEET';
     case 'vendor':
       return 'VENDOR';
     case 'corporate':
       return 'CORPORATE';
-    default:
+    case 'all':
       return 'ALL';
+    case 'driver':
+    default:
+      return 'DRIVER';
   }
 }
 
@@ -34,10 +44,14 @@ export function useVerificationCenter(initialContext?: string | null) {
     mapContextToEntityFilter(initialContext),
   );
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('UNDER_REVIEW');
+  const [bankOwnerFilter, setBankOwnerFilter] = useState<BankOwnerFilter>('ALL');
   const [selectedItem, setSelectedItem] = useState<VerificationItem | null>(null);
 
   useEffect(() => {
     setEntityFilter(mapContextToEntityFilter(initialContext));
+    setStatusFilter('UNDER_REVIEW');
+    setBankOwnerFilter('ALL');
+    setSelectedItem(null);
   }, [initialContext]);
 
   const loadVerifications = useCallback(async () => {
@@ -45,7 +59,7 @@ export function useVerificationCenter(initialContext?: string | null) {
     setError(null);
 
     try {
-      const [drivers, vendors, fleetsRes, corpRes, vehiclesRes] = await Promise.all([
+      const [drivers, vendors, fleetsRes, corpRes, vehiclesRes, fleetBanksRes] = await Promise.all([
         adminApi.getDrivers().catch((err) => {
           console.warn('[VerificationCenter] Failed to fetch drivers:', err?.message || err);
           return [] as DriverListItem[];
@@ -56,7 +70,11 @@ export function useVerificationCenter(initialContext?: string | null) {
         }),
         adminApi.listFleets({ limit: 100 }).catch(() => ({ items: [] as any[] })),
         adminApi.getCorporateTenants({ limit: 100 }).catch(() => ({ items: [] as any[] })),
-        adminApi.listVehiclesForVerification({ scope: 'fleet', limit: 200 }).catch(() => ({ items: [] as any[] })),
+        adminApi.listVehiclesForVerification({ scope: 'fleet', limit: 100 }).catch(() => ({ items: [] as any[] })),
+        adminApi.listFleetBankAccounts().catch((err) => {
+          console.warn('[VerificationCenter] Failed to fetch fleet bank accounts:', err?.message || err);
+          return { items: [] as AdminFleetBankAccountSubmission[], counts: {} as Record<string, number> };
+        }),
       ]);
 
       const normalizedDrivers: VerificationItem[] = (drivers || []).map((d: any) => {
@@ -299,9 +317,104 @@ export function useVerificationCenter(initialContext?: string | null) {
         updatedAt: v.updatedAt,
       }));
 
+      const normalizedDriverBanks: VerificationItem[] = sortedDrivers
+        .filter((d) => Boolean(d.bankAccountNumber && d.bankIfsc))
+        .map((d) => {
+          const bankStatus = d.bankVerificationStatus || 'PENDING';
+          const mappedStatus: VerificationItem['verificationStatus'] =
+            bankStatus === 'VERIFIED'
+              ? 'VERIFIED'
+              : bankStatus === 'REJECTED'
+                ? 'REJECTED'
+                : 'UNDER_REVIEW';
+          const bankProofDocs = (d.documents || []).filter((doc) => {
+            const dt = String(doc.documentType || '').toUpperCase();
+            return dt === 'CANCELLED_CHEQUE' || dt === 'BANK_PASSBOOK' || dt === 'BANK_PROOF';
+          });
+          return {
+            id: `bank_driver_${d.id}`,
+            entityId: d.id,
+            entityType: 'BANK' as const,
+            bankOwnerType: 'DRIVER' as const,
+            name: d.bankAccountName || d.name || 'Driver Account',
+            organizationName: `Driver · ${d.name}${d.fleetName ? ` (${d.fleetName})` : ''}`,
+            phone: d.phone,
+            email: d.email,
+            verificationStatus: mappedStatus,
+            rejectionReason: bankStatus === 'REJECTED' ? d.bankVerificationReason : undefined,
+            isFleetDriver: d.isFleetDriver,
+            fleetId: d.fleetId,
+            fleetName: d.fleetName,
+            fleetCode: d.fleetCode,
+            bankAccountName: d.bankAccountName,
+            bankAccountNumber: d.bankAccountNumber,
+            bankIfsc: d.bankIfsc,
+            bankName: d.bankName,
+            upiId: d.upiId,
+            bankVerificationStatus: bankStatus,
+            bankVerificationReason: d.bankVerificationReason,
+            bankVerificationSubmittedAt: d.bankVerificationSubmittedAt,
+            bankVerificationUpdatedAt: d.bankVerificationUpdatedAt,
+            documents: bankProofDocs,
+            submittedAt: d.bankVerificationSubmittedAt || d.submittedAt,
+            updatedAt: d.bankVerificationUpdatedAt || d.bankVerificationSubmittedAt || d.updatedAt,
+          };
+        });
+
+      const normalizedFleetBanks: VerificationItem[] = (fleetBanksRes?.items || []).map((fb) => {
+        const mappedStatus: VerificationItem['verificationStatus'] =
+          fb.status === 'VERIFIED'
+            ? 'VERIFIED'
+            : fb.status === 'REJECTED'
+              ? 'REJECTED'
+              : 'UNDER_REVIEW';
+        return {
+          id: `bank_fleet_${fb.fleetId}`,
+          entityId: fb.fleetId,
+          entityType: 'BANK' as const,
+          bankOwnerType: 'FLEET' as const,
+          name: fb.accountHolderName || fb.fleetName || fb.ownerName || 'Fleet Account',
+          organizationName: `Fleet · ${fb.fleetName}${fb.fleetCode ? ` (${fb.fleetCode})` : ''}`,
+          phone: fb.phone || '',
+          email: fb.email || undefined,
+          verificationStatus: mappedStatus,
+          rejectionReason: fb.status === 'REJECTED' ? fb.rejectionReason : undefined,
+          fleetId: fb.fleetId,
+          fleetName: fb.fleetName,
+          fleetCode: fb.fleetCode,
+          submittedByName: fb.ownerName,
+          submittedByPhone: fb.phone,
+          address: fb.city || undefined,
+          bankAccountName: fb.accountHolderName,
+          bankAccountNumber: fb.accountNumber,
+          bankIfsc: fb.ifsc,
+          bankName: fb.bankName,
+          branchName: fb.branchName || undefined,
+          upiId: fb.upiId || undefined,
+          bankVerificationStatus: fb.status,
+          bankVerificationReason: fb.rejectionReason,
+          bankVerificationSubmittedAt: fb.submittedAt,
+          bankVerificationUpdatedAt: fb.verifiedAt,
+          documents: [],
+          submittedAt: fb.submittedAt,
+          updatedAt: fb.verifiedAt || fb.submittedAt,
+        };
+      });
+
+      const sortedBanks = [...normalizedDriverBanks, ...normalizedFleetBanks].sort((a, b) => {
+        const rank = (s: VerificationItem['verificationStatus']) =>
+          s === 'UNDER_REVIEW' ? 0 : s === 'REJECTED' ? 1 : 2;
+        const rDiff = rank(a.verificationStatus) - rank(b.verificationStatus);
+        if (rDiff !== 0) return rDiff;
+        const aTime = new Date(a.updatedAt || a.submittedAt).getTime() || 0;
+        const bTime = new Date(b.updatedAt || b.submittedAt).getTime() || 0;
+        return bTime - aTime;
+      });
+
       const combined = [
         ...sortedDrivers,
         ...normalizedVehicles,
+        ...sortedBanks,
         ...normalizedFleets,
         ...normalizedVendors,
         ...normalizedCorporates,
@@ -330,9 +443,20 @@ export function useVerificationCenter(initialContext?: string | null) {
         return false;
       }
 
+      if (entityFilter === 'BANK' && bankOwnerFilter !== 'ALL') {
+        if (item.bankOwnerType !== bankOwnerFilter) {
+          return false;
+        }
+      }
+
       // Status filter
       if (statusFilter === 'BANK_PENDING') {
-        if (item.entityType !== 'DRIVER' || item.bankVerificationStatus !== 'PENDING') {
+        if (
+          !(
+            (item.entityType === 'DRIVER' || item.entityType === 'BANK') &&
+            item.bankVerificationStatus === 'PENDING'
+          )
+        ) {
           return false;
         }
       } else if (statusFilter !== 'ALL') {
@@ -349,11 +473,15 @@ export function useVerificationCenter(initialContext?: string | null) {
         const matchesPhone = item.phone.includes(query);
         const matchesEmail = item.email?.toLowerCase().includes(query) || false;
         const matchesPlate = item.vehiclePlate?.toLowerCase().includes(query) || false;
+        const matchesFleet =
+          (item.fleetName?.toLowerCase().includes(query) || false) ||
+          (item.fleetCode?.toLowerCase().includes(query) || false);
         const matchesGst = item.gstNumber?.toLowerCase().includes(query) || false;
         const matchesBankHolder = item.bankAccountName?.toLowerCase().includes(query) || false;
         const matchesBankNumber = item.bankAccountNumber?.toLowerCase().includes(query) || false;
         const matchesIfsc = item.bankIfsc?.toLowerCase().includes(query) || false;
         const matchesBankName = item.bankName?.toLowerCase().includes(query) || false;
+        const matchesBranch = item.branchName?.toLowerCase().includes(query) || false;
 
         return (
           matchesName ||
@@ -361,17 +489,19 @@ export function useVerificationCenter(initialContext?: string | null) {
           matchesPhone ||
           matchesEmail ||
           matchesPlate ||
+          matchesFleet ||
           matchesGst ||
           matchesBankHolder ||
           matchesBankNumber ||
           matchesIfsc ||
-          matchesBankName
+          matchesBankName ||
+          matchesBranch
         );
       }
 
       return true;
     });
-  }, [items, entityFilter, statusFilter, searchQuery]);
+  }, [items, entityFilter, bankOwnerFilter, statusFilter, searchQuery]);
 
   // Summary Metrics Computation (scoped to active entityFilter when contextualized)
   const stats = useMemo(() => {
@@ -389,7 +519,27 @@ export function useVerificationCenter(initialContext?: string | null) {
       (i) => i.entityType === 'DRIVER' && i.verificationStatus === 'UNDER_REVIEW',
     ).length;
     const bankPending = scopedItems.filter(
-      (i) => i.entityType === 'DRIVER' && i.bankVerificationStatus === 'PENDING',
+      (i) =>
+        (i.entityType === 'DRIVER' || i.entityType === 'BANK') &&
+        i.bankVerificationStatus === 'PENDING',
+    ).length;
+    const driverBankTotal = scopedItems.filter(
+      (i) => i.entityType === 'BANK' && i.bankOwnerType === 'DRIVER',
+    ).length;
+    const fleetBankTotal = scopedItems.filter(
+      (i) => i.entityType === 'BANK' && i.bankOwnerType === 'FLEET',
+    ).length;
+    const driverBankPending = scopedItems.filter(
+      (i) =>
+        i.entityType === 'BANK' &&
+        i.bankOwnerType === 'DRIVER' &&
+        i.verificationStatus === 'UNDER_REVIEW',
+    ).length;
+    const fleetBankPending = scopedItems.filter(
+      (i) =>
+        i.entityType === 'BANK' &&
+        i.bankOwnerType === 'FLEET' &&
+        i.verificationStatus === 'UNDER_REVIEW',
     ).length;
     const vendorsPending = scopedItems.filter(
       (i) => i.entityType === 'VENDOR' && i.verificationStatus === 'UNDER_REVIEW',
@@ -405,6 +555,10 @@ export function useVerificationCenter(initialContext?: string | null) {
       incompleteDrafts,
       driversPending,
       bankPending,
+      driverBankTotal,
+      fleetBankTotal,
+      driverBankPending,
+      fleetBankPending,
       vehiclesPending,
       vendorsPending,
       verifiedTotal,
@@ -426,6 +580,13 @@ export function useVerificationCenter(initialContext?: string | null) {
             ? {
                 ...item,
                 verificationStatus: status,
+                ...(item.entityType === 'BANK'
+                  ? {
+                      bankVerificationStatus: status,
+                      bankVerificationReason: status === 'REJECTED' ? reason : undefined,
+                      bankVerificationUpdatedAt: new Date().toISOString(),
+                    }
+                  : {}),
                 rejectionReason: status === 'VERIFIED' ? undefined : reason,
                 rejectedItems: status === 'REJECTED' ? rejectedItems : undefined,
                 updatedAt: new Date().toISOString(),
@@ -440,6 +601,13 @@ export function useVerificationCenter(initialContext?: string | null) {
             ? {
                 ...prev,
                 verificationStatus: status,
+                ...(prev.entityType === 'BANK'
+                  ? {
+                      bankVerificationStatus: status,
+                      bankVerificationReason: status === 'REJECTED' ? reason : undefined,
+                      bankVerificationUpdatedAt: new Date().toISOString(),
+                    }
+                  : {}),
                 rejectionReason: status === 'VERIFIED' ? undefined : reason,
                 rejectedItems: status === 'REJECTED' ? rejectedItems : undefined,
                 updatedAt: new Date().toISOString(),
@@ -463,6 +631,8 @@ export function useVerificationCenter(initialContext?: string | null) {
     setEntityFilter,
     statusFilter,
     setStatusFilter,
+    bankOwnerFilter,
+    setBankOwnerFilter,
     selectedItem,
     setSelectedItem,
     refreshQueue: loadVerifications,

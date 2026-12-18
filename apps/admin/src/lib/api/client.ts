@@ -44,6 +44,7 @@ import {
   DriverFleetAssociationItem,
   FleetMetrics,
   DriverFleetMetrics,
+  AdminFleetBankAccountSubmission,
   AdminFleetPortalUserItem,
   AdminFleetPayoutItem,
   AdminFleetPayoutMetrics,
@@ -3132,6 +3133,17 @@ export const adminApi = {
       method: "PATCH",
       body: payload,
     }),
+
+  listFleetBankAccounts: (params?: { status?: string; search?: string }) => {
+    const qs = new URLSearchParams();
+    if (params?.status && params.status !== "ALL") qs.set("status", params.status);
+    if (params?.search) qs.set("search", params.search);
+    const q = qs.toString() ? `?${qs.toString()}` : "";
+    return apiClient<{
+      items: AdminFleetBankAccountSubmission[];
+      counts: Record<string, number>;
+    }>(`/admin/fleets/bank-accounts${q}`);
+  },
 
   getFleetBankAccount: (fleetId: string) =>
     apiClient<NonNullable<AdminFleetPayoutItem["bankAccount"]>>(

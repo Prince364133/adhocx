@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../core/utils/location_address_utils.dart';
 import '../../routes/app_routes.dart';
 import '../../services/global_dispatch_overlay_service.dart';
 import '../../services/user_service.dart';
@@ -171,10 +172,8 @@ class _UserTripDetailsScreenState extends State<UserTripDetailsScreen> {
     final tripCode = trip['tripCode'] ?? trip['id'] ?? '—';
     final driverPhoto = (trip['driverPhoto'] ?? driver?['photoUrl'] ?? driver?['profilePhotoUrl'] ?? driverUser?['photoUrl'])?.toString();
 
-    final pickup = trip['pickupLocation'] as Map<String, dynamic>?;
-    final drop = trip['dropLocation'] as Map<String, dynamic>?;
-    final pickupAddr = pickup?['address'] ?? '—';
-    final dropAddr = drop?['address'] ?? '—';
+    final pickupAddr = LocationAddressUtils.extractAddress(trip, isPickup: true, fallback: '—');
+    final dropAddr = LocationAddressUtils.extractAddress(trip, isPickup: false, fallback: '—');
     final fare = trip['agreedRate'] ?? trip['fare'] ?? trip['ratePerVehicle'] ?? 0;
 
     return Scaffold(
@@ -299,11 +298,21 @@ class _UserTripDetailsScreenState extends State<UserTripDetailsScreen> {
                             child: Column(
                               children: [
                                 Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    const Icon(Icons.circle, size: 8, color: AppColors.success),
+                                    const Padding(
+                                      padding: EdgeInsets.only(top: 5),
+                                      child: Icon(Icons.circle, size: 8, color: AppColors.success),
+                                    ),
                                     const SizedBox(width: 8),
                                     Expanded(
-                                      child: Text(pickupAddr, style: AppTypography.body(color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight, fontWeight: FontWeight.bold)),
+                                      child: Text(
+                                        'Pickup: $pickupAddr',
+                                        style: AppTypography.body(
+                                          color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
                                     ),
                                   ],
                                 ),
@@ -312,11 +321,21 @@ class _UserTripDetailsScreenState extends State<UserTripDetailsScreen> {
                                   child: Divider(),
                                 ),
                                 Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    const Icon(Icons.circle, size: 8, color: AppColors.error),
+                                    const Padding(
+                                      padding: EdgeInsets.only(top: 5),
+                                      child: Icon(Icons.circle, size: 8, color: AppColors.error),
+                                    ),
                                     const SizedBox(width: 8),
                                     Expanded(
-                                      child: Text(dropAddr, style: AppTypography.body(color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight, fontWeight: FontWeight.bold)),
+                                      child: Text(
+                                        'Drop: $dropAddr',
+                                        style: AppTypography.body(
+                                          color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
                                     ),
                                   ],
                                 ),
@@ -337,8 +356,8 @@ class _UserTripDetailsScreenState extends State<UserTripDetailsScreen> {
                                       icon: const Icon(Icons.edit_location_alt_outlined, size: 16),
                                       label: Text(
                                         _currentStatus == TripStatusState.inProgress || _currentStatus == TripStatusState.started
-                                            ? 'Update Destination'
-                                            : 'Update Pickup / Destination',
+                                            ? 'Update Drop'
+                                            : 'Update Pickup / Drop',
                                         style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
                                       ),
                                     ),

@@ -16,6 +16,7 @@ import 'services/fleet_template_service.dart';
 import 'widgets/batch_requirement_details_modal.dart';
 import 'widgets/saved_templates_modal.dart';
 import '../../core/utils/app_toast.dart';
+import '../../core/utils/location_address_utils.dart';
 
 class RequirementGroupItem {
   final String key;
@@ -191,9 +192,8 @@ class _UserRequirementsListScreenState extends State<UserRequirementsListScreen>
       }
 
       final vehicleSummary = vehicleCounts.entries.map((e) => '${e.value}x ${e.key}').join(', ');
-      final firstPickup = items.first['pickupAddress']?.toString() ?? 'Office Hub';
-      final pickupShort = firstPickup.split(',').first.trim();
-      final routeSummary = '$pickupShort → ${items.length} destinations';
+      final pickupAddresses = LocationAddressUtils.summarizeBatchAddresses(items, isPickup: true);
+      final dropAddresses = LocationAddressUtils.summarizeBatchAddresses(items, isPickup: false);
 
       groups.add(
         RequirementGroupItem(
@@ -204,8 +204,8 @@ class _UserRequirementsListScreenState extends State<UserRequirementsListScreen>
           status: overallStatus,
           totalQuantity: totalQty,
           assignedQuantity: assignedQty,
-          pickupAddress: firstPickup,
-          dropAddress: routeSummary,
+          pickupAddress: pickupAddresses,
+          dropAddress: dropAddresses,
           vehicleSummary: vehicleSummary,
           totalAmount: totalFare,
           items: items,
@@ -223,8 +223,8 @@ class _UserRequirementsListScreenState extends State<UserRequirementsListScreen>
       final String status = it['status']?.toString() ?? 'POSTED';
       final int qty = (rawQty <= 0 && status.toUpperCase() == 'CANCELLED') ? 1 : (rawQty <= 0 ? 1 : rawQty);
       final int assigned = (it['assignedQuantity'] as num?)?.toInt() ?? 0;
-      final String pickup = it['pickupAddress']?.toString() ?? 'Pickup location';
-      final String drop = it['dropAddress']?.toString() ?? 'Drop location';
+      final String pickup = LocationAddressUtils.extractAddress(it, isPickup: true);
+      final String drop = LocationAddressUtils.extractAddress(it, isPickup: false);
       final double fare = (it['ratePerVehicle'] as num?)?.toDouble() ??
           (it['totalAmount'] as num?)?.toDouble() ??
           0.0;
@@ -285,8 +285,8 @@ class _UserRequirementsListScreenState extends State<UserRequirementsListScreen>
         final it = group.items[i];
         final vehicleType = it['vehicleType']?.toString() ?? '';
         if (vehicleType.isEmpty) continue;
-        final pickupAddress = it['pickupAddress']?.toString() ?? 'Office Hub';
-        final dropAddress = it['dropAddress']?.toString() ?? 'Destination';
+        final pickupAddress = LocationAddressUtils.extractAddress(it, isPickup: true);
+        final dropAddress = LocationAddressUtils.extractAddress(it, isPickup: false);
         final reportingTimeStr = it['reportingTime']?.toString();
         DateTime reporting = DateTime.now();
         if (reportingTimeStr != null) {
@@ -722,35 +722,59 @@ class _UserRequirementsListScreenState extends State<UserRequirementsListScreen>
 
             const SizedBox(height: 8),
 
-            // Pickup & Destination Summary
+            // Pickup & Drop Locations
             Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(Icons.trip_origin, size: 12, color: AppColors.primary),
+                const Padding(
+                  padding: EdgeInsets.only(top: 2),
+                  child: Icon(Icons.trip_origin, size: 12, color: AppColors.primary),
+                ),
                 const SizedBox(width: 6),
                 Expanded(
-                  child: Text(
-                    group.pickupAddress,
-                    maxLines: 1,
+                  child: RichText(
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: AppTypography.caption(
-                      color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                    text: TextSpan(
+                      style: AppTypography.caption(
+                        color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                      ),
+                      children: [
+                        const TextSpan(
+                          text: 'Pickup: ',
+                          style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary),
+                        ),
+                        TextSpan(text: group.pickupAddress),
+                      ],
                     ),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 3),
+            const SizedBox(height: 4),
             Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(Icons.location_on, size: 12, color: AppColors.accentPurple),
+                const Padding(
+                  padding: EdgeInsets.only(top: 2),
+                  child: Icon(Icons.location_on, size: 12, color: AppColors.accentPurple),
+                ),
                 const SizedBox(width: 6),
                 Expanded(
-                  child: Text(
-                    group.dropAddress,
-                    maxLines: 1,
+                  child: RichText(
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: AppTypography.caption(
-                      color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight,
+                    text: TextSpan(
+                      style: AppTypography.caption(
+                        color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight,
+                      ),
+                      children: [
+                        const TextSpan(
+                          text: 'Drop: ',
+                          style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.accentPurple),
+                        ),
+                        TextSpan(text: group.dropAddress),
+                      ],
                     ),
                   ),
                 ),

@@ -14,6 +14,7 @@ import '../../shared/widgets/app_primary_button.dart';
 import '../../shared/widgets/trip_address_editor_sheet.dart';
 import '../../shared/widgets/trip_rating_bottom_sheet.dart';
 import '../../core/utils/app_toast.dart';
+import '../../core/utils/location_address_utils.dart';
 import '../../shared/widgets/app_profile_avatar.dart';
 import '../widgets/live_approached_drivers_list.dart';
 
@@ -697,21 +698,16 @@ class _UserRequirementDetailsScreenState extends State<UserRequirementDetailsScr
     final searchEndedAt = req?['searchEndedAt']?.toString() ?? (isSearching ? null : req?['updatedAt']?.toString());
     final searchDurationMinutes = _parseNum(req?['searchDurationMinutes'], _calculateDurationMinutes(searchStartedAt, searchEndedAt)).toInt();
 
-    String pickup = 'Pickup Location';
-    final rawPickup = req?['pickupLocation'] ?? req?['pickupAddress'];
-    if (rawPickup is Map) {
-      pickup = (rawPickup['address'] ?? rawPickup['fullAddress'] ?? 'Pickup Location').toString();
-    } else if (rawPickup is String && rawPickup.isNotEmpty) {
-      pickup = rawPickup;
-    }
-
-    String drop = 'Drop Location';
-    final rawDrop = req?['dropLocation'] ?? req?['dropAddress'];
-    if (rawDrop is Map) {
-      drop = (rawDrop['address'] ?? rawDrop['fullAddress'] ?? 'Drop Location').toString();
-    } else if (rawDrop is String && rawDrop.isNotEmpty) {
-      drop = rawDrop;
-    }
+    final String pickup = LocationAddressUtils.extractAddress(
+      req,
+      isPickup: true,
+      fallback: 'Pickup unavailable',
+    );
+    final String drop = LocationAddressUtils.extractAddress(
+      req,
+      isPickup: false,
+      fallback: 'Drop unavailable',
+    );
 
     final budget = _parseNum(req?['ratePerVehicle'] ?? req?['suggestedBudget'] ?? req?['totalAmount'], 0.0);
     final assignedDrivers = req?['assignedDrivers'] is List ? (req!['assignedDrivers'] as List) : [];
@@ -1291,7 +1287,7 @@ class _UserRequirementDetailsScreenState extends State<UserRequirementDetailsScr
                                     child: Column(
                                       crossAxisAlignment: CrossAxisAlignment.start,
                                       children: [
-                                        Text('Destination', style: TextStyle(fontSize: 11, color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight)),
+                                        Text('Drop', style: TextStyle(fontSize: 11, color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight)),
                                         Text(drop, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
                                       ],
                                     ),
@@ -1328,7 +1324,7 @@ class _UserRequirementDetailsScreenState extends State<UserRequirementDetailsScr
                                     },
                                     icon: const Icon(Icons.edit_location_alt_outlined, size: 16),
                                     label: const Text(
-                                      'Update Pickup / Destination',
+                                      'Update Pickup / Drop',
                                       style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
                                     ),
                                   ),

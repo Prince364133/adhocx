@@ -86,21 +86,28 @@ class _UserCreateRequirementScreenState extends State<UserCreateRequirementScree
       AppToast.showWarning('Add at least one cab to save as a template.', context: context);
       return;
     }
+    final isUpdating = draft.isEditingTemplate;
     final name = _cartNameController.text.trim().isNotEmpty
         ? _cartNameController.text.trim()
         : (draft.cartName.trim().isNotEmpty ? draft.cartName.trim() : 'Corporate Fleet Manifest');
     draft.setCartName(name);
     final template = FleetTemplate(
-      id: 'tmpl_${DateTime.now().millisecondsSinceEpoch}',
+      id: draft.editingTemplateId ?? 'tmpl_${DateTime.now().millisecondsSinceEpoch}',
       name: name,
       cabs: List<CabCartItem>.from(draft.cabs),
-      createdAt: DateTime.now(),
-      notes: 'Saved from Fleet Manifest builder',
+      createdAt: draft.editingTemplateCreatedAt ?? DateTime.now(),
+      lastRunAt: draft.editingTemplateLastRunAt,
+      notes: draft.editingTemplateNotes ?? 'Saved from Fleet Manifest builder',
     );
     await FleetTemplateService.instance.saveTemplate(template);
+    if (isUpdating) {
+      draft.clearEditingTemplate();
+    }
     if (mounted) {
       Fluttertoast.showToast(
-        msg: 'Saved "$name" as reusable template!',
+        msg: isUpdating
+            ? 'Updated "$name" template!'
+            : 'Saved "$name" as reusable template!',
         backgroundColor: AppColors.success,
         textColor: Colors.white,
       );
@@ -927,6 +934,45 @@ class _UserCreateRequirementScreenState extends State<UserCreateRequirementScree
                         ),
                         const SizedBox(height: 8),
 
+                        if (draft.isEditingTemplate) ...[
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                            decoration: BoxDecoration(
+                              color: AppColors.primary.withValues(alpha: 0.08),
+                              borderRadius: BorderRadius.circular(AppRadius.md),
+                              border: Border.all(
+                                color: AppColors.primary.withValues(alpha: 0.3),
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                const Icon(Icons.edit_note_rounded, size: 18, color: AppColors.primary),
+                                const SizedBox(width: 8),
+                                const Expanded(
+                                  child: Text(
+                                    'Editing Saved Template — modify cabs or addresses and save.',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.primary,
+                                    ),
+                                  ),
+                                ),
+                                TextButton(
+                                  onPressed: () => draft.clearEditingTemplate(),
+                                  style: TextButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                    minimumSize: Size.zero,
+                                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                  ),
+                                  child: const Text('Cancel', style: TextStyle(fontSize: 11)),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                        ],
+
                         // Manifest / Template Name + Save as Template
                         Container(
                           padding: const EdgeInsets.all(10),
@@ -955,8 +1001,16 @@ class _UserCreateRequirementScreenState extends State<UserCreateRequirementScree
                               const SizedBox(width: 8),
                               OutlinedButton.icon(
                                 onPressed: () => _saveDraftAsTemplate(draft),
-                                icon: const Icon(Icons.bookmark_add_outlined, size: 16),
-                                label: const Text('Save Template', style: TextStyle(fontSize: 11)),
+                                icon: Icon(
+                                  draft.isEditingTemplate
+                                      ? Icons.save_outlined
+                                      : Icons.bookmark_add_outlined,
+                                  size: 16,
+                                ),
+                                label: Text(
+                                  draft.isEditingTemplate ? 'Save Changes' : 'Save Template',
+                                  style: const TextStyle(fontSize: 11),
+                                ),
                                 style: OutlinedButton.styleFrom(
                                   foregroundColor: AppColors.primary,
                                   side: const BorderSide(color: AppColors.primary),
@@ -1047,16 +1101,33 @@ class _UserCreateRequirementScreenState extends State<UserCreateRequirementScree
                                               ),
                                               const SizedBox(height: 4),
 
-                                              // Route Summary
-                                              Text(
-                                                '${cab.pickupShort} → ${cab.dropShort}',
-                                                style: const TextStyle(
-                                                  fontSize: 12,
-                                                  fontWeight: FontWeight.w600,
-                                                  color: AppColors.primary,
+                                              if (!cab.isExpanded) ...[
+                                                // Route Summary (marked as Pickup & Drop when collapsed)
+                                                Text(
+                                                  'Pickup: ${cab.pickupAddress}',
+                                                  style: const TextStyle(
+                                                    fontSize: 12,
+                                                    fontWeight: FontWeight.w600,
+                                                    color: AppColors.primary,
+                                                  ),
+                                                  maxLines: 1,
+                                                  overflow: TextOverflow.ellipsis,
                                                 ),
-                                              ),
-                                              const SizedBox(height: 6),
+                                                const SizedBox(height: 2),
+                                                Text(
+                                                  'Drop: ${cab.dropAddress}',
+                                                  style: TextStyle(
+                                                    fontSize: 12,
+                                                    fontWeight: FontWeight.w600,
+                                                    color: isDark
+                                                        ? AppColors.textPrimaryDark
+                                                        : AppColors.textPrimaryLight,
+                                                  ),
+                                                  maxLines: 1,
+                                                  overflow: TextOverflow.ellipsis,
+                                                ),
+                                                const SizedBox(height: 6),
+                                              ],
 
                                               // Chips row
                                               Wrap(
@@ -1146,7 +1217,7 @@ class _UserCreateRequirementScreenState extends State<UserCreateRequirementScree
                                             const Icon(Icons.circle, size: 8, color: AppColors.error),
                                             const SizedBox(width: 8),
                                             Expanded(
-                                              child: Text('Destination: ${cab.dropAddress}',
+                                              child: Text('Drop: ${cab.dropAddress}',
                                                   style: const TextStyle(fontSize: 12)),
                                             ),
                                           ],
@@ -1421,6 +1492,18 @@ class _UserCreateRequirementScreenState extends State<UserCreateRequirementScree
                             ],
                           ),
                         ),
+                        if (draft.isEditingTemplate) ...[
+                          OutlinedButton(
+                            onPressed: () => _saveDraftAsTemplate(draft),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: AppColors.primary,
+                              side: const BorderSide(color: AppColors.primary),
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+                            ),
+                            child: const Text('Save Template', style: TextStyle(fontSize: 12)),
+                          ),
+                          const SizedBox(width: 8),
+                        ],
                         Expanded(
                           flex: 2,
                           child: AppPrimaryButton(

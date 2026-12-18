@@ -9,6 +9,7 @@ import '../../shared/theme/app_spacing.dart';
 import '../../shared/theme/app_typography.dart';
 import '../../shared/widgets/app_primary_button.dart';
 import '../../core/utils/app_toast.dart';
+import '../../core/utils/location_address_utils.dart';
 
 class UserEditRequirementScreen extends StatefulWidget {
   final Map<String, dynamic>? requirementData;
@@ -74,10 +75,8 @@ class _UserEditRequirementScreenState extends State<UserEditRequirementScreen> {
     final req = widget.requirementData ?? {};
     final vehicleType = (req['vehicleType'] ?? 'Vehicle category unavailable').toString();
     final quantity = (req['quantity'] ?? req['requiredQuantity'] ?? 1).toString();
-    final pickup = req['pickupLocation'] as Map<String, dynamic>?;
-    final drop = req['dropLocation'] as Map<String, dynamic>?;
-    final pickupAddr = pickup?['address'] ?? '—';
-    final dropAddr = drop?['address'] ?? '—';
+    final pickupAddr = LocationAddressUtils.extractAddress(req, isPickup: true, fallback: '—');
+    final dropAddr = LocationAddressUtils.extractAddress(req, isPickup: false, fallback: '—');
     final reportingTime = _formatDateTime(req['reportingTime'] as String? ?? req['createdAt'] as String?);
     final fulfillmentMode = req['fulfillmentMode'] ?? 'DIRECT_DISPATCH';
 
@@ -145,7 +144,7 @@ class _UserEditRequirementScreenState extends State<UserEditRequirementScreen> {
                     const Divider(),
                     _buildSummaryRow(context, Icons.location_on_outlined, 'Pickup', pickupAddr, isDark),
                     const Divider(),
-                    _buildSummaryRow(context, Icons.pin_drop_outlined, 'Destination', dropAddr, isDark),
+                    _buildSummaryRow(context, Icons.pin_drop_outlined, 'Drop', dropAddr, isDark),
                     const Divider(),
                     _buildSummaryRow(context, Icons.event_outlined, 'Date & Time', reportingTime, isDark),
                     const Divider(),

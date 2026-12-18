@@ -217,6 +217,16 @@ export class FleetAdminOperationsController {
 
   // ── Fleet Bank Account Verification ──────────────────────────────────────────
 
+  @Get('bank-accounts')
+  @ApiOperation({ summary: 'List submitted bank accounts across all fleets for verification' })
+  @SwaggerResponse({ status: 200, description: 'Fleet bank account submissions retrieved' })
+  async listFleetBankAccounts(
+    @Query('status') status?: string,
+    @Query('search') search?: string,
+  ) {
+    return this.ops.listFleetBankAccounts({ status, search });
+  }
+
   @Get(':fleetId/bank-account')
   @ApiOperation({ summary: 'Get submitted bank account and verification status for a fleet' })
   @SwaggerResponse({ status: 200, description: 'Fleet bank account retrieved' })

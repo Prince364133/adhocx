@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import '../../core/utils/location_address_utils.dart';
 import '../../routes/app_routes.dart';
 import '../../services/user_service.dart';
 import '../../shared/theme/app_colors.dart';
@@ -52,10 +53,8 @@ class _UserHistoricalTripDetailsScreenState extends State<UserHistoricalTripDeta
     final status = (trip['status'] ?? 'COMPLETED').toString();
     final tripCode = trip['tripCode'] ?? trip['id'] ?? '—';
 
-    final pickup = trip['pickupLocation'] as Map<String, dynamic>?;
-    final drop = trip['dropLocation'] as Map<String, dynamic>?;
-    final pickupAddr = pickup?['address'] ?? '—';
-    final dropAddr = drop?['address'] ?? '—';
+    final pickupAddr = LocationAddressUtils.extractAddress(trip, isPickup: true, fallback: '—');
+    final dropAddr = LocationAddressUtils.extractAddress(trip, isPickup: false, fallback: '—');
     final fare = trip['agreedRate'] ?? trip['fare'] ?? trip['ratePerVehicle'] ?? 0;
     final driver = trip['driver'] as Map<String, dynamic>?;
     final vehicleModel = driver?['vehicleModel'] ?? trip['vehicleModel'] ?? trip['vehicleType'] ?? 'Commercial Fleet';
@@ -185,18 +184,26 @@ class _UserHistoricalTripDetailsScreenState extends State<UserHistoricalTripDeta
                           ),
                           const SizedBox(height: 8),
                           Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Icon(Icons.circle, size: 8, color: AppColors.success),
+                              const Padding(
+                                padding: EdgeInsets.only(top: 4),
+                                child: Icon(Icons.circle, size: 8, color: AppColors.success),
+                              ),
                               const SizedBox(width: 8),
-                              Expanded(child: Text(pickupAddr, style: const TextStyle(fontSize: 12))),
+                              Expanded(child: Text('Pickup: $pickupAddr', style: const TextStyle(fontSize: 12))),
                             ],
                           ),
                           const SizedBox(height: 4),
                           Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Icon(Icons.circle, size: 8, color: AppColors.error),
+                              const Padding(
+                                padding: EdgeInsets.only(top: 4),
+                                child: Icon(Icons.circle, size: 8, color: AppColors.error),
+                              ),
                               const SizedBox(width: 8),
-                              Expanded(child: Text(dropAddr, style: const TextStyle(fontSize: 12))),
+                              Expanded(child: Text('Drop: $dropAddr', style: const TextStyle(fontSize: 12))),
                             ],
                           ),
                         ],
